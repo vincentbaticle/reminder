@@ -4,7 +4,7 @@
     These notes are personal cheat sheets, not a source of truth. They reflect my own understanding and choices: their content remains subjective, despite the quotes and references it contains. It may be incomplete, simplified, inaccurate or outdated. Always check the official documentation before applying it. This content is provided as is, without any warranty: you use it at your own risk.
 
 !!! audience "Who and what for"
-    - **Roles**: QA, SDET, back-end or front-end developer, product owner, tech lead
+    - **Roles**: QA, SDET, back-end or front-end developer, product owner, tech lead, data analyst who runs UAT on fixes
     - **Uses**: I prepare the test strategy of a new feature, like promo codes, and rank its risks; I pick the values to test for an "age between 18 and 65" field; I prepare an exploratory session on a new CSV import; I write a bug report a developer reproduces on the first try; I check that a payment form can be filled in with the keyboard
 
 !!! abstract "Scales"
@@ -988,6 +988,99 @@ The title says what and under which condition, without guessing the cause. The <
 
     **I measure**: the share of bugs sent back as "cannot reproduce" and the median time between opening and the triage decision, read in the ticket tool.
 
+## Business requirements and UAT
+
+<a class="pill pill-scope pill-scope-app" href="../architecture/#map-of-scales">Scale · Application</a>
+
+When I find a defect in data or a missing rule, I do not fix another team's system myself: I describe what needs to change, then check that the delivered change does what was asked. That is the business requirement and UAT. The examples come from a fictitious bank `my-bank`, whose application `report-builder` builds the reports sent to the regulator ([Regulatory reporting](reporting-reglementaire.md)).
+
+### Writing a business requirement
+
+<span class="pill pill-status pill-status-ok" title="Still valid, checked November 2026">Current · 11/2026</span>
+
+A <span class="term" data-term="business-requirement-doc">business requirement</span> is the document that tells the team who will fix it **which problem** to solve and **how everyone will know it is solved**, without dictating the technical solution. It is read by an IT team that knows neither the issue nor the regulator, and has other requests waiting: it must understand in two minutes why it matters.
+
+Avoid: a one-line ticket that gives a solution without the problem. The IT team knows neither the scope, nor the urgency, nor how to check, and often fixes only the example quoted.
+
+``` { .markdown .ex-bad title="Avoid" }
+Title: fix the notional
+Please fix the notional of IRS-K swaps in report-builder, it is wrong.
+```
+
+Good: the finding with figures, the impact, the expected rule, the scope and the acceptance criteria, which I will reuse in UAT.
+
+``` { .markdown .ex-good title="Recommended · business requirement" }
+# Notional of IRS-K swaps reported 1,000 times too small (EMIR)
+
+## Finding
+Since 2 June, 3,400 swaps with product code IRS-K are reported with a notional
+divided by 1,000. Example: trade T-88213, 25,000,000 EUR in trade-store,
+25,000 EUR in the report accepted on 3 June.
+
+## Impact
+Key field for the regulator (size of the exposure). Reports already accepted:
+historical correction needed. Compliance is informed (issue A-1042).
+
+## Identified cause
+The mapping table files IRS-K with the products quoted in thousands.
+
+## Need
+1. IRS-K swaps are reported with the trade-store notional, without conversion.
+2. A new product code cannot be added to the mapping without an explicit unit.
+
+## Out of scope
+Correcting past reports (handled by the control team, issue A-1042).
+
+## Acceptance criteria
+- Given an IRS-K swap of 25,000,000 EUR, the report contains 25000000.
+- Swaps with other product codes keep their current notional (non-regression).
+- Adding a product code without a unit is refused by the mapping tool.
+
+## Requested deadline
+Before 20 June: each day adds about 200 reports to correct.
+```
+
+**When**: every time a permanent remediation must be done by another team. **Why**: a vague request comes back as questions, takes weeks, and the delivered fix often solves only part of the problem. **How**: a finding with a verifiable example, the impact in one sentence, the cause if I know it, the need written as an expected outcome, out of scope, <span class="term" data-term="acceptance-criteria">acceptance criteria</span>, a justified deadline.
+
+**Risks.** Writing the technical solution in the IT team's place ("add a column in this table") stops it from proposing something better, and makes me responsible for a choice I do not master. Forgetting non-regression lets the fix break the other products.
+
+:material-book-open-variant: Reference docs: [IIBA, BABOK Guide](https://www.iiba.org/career-resources/a-business-analysis-professionals-foundation-for-success/babok/) (version 3, 2015)
+{ .doc-ref }
+
+### Acceptance testing a fix or a check
+
+<span class="pill pill-status pill-status-ok" title="Still valid, checked November 2026">Current · 11/2026</span>
+
+<span class="term" data-term="uat">User acceptance testing</span> (UAT) is the check, by the business that expressed the need, that what is delivered meets the need, before going live. For a data fix or a new check, I verify four things:
+
+| What I check | Question | Example |
+|---|---|---|
+| positive case | is the problem case fixed, or detected? | T-88213 reported as 25000000; the new check flags an injected lapsed LEI |
+| negative case | is nothing else touched, and does the check stay green on clean data? | the other 12,000 reports identical before and after; no alert on a clean day |
+| boundaries | are the cases at the edge of the rule handled? | a zero notional, a currency without decimals, a trade at midnight UTC |
+| real volume | does the result hold on a real day? | UAT replays the full 3 June data and compares both outputs row by row |
+
+For the negative case, I compare the output before and after on the same day of data: any row that changes without being in scope is a regression. It is a [golden master](#characterization-tests-and-golden-master) applied to a report.
+
+For a new check, UAT is followed by a <span class="term" data-term="shadow-run">shadow run</span> of a few weeks on real data, without alerting the teams, before switching it on ([The lifecycle of a check](donnees-decision.md#the-lifecycle-of-a-check)).
+
+**When**: before every release of a fix or a check I asked for. **Why**: the IT team tests that its code does what it understood; UAT checks that it is what the business needed. **How**: the acceptance criteria of the business requirement become the positive cases, I add the negative cases, the boundaries and a real day, then I sign off (or refuse) in writing with the evidence.
+
+**Risks.** UAT done only on the ticket's example lets a partial fix through. UAT on test data that is too clean misses the real cases (empty values, rare codes): I replay at least one real day, with anonymised production data if company rules require it.
+
+:material-book-open-variant: Reference docs: [ISTQB, Glossary, acceptance testing](https://glossary.istqb.org/) (accessed November 2026)
+{ .doc-ref }
+
+!!! maturity "Measuring maturity"
+    | Level | What I observe in the team |
+    |---|---|
+    | N1 | fix requests are written, even briefly, and someone from the business checks the result before going live |
+    | N2 | each request follows the template (finding, impact, need, out of scope, acceptance criteria), and each UAT compares a real day before and after |
+    | N3 | the before and after comparison runs on its own in the delivery pipeline and blocks the release on any out-of-scope difference |
+    | N4 | the team tracks the share of fixes reopened after release and the delay between the request and the fix, and improves its requests based on them |
+
+    **I measure**: the share of fixes reopened within 30 days after release, from the ticketing tool; the number of back-and-forth questions before development starts.
+
 ## Accessibility testing
 
 <a class="pill pill-scope pill-scope-app" href="../architecture/#map-of-scales">Scale · Application</a>
@@ -1087,6 +1180,7 @@ I know a practice from this page works when a number has moved, not when it is i
 | TDD and characterization tests | bugs reopened after a fix, per quarter | at most 1 per quarter | n/a: no external contract |
 | bug report | share of bugs sent back as "cannot reproduce", over 30 days | under 5% | n/a: no external contract |
 | defect triage | time between a critical defect report and its fix in production | 8 business hours | 24 business hours in the support contract, with a penalty: the margin covers a fix that fails on the first attempt |
+| business requirements and UAT | share of fixes reopened within 30 days after release | under 5% | n/a: no external contract |
 | accessibility testing | open WCAG AA violations on critical journeys | no blocking violation, each violation fixed in the next sprint | n/a: no external contract; the European Accessibility Act is a compliance obligation, not an SLA |
 
 [Take with caution: example orders of magnitude, to set with the business]
@@ -1102,6 +1196,7 @@ I know a practice from this page works when a number has moved, not when it is i
 | **A shared account in the tests**: I have the whole suite use `qa-user-1`. | Tests fail in the afternoon when someone changes the account, and parallelising becomes impossible. | Each test creates its data with a builder and a unique suffix, then deletes it ([Test data](#test-data-builder-object-mother-isolation)). |
 | **The expected value copied from the code's output**: I write the assertion by copying what the function returns today. | The test freezes the bug and stays green. | The expected value comes from the rule, written by hand before the code ([TDD in practice](#tdd-in-practice)). |
 | **Everything becomes critical**: I use a single "seriousness" field to get a quick fix. | The scale no longer sorts anything, and triage reopens the debate at every meeting. | I separate severity, QA's observation, from priority, the PO's decision ([Severity and priority](#severity-and-priority)). |
+| **A request with no finding**: I write "fix the notional" with no example, impact or criterion. | The IT team fixes only the quoted case, and the issue comes back on the other products. | Finding with figures, impact, need, out of scope, acceptance criteria ([Writing a business requirement](#writing-a-business-requirement)). |
 | **axe-core taken for a full audit**: the automated test is green, so I declare the page accessible. | It sees neither an absurd focus order nor an error message the screen reader never announces, and a customer cannot pay. | I also test the critical journeys by hand, with the keyboard and a screen reader ([Automated and manual](#automated-and-manual-axe-core-keyboard-screen-reader)). |
 
 ## What interviews ask
@@ -1116,11 +1211,12 @@ The typical questions:
 - "Do you practise TDD?", "How do you change legacy code without tests?" How I answer: Canon TDD when the rule is clear, a spike when it is not; for legacy, a seam, characterization tests, then a sprout method ([TDD in practice](#tdd-in-practice), [Characterization tests and golden master](#characterization-tests-and-golden-master)).
 - "How do you write a good bug report?" How I answer: I first look for the minimal reproduction and isolate the client or server side, then write the steps to reproduce, the expected and the actual result, the environment and evidence (screenshot, trace, log) cleaned of its secrets ([The bug report](#the-bug-report), [Recorded scenario](#recorded-scenario-playwright-codegen)).
 - "What is the difference between severity and priority?" How I answer: severity is an observation of impact that QA proposes, priority a decision on urgency the PO makes, with an example where the two diverge ([Severity and priority](#severity-and-priority), [Triage and zero-bug policy](#triage-and-zero-bug-policy)).
+- "How do you write a business requirement?", "How do you run UAT on a fix?" How I answer: a finding with a verifiable example, impact, the need written as an outcome, out of scope, acceptance criteria; then positive cases, negative cases, boundaries and a real day compared before and after ([Writing a business requirement](#writing-a-business-requirement), [Acceptance testing a fix or a check](#acceptance-testing-a-fix-or-a-check)).
 - "How do you include accessibility in your tests?" How I answer: axe-core on WCAG A and AA in CI, plus keyboard and screen reader by hand on critical journeys, with the European Accessibility Act as the backdrop ([Accessibility testing](#accessibility-testing)).
 
 What makes a good answer: a lived (or realistic) example with the bug a test case caught or let through, then the limit of the technique I mention. An "it depends" followed by the criteria beats a recited rule.
 
-The questions by role, with more detailed answers and worked exercises: [Staff Engineer](../entretiens/staff-engineer/questions.md), [QA Engineer](../entretiens/qa-engineer/questions.md), [Software Engineer](../entretiens/software-engineer/questions.md).
+The questions by role, with more detailed answers and worked exercises: [Staff Engineer](../entretiens/staff-engineer/questions.md), [QA Engineer](../entretiens/qa-engineer/questions.md), [Software Engineer](../entretiens/software-engineer/questions.md), [Data Analyst](../entretiens/data-analyst/questions.md).
 
 ## What to use in which situation
 
@@ -1137,12 +1233,15 @@ The questions by role, with more detailed answers and worked exercises: [Staff E
 | my tests fail in the afternoon because a shared account was modified | data created per test, Test Data Builder |
 | I must change a 400-line method that has no test at all | characterization test, then sprout method |
 | three bugs are open the day before a release and we must choose which to fix | severity proposed by QA, priority decided at triage |
+| I found the cause of a data issue and another team must fix it | business requirement with finding, impact and acceptance criteria |
+| the IT team delivers the fix I asked for and I must say whether it solves the problem | UAT: positive and negative cases, boundaries, a real day compared before and after |
 | the product is sold in the European Union and I want to make sure people can pay with the keyboard | axe-core on WCAG A and AA, plus keyboard and screen reader |
 
 ## Sources
 
 - [ISTQB, Certified Tester Foundation Level v4.0 (2023)](https://www.istqb.org/certifications/certified-tester-foundation-level-ctfl-v4-0/)
 - [ISTQB, Glossary (accessed November 2026)](https://glossary.istqb.org/)
+- [IIBA, A Guide to the Business Analysis Body of Knowledge (BABOK Guide), version 3 (2015)](https://www.iiba.org/career-resources/a-business-analysis-professionals-foundation-for-success/babok/)
 - [Cucumber, Gherkin Reference (accessed November 2026)](https://cucumber.io/docs/gherkin/reference/)
 - [Playwright, Test generator (accessed November 2026)](https://playwright.dev/docs/codegen)
 - [Nat Pryce, Test Data Builders (2007)](http://www.natpryce.com/articles/000714.html)

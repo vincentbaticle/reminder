@@ -34,11 +34,12 @@ Mes pense-bêtes, à lire en ligne sur **[vincentbaticle.github.io/reminder](htt
 ### Qualité et outils
 
 - [Qualité et tests](docs/knowledge/qualite.md) : pyramide, trophée, nid d'abeille, quadrants, ISO/IEC 25010, niveaux de test, tests synthétiques, Testcontainers, contrats, Gherkin, couverture, quality gates, CI, tests canary et blue-green, A/B test, mutation testing, écoles de Londres et de Detroit, tests instables, revue de code
-- [Concevoir les tests](docs/knowledge/conception-tests.md) : stratégie par les risques, critères de sortie, techniques de conception de tests, test exploratoire, données de test, TDD et code legacy, rapport de bug, accessibilité
+- [Concevoir les tests](docs/knowledge/conception-tests.md) : stratégie par les risques, critères de sortie, techniques de conception de tests, test exploratoire, données de test, TDD et code legacy, rapport de bug, expression de besoin et recette, accessibilité
 - [Panorama des outils techniques](docs/knowledge/outils.md) : RabbitMQ, Kafka, Pub/Sub, Redis, bases, Kubernetes, CI, observabilité, tests, Checkly, tech radars, avec mini benchmarks et quoi choisir
 - [Gestionnaires de paquets](docs/knowledge/gestionnaires-paquets.md) : système, versions d'outils et langage, lockfile, SemVer, résolution des conflits, npm, pnpm, yarn, Bun, uv, Poetry, Composer, Maven, workspaces, registres privés, sécuriser l'installation
 - [Developer Experience et plateforme](docs/knowledge/devx.md) : boucle interne et externe, CI rapide, platform engineering, golden paths, portail, documentation, onboarding, migrations à grande échelle
-- [Données et décision](docs/knowledge/donnees-decision.md) : plateforme de données (lakehouse, ETL, Spark, MLOps), décisions pilotées par les données, time to insight, temps réel, A/B testing, visualisation, gouvernance des données, data science, FinOps
+- [Données et décision](docs/knowledge/donnees-decision.md) : plateforme de données (lakehouse, ETL, Spark, MLOps), décisions pilotées par les données, time to insight, temps réel, A/B testing, visualisation, gouvernance des données, contrôle de la qualité des données (réconciliation, cause racine, pandas), data science, FinOps
+- [Reporting réglementaire](docs/knowledge/reporting-reglementaire.md) : EMIR, MiFIR, SFTR, MMSR, chaîne d'un rapport transactionnel, LEI et UTI, rejets et corrections, impact d'une anomalie, dispositif de contrôle
 
 ### IA
 
@@ -65,11 +66,12 @@ Pour chaque métier, les questions avec une piste de réponse et des liens vers 
 - Software Architect : [questions](docs/entretiens/software-architect/questions.md), [exercices en direct](docs/entretiens/software-architect/exercices.md)
 - Workplace Engineer : [questions](docs/entretiens/workplace-engineer/questions.md), [exercices en direct](docs/entretiens/workplace-engineer/exercices.md)
 - Product Manager : [questions](docs/entretiens/product-manager/questions.md), [exercices en direct](docs/entretiens/product-manager/exercices.md)
+- Data Analyst : [questions](docs/entretiens/data-analyst/questions.md), [exercices en direct](docs/entretiens/data-analyst/exercices.md)
 
 ## Divers
 
 - [Expressions courantes (multilingue)](docs/knowledge/expressions.md) : expressions françaises courantes et leur équivalent anglais (page bilingue unique)
-- [Veille technique par métier](docs/knowledge/veille.md) : pourquoi, quand et comment faire sa veille, sources pour architecte, DevX, QA, développeur, workplace et product manager
+- [Veille technique par métier](docs/knowledge/veille.md) : pourquoi, quand et comment faire sa veille, sources pour architecte, DevX, QA, développeur, workplace, product manager et data analyst
 
 ## Lancer le site en local
 

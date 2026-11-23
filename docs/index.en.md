@@ -113,7 +113,7 @@ hide:
 
     SELECT, joins, grouping, transactions, EXPLAIN and indexes, NULL and date pitfalls, scaling a database (vertical or horizontal, partitions, sharding), zero-downtime schema migrations, injection, SQL for QA.
 
-    *:material-calendar-check: Updated on 2026-11-17*
+    *:material-calendar-check: Updated on 2026-11-23*
 
     [:octicons-arrow-right-24: Open](knowledge/sql.md)
 
@@ -241,7 +241,7 @@ hide:
 
     Risk-based strategy and exit criteria, scenarios, partitions and boundary values, decision tables, state transitions, pairwise and property-based tests, exploratory testing, test data, TDD and legacy code, bug reports, accessibility.
 
-    *:material-calendar-check: Updated on 2026-11-17*
+    *:material-calendar-check: Updated on 2026-11-23*
 
     [:octicons-arrow-right-24: Open](knowledge/conception-tests.md)
 
@@ -269,11 +269,21 @@ hide:
 
     ---
 
-    Data-driven decisions, time to insight, real time, A/B testing, visualisation, data governance, data science, predictive and generative AI, FinOps.
+    Data-driven decisions, time to insight, real time, A/B testing, visualisation, data governance, data quality checks (dimensions, reconciliation, root cause, pandas), data science, predictive and generative AI, FinOps.
 
-    *:material-calendar-check: Updated on 2026-11-19*
+    *:material-calendar-check: Updated on 2026-11-23*
 
     [:octicons-arrow-right-24: Open](knowledge/donnees-decision.md)
+
+-   :material-bank-outline:{ .lg .middle } **Regulatory reporting**
+
+    ---
+
+    EMIR, MiFIR, SFTR, MMSR, the path of a transaction report, LEI and UTI, rejections and corrections, assessing the impact of a data issue, control framework.
+
+    *:material-calendar-check: Updated on 2026-11-23*
+
+    [:octicons-arrow-right-24: Open](knowledge/reporting-reglementaire.md)
 
 -   :material-account-cog-outline:{ .lg .middle } **Developer Experience and platform**
 
@@ -455,6 +465,16 @@ For each role, the questions asked with an answer outline and links to the Knowl
 
     [:octicons-arrow-right-24: Questions](entretiens/product-manager/questions.md) · [:octicons-arrow-right-24: Exercises](entretiens/product-manager/exercices.md)
 
+-   :material-table-search:{ .lg .middle } **Data Analyst**
+
+    ---
+
+    Reconciliation SQL, data quality dimensions, designing checks, investigating data issues and root cause, regulatory reporting, pandas, business requirements and UAT, stakeholders.
+
+    *:material-calendar-check: Updated on 2026-11-23*
+
+    [:octicons-arrow-right-24: Questions](entretiens/data-analyst/questions.md) · [:octicons-arrow-right-24: Exercises](entretiens/data-analyst/exercices.md)
+
 </div>
 
 ## Miscellaneous
@@ -467,7 +487,7 @@ For each role, the questions asked with an answer outline and links to the Knowl
 
     The most common French expressions, their meaning and their real English equivalent, with an example. Bilingual page.
 
-    *:material-calendar-check: Updated on 2026-11-19*
+    *:material-calendar-check: Updated on 2026-11-23*
 
     [:octicons-arrow-right-24: Open](knowledge/expressions.md)
 
@@ -477,7 +497,7 @@ For each role, the questions asked with an answer outline and links to the Knowl
 
     Why, when and how to keep up, and the sources to follow for architects, DevX and platform, QA, developers, workplace and product managers.
 
-    *:material-calendar-check: Updated on 2026-11-19*
+    *:material-calendar-check: Updated on 2026-11-23*
 
     [:octicons-arrow-right-24: Open](knowledge/veille.md)
 

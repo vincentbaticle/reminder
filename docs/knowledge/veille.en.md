@@ -4,10 +4,10 @@
     These notes are personal cheat sheets, not a source of truth. They reflect my own understanding and choices: their content remains subjective, despite the quotes and references it contains. It may be incomplete, simplified, inaccurate or outdated. Always check the official documentation before applying it. This content is provided as is, without any warranty: you use it at your own risk.
 
 !!! audience "Who and what for"
-    - **Roles**: developer, QA engineer, architect, platform or DevX engineer, workplace engineer, product manager.
+    - **Roles**: developer, QA engineer, architect, platform or DevX engineer, workplace engineer, product manager, data analyst.
     - **Uses**: I prepare an interview where I am asked "how do you keep up to date?"; I look for three reliable sources for my role without subscribing to thirty; my team has to pick a test tool and I want to know whether it is mature enough; I want a slot and a method that fit in a busy week.
 
-Tech watch means keeping up with what changes in my job (tools, practices, ideas) without spending my days on it. This page says why, when and how to do it, then lists the most quoted sources for six roles: architect, DevX and platform, QA, developer, workplace and internal IT, product manager.
+Tech watch means keeping up with what changes in my job (tools, practices, ideas) without spending my days on it. This page says why, when and how to do it, then lists the most quoted sources for seven roles: architect, DevX and platform, QA, developer, workplace and internal IT, product manager, data analyst.
 
 !!! noob "As noob"
     Tech watch is like checking the weather before a hike: a few regular minutes are enough not to be caught by the storm, without becoming a meteorologist. I do not try to know everything, only to see coming what will affect my work. The takeaway: **useful tech watch is short, regular and aimed at my next decisions.**
@@ -161,6 +161,18 @@ Traps:
 | [The Beautiful Mess](https://cutlefish.substack.com/) (John Cutler, creation date to check) | newsletter | product organization, prioritization, what gets stuck between product and engineering |
 | [The Scrum Guide](https://scrumguides.org/scrum-guide.html) (November 2020 revision) | official guide | the reference text when a discussion about events or roles goes off track; details in [Agile](agilite.md) |
 
+## Data analyst
+
+| Source | Format | Why follow it |
+|---|---|---|
+| [Modern SQL](https://modern-sql.com/) (Markus Winand, creation date to check) | website, articles | what the SQL standard really allows, database by database: window functions, `IS DISTINCT FROM`, `FILTER`; complements [SQL](sql.md) |
+| [Wes McKinney, "Python for Data Analysis"](https://wesmckinney.com/book/) (3rd edition, 2022) | open access book | the book by the author of pandas: reading files, types, joins, grouping |
+| [pandas release notes](https://pandas.pydata.org/docs/whatsnew/index.html) (updated with each release) | documentation | the changes that break a control script (string types, data copies) before upgrading |
+| [Data Elixir](https://dataelixir.com/) (creation date to check) | weekly newsletter | a selection of articles on analysis, visualisation and tools, already sorted |
+| [ESMA, news](https://www.esma.europa.eu/press-news/esma-news) (updated continuously) | official website | for regulatory reporting: new technical standards, consultations, go-live dates; details in [Regulatory reporting](reporting-reglementaire.md) |
+| [ESMA, questions and answers](https://www.esma.europa.eu/questions-and-answers) (updated regularly) | official website | the official answers to ambiguous reporting cases, to quote when a rule is debated |
+| [Basel Committee, publications](https://www.bis.org/bcbs/) (BCBS 239 published in January 2013) | reference texts | the risk data quality principles expected from banks |
+
 ## Measuring success
 
 I know my tech watch works when it changes decisions, not when I read a lot. Before changing my method, I write down a baseline: for example, over the last three months, how many topics I tried and how many team choices quoted a source. I take the same measure three months later. The guard metric is the time spent: if the watch goes beyond the planned slot (1 hour a week in my example), it eats into the work instead of helping it.
@@ -202,11 +214,12 @@ The typical questions:
 - "How do you know your tech watch is useful?" How I answer: I give an indicator (trials run, sourced tool choices), a baseline before, the same measure three months later, and the time spent as a guard metric ([Measuring success](#measuring-success)).
 - "How do you follow the vulnerabilities that affect employee laptops?" How I answer: I name a source of actually exploited vulnerabilities and an alert source, and I say how they decide how urgent a rollout is ([Workplace and internal IT](#workplace-and-internal-it)).
 - "Which product authors do you read, and what did you change thanks to them?" How I answer: I name two sources and one practice I tried, like one user interview a week ([Product manager](#product-manager)).
+- "How do you follow the regulatory changes that affect your checks?" How I answer: I cite ESMA's news and questions and answers, and I say how a new standard becomes an impact analysis on the checked fields ([Data analyst](#data-analyst)).
 - "How do you stay up to date on test tools?" How I answer: I read the tool's release notes and a testing newsletter, and I follow a community like Ministry of Testing ([QA](#qa)).
 
 What makes a good answer: show a regular habit rather than a list of names, with a method, two or three sources really read, and an example of something tried then shared.
 
-The questions by role, with more detailed answers and worked exercises: [Staff Engineer](../entretiens/staff-engineer/questions.md), [DevX Engineer](../entretiens/devx-engineer/questions.md), [QA Engineer](../entretiens/qa-engineer/questions.md), [Software Engineer](../entretiens/software-engineer/questions.md), [Software Architect](../entretiens/software-architect/questions.md), [Workplace Engineer](../entretiens/workplace-engineer/questions.md), [Product Manager](../entretiens/product-manager/questions.md).
+The questions by role, with more detailed answers and worked exercises: [Staff Engineer](../entretiens/staff-engineer/questions.md), [DevX Engineer](../entretiens/devx-engineer/questions.md), [QA Engineer](../entretiens/qa-engineer/questions.md), [Software Engineer](../entretiens/software-engineer/questions.md), [Software Architect](../entretiens/software-architect/questions.md), [Workplace Engineer](../entretiens/workplace-engineer/questions.md), [Product Manager](../entretiens/product-manager/questions.md), [Data Analyst](../entretiens/data-analyst/questions.md).
 
 ## What to follow for which need
 
@@ -221,3 +234,5 @@ The questions by role, with more detailed answers and worked exercises: [Staff E
 | I prefer to follow the news in French, as a podcast or a video | Les Cast Codeurs, Devoxx France |
 | I manage the company's laptops and a macOS update fixes a vulnerability: I must decide whether to push it today or next week | Apple security releases, CISA KEV catalog, CERT-FR |
 | I am a product manager and want to get better at discovery, like learning to interview users without leading their answers | Product Talk, SVPG, Nielsen Norman Group |
+| I am a data analyst in a control team and I want to know in time that a new standard changes the fields to report | ESMA news and questions and answers |
+| I want to write safer control queries and scripts, without `NULL` or type pitfalls | Modern SQL, "Python for Data Analysis", pandas release notes |

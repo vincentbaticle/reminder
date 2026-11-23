@@ -4,7 +4,7 @@
     Ces notes sont des pense-bêtes personnels, pas une source de vérité. Elles reflètent ma compréhension et mes choix : leur contenu reste subjectif, malgré les citations et les références qu'il contient. Il peut être incomplet, simplifié, inexact ou dépassé. Vérifiez toujours dans la documentation officielle avant de l'appliquer. Ce contenu est fourni tel quel, sans aucune garantie : son utilisation se fait sous votre seule responsabilité.
 
 !!! audience "Pour qui, pour quoi"
-    - **Métiers** : QA, SDET, développeur back-end ou front-end, product owner, tech lead
+    - **Métiers** : QA, SDET, développeur back-end ou front-end, product owner, tech lead, data analyst qui recette des corrections
     - **Usages** : je prépare la stratégie de test d'une nouvelle fonctionnalité, comme des codes promo, et je classe ses risques ; je choisis les valeurs à tester pour un champ « âge entre 18 et 65 ans » ; je prépare une session exploratoire sur un nouvel import CSV ; je rédige un rapport de bug qu'un développeur reproduit du premier coup ; je vérifie qu'un formulaire de paiement se remplit au clavier
 
 !!! abstract "Les échelles"
@@ -988,6 +988,99 @@ Le titre dit quoi et dans quelle condition, sans deviner la cause. Les <span cla
 
     **Je mesure** : la part des bugs renvoyés pour « impossible à reproduire » et le délai médian entre l'ouverture et la décision de triage, lus dans l'outil de tickets.
 
+## Expression de besoin et recette
+
+<a class="pill pill-scope pill-scope-app" href="../architecture/#carte-des-echelles">Échelle · Application</a>
+
+Quand je trouve un défaut dans des données ou une règle qui manque, je ne corrige pas moi-même le système d'une autre équipe : je décris ce qu'il faut changer, puis je vérifie que le changement livré fait bien ce qui était demandé. Ce sont l'expression de besoin et la recette. Les exemples viennent d'une banque fictive `my-bank`, dont l'application `report-builder` fabrique les rapports envoyés au régulateur ([Reporting réglementaire](reporting-reglementaire.md)).
+
+### Rédiger une expression de besoin
+
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
+
+Une <span class="term" data-term="business-requirement-doc">expression de besoin</span> est le document qui dit à l'équipe qui va corriger **quel problème** régler et **comment on saura qu'il est réglé**, sans lui dicter la solution technique. Elle est lue par une équipe IT qui ne connaît ni l'anomalie, ni le régulateur, et qui a d'autres demandes en attente : elle doit comprendre en deux minutes pourquoi c'est important.
+
+À éviter : un ticket d'une ligne qui donne une solution sans le problème. L'équipe IT ne sait ni l'étendue, ni l'urgence, ni comment vérifier, et corrige souvent le seul exemple cité.
+
+``` { .markdown .ex-bad title="À éviter" }
+Titre : corriger le notionnel
+Merci de corriger le notionnel des swaps IRS-K dans report-builder, il est faux.
+```
+
+Bien : le constat chiffré, l'impact, la règle attendue, le périmètre et les critères d'acceptation, que je réutiliserai en recette.
+
+``` { .markdown .ex-good title="Recommandé · expression de besoin" }
+# Notionnel des swaps IRS-K déclaré 1 000 fois trop petit (EMIR)
+
+## Constat
+Depuis le 2 juin, 3 400 swaps au code produit IRS-K sont déclarés avec un notionnel
+divisé par 1 000. Exemple : transaction T-88213, 25 000 000 EUR dans trade-store,
+25 000 EUR dans la déclaration acceptée du 3 juin.
+
+## Impact
+Champ clé pour le régulateur (taille de l'exposition). Déclarations déjà acceptées :
+correction historique nécessaire. La conformité est informée (anomalie A-1042).
+
+## Cause identifiée
+La table de mapping range IRS-K avec les produits cotés en milliers.
+
+## Besoin
+1. Les swaps IRS-K sont déclarés avec le notionnel de trade-store, sans conversion.
+2. Un nouveau code produit ne peut pas être ajouté au mapping sans unité explicite.
+
+## Hors périmètre
+La correction des déclarations passées (traitée par l'équipe de contrôle, anomalie A-1042).
+
+## Critères d'acceptation
+- Étant donné un swap IRS-K de 25 000 000 EUR, la déclaration contient 25000000.
+- Les swaps des autres codes produits gardent leur notionnel actuel (non-régression).
+- L'ajout d'un code produit sans unité est refusé par l'outil de mapping.
+
+## Échéance souhaitée
+Avant le 20 juin : chaque jour ajoute environ 200 déclarations à corriger.
+```
+
+**Quand** : chaque fois qu'une remédiation pérenne doit être faite par une autre équipe. **Pourquoi** : une demande floue revient en questions, prend des semaines, et la correction livrée ne règle souvent qu'une partie du problème. **Comment** : constat avec un exemple vérifiable, impact en une phrase, cause si je la connais, besoin écrit comme un résultat attendu, hors périmètre, <span class="term" data-term="acceptance-criteria">critères d'acceptation</span>, échéance justifiée.
+
+**Risques.** Écrire la solution technique à la place de l'équipe IT (« ajoutez une colonne dans telle table ») l'empêche de proposer mieux, et me rend responsable d'un choix que je ne maîtrise pas. Oublier la non-régression fait casser les autres produits par la correction.
+
+:material-book-open-variant: Doc de référence : [IIBA, BABOK Guide](https://www.iiba.org/career-resources/a-business-analysis-professionals-foundation-for-success/babok/) (version 3, 2015)
+{ .doc-ref }
+
+### Recetter une correction ou un contrôle
+
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
+
+La <span class="term" data-term="uat">recette</span> (en anglais user acceptance testing, UAT) est la vérification, par le métier qui a exprimé le besoin, que ce qui est livré répond au besoin, avant la mise en production. Pour une correction de données ou un nouveau contrôle, je vérifie quatre choses :
+
+| Ce que je vérifie | Question | Exemple |
+|---|---|---|
+| cas positif | le cas qui posait problème est-il corrigé, ou détecté ? | T-88213 déclarée à 25000000 ; le nouveau contrôle signale un LEI expiré injecté |
+| cas négatif | le reste n'est-il pas touché, et le contrôle reste-t-il vert sur des données propres ? | les 12 000 autres déclarations identiques avant et après ; aucune alerte sur une journée propre |
+| limites | les cas au bord de la règle sont-ils traités ? | un notionnel nul, une devise sans décimales, une transaction à minuit UTC |
+| volume réel | le résultat tient-il sur une vraie journée ? | la recette rejoue la journée du 3 juin complète et compare les deux sorties ligne à ligne |
+
+Pour le cas négatif, je compare la sortie avant et après sur la même journée de données : toute ligne qui change sans être dans le périmètre est une régression. C'est un [golden master](#tests-de-caracterisation-et-golden-master) appliqué à un rapport.
+
+Pour un nouveau contrôle, la recette se prolonge par une <span class="term" data-term="shadow-run">exécution à blanc</span> de quelques semaines sur les vraies données, sans alerter les équipes, avant de l'activer ([Le cycle de vie d'un contrôle](donnees-decision.md#le-cycle-de-vie-dun-controle)).
+
+**Quand** : avant chaque mise en production d'une correction ou d'un contrôle que j'ai demandé. **Pourquoi** : l'équipe IT teste que son code fait ce qu'elle a compris ; la recette vérifie que c'est ce dont le métier avait besoin. **Comment** : les critères d'acceptation de l'expression de besoin deviennent les cas positifs, j'ajoute les cas négatifs, les limites et une journée réelle, puis je signe (ou refuse) par écrit avec les preuves.
+
+**Risques.** Une recette faite seulement sur l'exemple du ticket laisse passer une correction partielle. Une recette sur des données de test trop propres ne voit pas les cas réels (valeurs vides, codes rares) : je rejoue au moins une journée réelle, avec des données de production anonymisées si les règles de l'entreprise l'exigent.
+
+:material-book-open-variant: Doc de référence : [ISTQB, Glossary, acceptance testing](https://glossary.istqb.org/) (consultée en novembre 2026)
+{ .doc-ref }
+
+!!! maturity "Mesurer la maturité"
+    | Niveau | Ce que j'observe dans l'équipe |
+    |---|---|
+    | N1 | les demandes de correction sont écrites, même brièvement, et quelqu'un du métier vérifie le résultat avant la mise en production |
+    | N2 | chaque demande suit le modèle (constat, impact, besoin, hors périmètre, critères d'acceptation), et chaque recette compare une journée réelle avant et après |
+    | N3 | la comparaison avant et après tourne seule dans la chaîne de livraison et bloque la mise en production en cas d'écart hors périmètre |
+    | N4 | l'équipe suit la part des corrections rouvertes après mise en production et le délai entre la demande et la correction, et améliore ses demandes d'après eux |
+
+    **Je mesure** : la part des corrections rouvertes dans les 30 jours après mise en production, lue dans l'outil de tickets ; le nombre d'allers-retours de questions avant le début du développement.
+
 ## Tests d'accessibilité
 
 <a class="pill pill-scope pill-scope-app" href="../architecture/#carte-des-echelles">Échelle · Application</a>
@@ -1087,6 +1180,7 @@ Je sais qu'une pratique de cette page marche quand un chiffre a bougé, pas quan
 | TDD et tests de caractérisation | bugs rouverts après correction, par trimestre | au plus 1 par trimestre | sans objet : pas de contrat externe |
 | rapport de bug | part des bugs renvoyés pour « impossible à reproduire », sur 30 jours | moins de 5 % | sans objet : pas de contrat externe |
 | triage des défauts | délai entre le signalement d'un défaut critique et sa correction en production | 8 h ouvrées | 24 h ouvrées dans le contrat de support, avec pénalité : la marge couvre un correctif qui échoue au premier essai |
+| expression de besoin et recette | part des corrections rouvertes dans les 30 jours après mise en production | moins de 5 % | sans objet : pas de contrat externe |
 | tests d'accessibilité | violations WCAG AA ouvertes sur les parcours critiques | aucune violation bloquante, chaque violation corrigée dans le sprint suivant | sans objet : pas de contrat externe ; l'European Accessibility Act est une obligation de conformité, pas un SLA |
 
 [À prendre avec précaution : ordres de grandeur d'exemple, à fixer avec le métier]
@@ -1102,6 +1196,7 @@ Je sais qu'une pratique de cette page marche quand un chiffre a bougé, pas quan
 | **Un compte partagé dans les tests** : je fais utiliser `qa-user-1` à toute la suite. | Les tests échouent l'après-midi quand quelqu'un modifie le compte, et la parallélisation devient impossible. | Chaque test crée ses données avec un builder et un suffixe unique, puis les supprime ([Données de test](#donnees-de-test-builder-object-mother-isolation)). |
 | **L'attendu recopié depuis la sortie du code** : j'écris l'assertion en copiant ce que la fonction renvoie aujourd'hui. | Le test fige le bug et reste vert. | L'attendu vient de la règle, écrit à la main avant le code ([TDD en pratique](#tdd-en-pratique)). |
 | **Tout devient critique** : j'utilise un seul champ « gravité » pour obtenir une correction rapide. | L'échelle ne trie plus rien, et le triage refait le débat à chaque réunion. | Je sépare la sévérité, constat de la QA, de la priorité, décision du PO ([Sévérité et priorité](#severite-et-priorite)). |
+| **Une demande sans constat** : j'écris « corriger le notionnel » sans exemple, impact ni critère. | L'équipe IT corrige le seul cas cité, et l'anomalie revient sur les autres produits. | Constat chiffré, impact, besoin, hors périmètre, critères d'acceptation ([Rédiger une expression de besoin](#rediger-une-expression-de-besoin)). |
 | **axe-core pris pour un audit complet** : le test automatique est vert, donc je déclare la page accessible. | Il ne voit ni un ordre du focus absurde ni un message d'erreur muet au lecteur d'écran, et un client ne peut pas payer. | Je teste aussi à la main, au clavier et au lecteur d'écran, les parcours critiques ([Automatique et manuel](#automatique-et-manuel-axe-core-clavier-lecteur-decran)). |
 
 ## Ce qu'on demande en entretien
@@ -1116,11 +1211,12 @@ Les questions typiques :
 - « Pratiques-tu le TDD ? », « Comment modifies-tu un code legacy sans tests ? » Pour répondre : Canon TDD quand la règle est claire, un spike quand elle ne l'est pas ; pour le legacy, un seam, des tests de caractérisation, puis une sprout method ([TDD en pratique](#tdd-en-pratique), [Tests de caractérisation et golden master](#tests-de-caracterisation-et-golden-master)).
 - « Comment rédiges-tu un bon rapport de bug ? » Pour répondre : je cherche d'abord la reproduction minimale et j'isole le côté client ou serveur, puis j'écris les étapes pour reproduire, le résultat attendu et le résultat obtenu, l'environnement et une preuve (capture, trace, journal) nettoyée de ses secrets ([Le rapport de bug](#le-rapport-de-bug), [Scénario enregistré](#scenario-enregistre-playwright-codegen)).
 - « Quelle différence entre sévérité et priorité ? » Pour répondre : la sévérité est un constat d'impact que la QA propose, la priorité une décision d'urgence que prend le PO, avec un exemple où les deux divergent ([Sévérité et priorité](#severite-et-priorite), [Triage et politique zéro bug](#triage-et-politique-zero-bug)).
+- « Comment rédiges-tu une expression de besoin ? », « Comment recettes-tu une correction ? » Pour répondre : constat avec un exemple vérifiable, impact, besoin écrit comme un résultat, hors périmètre, critères d'acceptation ; puis cas positifs, négatifs, limites et une journée réelle comparée avant et après ([Rédiger une expression de besoin](#rediger-une-expression-de-besoin), [Recetter une correction ou un contrôle](#recetter-une-correction-ou-un-controle)).
 - « Comment intègres-tu l'accessibilité dans tes tests ? » Pour répondre : axe-core sur WCAG A et AA dans la CI, plus clavier et lecteur d'écran à la main sur les parcours critiques, avec l'European Accessibility Act en toile de fond ([Tests d'accessibilité](#tests-daccessibilite)).
 
 Ce qui fait une bonne réponse : un exemple vécu (ou réaliste) avec le bug qu'un cas de test a attrapé ou laissé passer, puis la limite de la technique citée. Un « ça dépend » suivi des critères vaut mieux qu'une règle récitée.
 
-Les questions par métier, avec des réponses plus détaillées et des exercices corrigés : [Staff Engineer](../entretiens/staff-engineer/questions.md), [QA Engineer](../entretiens/qa-engineer/questions.md), [Software Engineer](../entretiens/software-engineer/questions.md).
+Les questions par métier, avec des réponses plus détaillées et des exercices corrigés : [Staff Engineer](../entretiens/staff-engineer/questions.md), [QA Engineer](../entretiens/qa-engineer/questions.md), [Software Engineer](../entretiens/software-engineer/questions.md), [Data Analyst](../entretiens/data-analyst/questions.md).
 
 ## Quoi utiliser dans quelle situation
 
@@ -1137,12 +1233,15 @@ Les questions par métier, avec des réponses plus détaillées et des exercices
 | mes tests échouent l'après-midi parce qu'un compte partagé a été modifié | données créées par test, Test Data Builder |
 | je dois modifier une méthode de 400 lignes sans aucun test | test de caractérisation, puis sprout method |
 | trois bugs sont ouverts la veille d'une release et il faut choisir lesquels corriger | sévérité proposée par la QA, priorité décidée au triage |
+| j'ai trouvé la cause d'une anomalie de données et une autre équipe doit la corriger | expression de besoin avec constat, impact et critères d'acceptation |
+| l'équipe IT livre la correction que j'ai demandée et je dois dire si elle règle le problème | recette : cas positifs, négatifs, limites, journée réelle comparée avant et après |
 | le produit est vendu dans l'Union européenne et je veux m'assurer qu'on peut payer au clavier | axe-core sur WCAG A et AA, plus clavier et lecteur d'écran |
 
 ## Sources
 
 - [ISTQB, Certified Tester Foundation Level v4.0 (2023)](https://www.istqb.org/certifications/certified-tester-foundation-level-ctfl-v4-0/)
 - [ISTQB, Glossary (consultée en novembre 2026)](https://glossary.istqb.org/)
+- [IIBA, A Guide to the Business Analysis Body of Knowledge (BABOK Guide), version 3 (2015)](https://www.iiba.org/career-resources/a-business-analysis-professionals-foundation-for-success/babok/)
 - [Cucumber, Gherkin Reference (consultée en novembre 2026)](https://cucumber.io/docs/gherkin/reference/)
 - [Playwright, Test generator (consultée en novembre 2026)](https://playwright.dev/docs/codegen)
 - [Nat Pryce, Test Data Builders (2007)](http://www.natpryce.com/articles/000714.html)

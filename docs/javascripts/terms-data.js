@@ -7652,6 +7652,90 @@ window.REMINDER_TERMS = {
    "definition": "Mouvement culturel et technique (2009) où les personnes qui développent et celles qui exploitent partagent la responsabilité de la production, avec beaucoup d'automatisation.",
    "example": "L'équipe qui écrit le service de paiement le déploie elle-même par un pipeline, le surveille et tient l'astreinte.",
    "example_is_code": false
+  },
+  "data-analyst": {
+   "term": "Data analyst",
+   "definition": "Personne qui répond à des questions avec les données existantes : elle interroge, compare, explique un écart et le rend compréhensible pour celui qui décide.",
+   "example": "Ada écrit la requête qui montre que les 40 transactions absentes du rapport viennent toutes du même nouveau système, et le présente en une phrase au comité.",
+   "example_is_code": false
+  },
+  "regulatory-reporting": {
+   "term": "Reporting réglementaire",
+   "definition": "Rapports qu’une entreprise financière doit envoyer à ses autorités de contrôle ; le reporting transactionnel en déclare chaque transaction, avec des dizaines de champs.",
+   "example": "Chaque nuit, my-bank envoie au référentiel central une déclaration EMIR pour chaque swap conclu la veille.",
+   "example_is_code": false
+  },
+  "competent-authority": {
+   "term": "Autorité compétente",
+   "definition": "Organisme public qui contrôle une entreprise financière et reçoit certains de ses rapports.",
+   "example": "En France, l’AMF reçoit les déclarations de transactions MiFIR des entreprises d’investissement.",
+   "example_is_code": false
+  },
+  "trade-repository": {
+   "term": "Référentiel central",
+   "definition": "Société agréée qui reçoit les déclarations de dérivés ou de financements de titres, les vérifie et les met à disposition des régulateurs (trade repository).",
+   "example": "my-bank envoie ses déclarations EMIR à un référentiel central, qui lui renvoie un ACK ou un NACK pour chacune.",
+   "example_is_code": false
+  },
+  "lei": {
+   "term": "LEI",
+   "definition": "Legal Entity Identifier : code de 20 caractères (ISO 17442) qui identifie une entité juridique dans le monde entier, à renouveler chaque année.",
+   "example": "Le fonds fonds-alpha a pour LEI 506700GE1G29325QX363 ; s’il n’est pas renouvelé, son statut passe à LAPSED et les déclarations sont rejetées.",
+   "example_is_code": false
+  },
+  "uti": {
+   "term": "UTI",
+   "definition": "Unique Transaction Identifier : identifiant unique d’une transaction déclarée, partagé par les deux contreparties pour que le régulateur rapproche leurs déclarations.",
+   "example": "my-bank et fonds-alpha déclarent le même swap sous l’UTI UTI-AAA-1001 ; deux UTI différents donnent deux transactions sans partenaire.",
+   "example_is_code": false
+  },
+  "data-quality-dimension": {
+   "term": "Dimension de qualité",
+   "definition": "Aspect précis de la qualité d’une donnée : complétude, unicité, ponctualité, validité, exactitude ou cohérence.",
+   "example": "« 40 transactions manquent » est un problème de complétude ; « un notionnel de 1 000 au lieu de 1 000 000 » un problème d’exactitude.",
+   "example_is_code": false
+  },
+  "data-quality-control": {
+   "term": "Contrôle de qualité",
+   "definition": "Règle qui tourne seule sur une population définie de données et produit la liste des lignes en écart, avec un seuil, une gravité et un propriétaire.",
+   "example": "Chaque soir, ctrl-hub vérifie que le notionnel déclaré égale celui de trade-store à un centime près, et bloque les lignes en écart.",
+   "example_is_code": false
+  },
+  "data-mapping": {
+   "term": "Mapping",
+   "definition": "Table ou règle qui traduit une valeur d’un système en valeur d’un autre, par exemple un code produit interne en type de produit réglementaire.",
+   "example": "Le code interne IRS-K est mappé sur le type « swap de taux » ; une ligne mal rangée fausse toutes les déclarations de ce code.",
+   "example_is_code": false
+  },
+  "reference-data": {
+   "term": "Données de référence",
+   "definition": "Données stables partagées par de nombreux traitements : fiches clients, LEI, codes produits, devises, calendriers.",
+   "example": "La fiche client de fonds-alpha porte son LEI ; si elle est périmée, toutes ses transactions sont déclarées avec un LEI expiré.",
+   "example_is_code": false
+  },
+  "dataframe": {
+   "term": "DataFrame",
+   "definition": "Table de données en mémoire, avec des colonnes typées, que pandas ou Polars filtrent, regroupent et joignent comme en SQL.",
+   "example": "trades = pd.read_csv(\"trades.csv\", dtype={\"trade_id\": \"string\"})\ntrades.groupby(\"product_code\")[\"notional\"].sum()",
+   "example_is_code": true
+  },
+  "shadow-run": {
+   "term": "Exécution à blanc",
+   "definition": "Faire tourner un nouveau contrôle ou traitement sur les vraies données sans qu’il alerte ni bloque, pour voir ce qu’il trouve avant de l’activer.",
+   "example": "Le nouveau contrôle du notionnel tourne à blanc deux semaines : ada lit ses résultats chaque matin, aucune équipe n’est alertée.",
+   "example_is_code": false
+  },
+  "uat": {
+   "term": "Recette",
+   "definition": "Vérification, par le métier qui a exprimé le besoin, que ce qui est livré y répond, avant la mise en production (user acceptance testing, UAT).",
+   "example": "Ada rejoue la journée du 3 juin avec la correction et vérifie que seules les lignes IRS-K changent.",
+   "example_is_code": false
+  },
+  "business-requirement-doc": {
+   "term": "Expression de besoin",
+   "definition": "Document qui décrit à l’équipe qui va réaliser quel problème régler et comment on saura qu’il est réglé, sans dicter la solution technique.",
+   "example": "Constat avec l’exemple T-88213, impact, besoin, hors périmètre, critères d’acceptation et échéance justifiée.",
+   "example_is_code": false
   }
  },
  "en": {
@@ -15303,6 +15387,90 @@ window.REMINDER_TERMS = {
    "term": "DevOps",
    "definition": "Cultural and technical movement (2009) where the people who build and the people who operate share responsibility for production, with a lot of automation.",
    "example": "The team that writes the payment service deploys it itself through a pipeline, monitors it and is on call for it.",
+   "example_is_code": false
+  },
+  "data-analyst": {
+   "term": "Data analyst",
+   "definition": "Person who answers questions with existing data: queries, compares, explains a gap and makes it understandable for whoever decides.",
+   "example": "Ada writes the query showing that the 40 trades missing from the report all come from the same new system, and presents it in one sentence to the committee.",
+   "example_is_code": false
+  },
+  "regulatory-reporting": {
+   "term": "Regulatory reporting",
+   "definition": "Reports a financial firm must send to its supervisors; transaction reporting declares every single trade, with dozens of fields.",
+   "example": "Every night, my-bank sends the trade repository an EMIR report for each swap traded the day before.",
+   "example_is_code": false
+  },
+  "competent-authority": {
+   "term": "Competent authority",
+   "definition": "Public body that supervises a financial firm and receives some of its reports.",
+   "example": "In France, the AMF receives the MiFIR transaction reports of investment firms.",
+   "example_is_code": false
+  },
+  "trade-repository": {
+   "term": "Trade repository",
+   "definition": "Authorised company that receives derivatives or securities financing reports, checks them and makes them available to regulators.",
+   "example": "my-bank sends its EMIR reports to a trade repository, which returns an ACK or a NACK for each.",
+   "example_is_code": false
+  },
+  "lei": {
+   "term": "LEI",
+   "definition": "Legal Entity Identifier: 20-character code (ISO 17442) that identifies a legal entity worldwide, renewed every year.",
+   "example": "Fund fonds-alpha has LEI 506700GE1G29325QX363; if it is not renewed, its status becomes LAPSED and reports get rejected.",
+   "example_is_code": false
+  },
+  "uti": {
+   "term": "UTI",
+   "definition": "Unique Transaction Identifier: unique ID of a reported trade, shared by both counterparties so the regulator can pair their reports.",
+   "example": "my-bank and fonds-alpha report the same swap under UTI-AAA-1001; two different UTIs give two unpaired trades.",
+   "example_is_code": false
+  },
+  "data-quality-dimension": {
+   "term": "Data quality dimension",
+   "definition": "One specific aspect of data quality: completeness, uniqueness, timeliness, validity, accuracy or consistency.",
+   "example": "\"40 trades are missing\" is a completeness issue; \"a notional of 1,000 instead of 1,000,000\" is an accuracy issue.",
+   "example_is_code": false
+  },
+  "data-quality-control": {
+   "term": "Data quality check",
+   "definition": "Rule that runs on its own over a defined set of data and lists the rows that break it, with a threshold, a severity and an owner.",
+   "example": "Every evening, ctrl-hub checks that the reported notional matches trade-store to the cent, and holds back the rows that break.",
+   "example_is_code": false
+  },
+  "data-mapping": {
+   "term": "Mapping",
+   "definition": "Table or rule that translates a value from one system into a value of another, such as an internal product code into a regulatory product type.",
+   "example": "Internal code IRS-K is mapped to the \"interest rate swap\" type; one misfiled row breaks every report for that code.",
+   "example_is_code": false
+  },
+  "reference-data": {
+   "term": "Reference data",
+   "definition": "Stable data shared by many processes: client records, LEIs, product codes, currencies, calendars.",
+   "example": "fonds-alpha's client record holds its LEI; if it is stale, all its trades are reported with a lapsed LEI.",
+   "example_is_code": false
+  },
+  "dataframe": {
+   "term": "DataFrame",
+   "definition": "In-memory table with typed columns that pandas or Polars filter, group and join as in SQL.",
+   "example": "trades = pd.read_csv(\"trades.csv\", dtype={\"trade_id\": \"string\"})\ntrades.groupby(\"product_code\")[\"notional\"].sum()",
+   "example_is_code": true
+  },
+  "shadow-run": {
+   "term": "Shadow run",
+   "definition": "Running a new check or process on real data without letting it alert or block, to see what it finds before switching it on.",
+   "example": "The new notional check runs in shadow mode for two weeks: ada reads its results each morning, no team is alerted.",
+   "example_is_code": false
+  },
+  "uat": {
+   "term": "UAT",
+   "definition": "User acceptance testing: the business that asked for a change checks that what is delivered meets the need, before going live.",
+   "example": "Ada replays the June 3 data with the fix and checks that only the IRS-K rows change.",
+   "example_is_code": false
+  },
+  "business-requirement-doc": {
+   "term": "Business requirement",
+   "definition": "Document that tells the delivery team which problem to solve and how everyone will know it is solved, without dictating the technical solution.",
+   "example": "Finding with example T-88213, impact, need, out of scope, acceptance criteria and a justified deadline.",
    "example_is_code": false
   }
  }

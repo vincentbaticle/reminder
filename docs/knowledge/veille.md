@@ -4,10 +4,10 @@
     Ces notes sont des pense-bêtes personnels, pas une source de vérité. Elles reflètent ma compréhension et mes choix : leur contenu reste subjectif, malgré les citations et les références qu'il contient. Il peut être incomplet, simplifié, inexact ou dépassé. Vérifiez toujours dans la documentation officielle avant de l'appliquer. Ce contenu est fourni tel quel, sans aucune garantie : son utilisation se fait sous votre seule responsabilité.
 
 !!! audience "Pour qui, pour quoi"
-    - **Métiers** : développeur, QA, architecte, ingénieur plateforme ou DevX, ingénieur workplace, product manager.
+    - **Métiers** : développeur, QA, architecte, ingénieur plateforme ou DevX, ingénieur workplace, product manager, data analyst.
     - **Usages** : je prépare un entretien où l'on me demande « comment fais-tu ta veille ? » ; je cherche trois sources fiables pour mon métier sans m'abonner à trente ; mon équipe doit choisir un outil de test et je veux savoir s'il est assez mûr ; je veux un créneau et une méthode qui tiennent dans une semaine chargée.
 
-Faire de la veille, c'est suivre ce qui change dans mon métier (outils, pratiques, idées) sans y passer mes journées. Cette page dit pourquoi, quand et comment la faire, puis liste les sources les plus citées pour six métiers : architecte, DevX et plateforme, QA, développeur, workplace et IT interne, product manager.
+Faire de la veille, c'est suivre ce qui change dans mon métier (outils, pratiques, idées) sans y passer mes journées. Cette page dit pourquoi, quand et comment la faire, puis liste les sources les plus citées pour sept métiers : architecte, DevX et plateforme, QA, développeur, workplace et IT interne, product manager, data analyst.
 
 !!! noob "As noob"
     La veille, c'est comme regarder la météo avant une randonnée : quelques minutes régulières suffisent pour ne pas être surpris par l'orage, sans devenir météorologue. Je ne cherche pas à tout savoir, seulement à voir venir ce qui va toucher mon travail. La phrase à retenir : **une veille utile est courte, régulière et tournée vers mes prochaines décisions.**
@@ -161,6 +161,18 @@ Pièges :
 | [The Beautiful Mess](https://cutlefish.substack.com/) (John Cutler, date de création à vérifier) | newsletter | organisation produit, priorisation, ce qui coince entre produit et ingénierie |
 | [The Scrum Guide](https://scrumguides.org/scrum-guide.html) (révision de novembre 2020) | guide officiel | le texte de référence quand une discussion sur les rituels ou les rôles dérape ; détail dans [Agilité](agilite.md) |
 
+## Data analyst
+
+| Source | Format | Pourquoi la suivre |
+|---|---|---|
+| [Modern SQL](https://modern-sql.com/) (Markus Winand, date de création à vérifier) | site, articles | ce que le standard SQL permet vraiment, base par base : fonctions de fenêtre, `IS DISTINCT FROM`, `FILTER` ; complète [SQL](sql.md) |
+| [Wes McKinney, « Python for Data Analysis »](https://wesmckinney.com/book/) (3e édition, 2022) | livre en accès libre | le livre de l'auteur de pandas : lecture de fichiers, types, jointures, regroupements |
+| [Notes de version de pandas](https://pandas.pydata.org/docs/whatsnew/index.html) (mises à jour à chaque version) | documentation | les changements qui cassent un script de contrôle (types de texte, copie des données) avant la mise à jour |
+| [Data Elixir](https://dataelixir.com/) (date de création à vérifier) | newsletter hebdomadaire | une sélection d'articles d'analyse, de visualisation et d'outils, déjà triée |
+| [ESMA, actualités](https://www.esma.europa.eu/press-news/esma-news) (mises à jour en continu) | site officiel | pour le reporting réglementaire : nouvelles normes techniques, consultations, dates d'entrée en vigueur ; détail dans [Reporting réglementaire](reporting-reglementaire.md) |
+| [ESMA, questions-réponses](https://www.esma.europa.eu/questions-and-answers) (mises à jour régulièrement) | site officiel | les réponses officielles aux cas ambigus de déclaration, à citer quand une règle se discute |
+| [Comité de Bâle, publications](https://www.bis.org/bcbs/) (BCBS 239 publié en janvier 2013) | textes de référence | les principes de qualité des données de risque attendus des banques |
+
 ## Mesurer le succès
 
 Je sais que ma veille marche quand elle change des décisions, pas quand je lis beaucoup. Avant de changer ma méthode, je note une base : par exemple, sur les trois derniers mois, combien de sujets j'ai essayés et combien de choix d'équipe citaient une source. Je reprends la même mesure trois mois plus tard. La métrique garde-fou est le temps passé : si la veille dépasse le créneau prévu (1 h par semaine dans mon exemple), elle grignote le travail au lieu de l'aider.
@@ -202,11 +214,12 @@ Les questions typiques :
 - « Comment sais-tu que ta veille sert à quelque chose ? » Pour répondre : je donne un indicateur (essais menés, choix d'outils sourcés), une base avant, la même mesure trois mois après, et le temps passé comme garde-fou ([Mesurer le succès](#mesurer-le-succes)).
 - « Comment suis-tu les failles qui touchent les postes de travail ? » Pour répondre : je cite une source de failles réellement exploitées et une source d'alertes, et je dis comment elles décident de l'urgence d'un déploiement ([Workplace et IT interne](#workplace-et-it-interne)).
 - « Quels auteurs produit lis-tu, et qu'as-tu changé grâce à eux ? » Pour répondre : je cite deux sources et une pratique que j'ai essayée, comme un entretien utilisateur par semaine ([Product manager](#product-manager)).
+- « Comment suis-tu les évolutions réglementaires qui touchent tes contrôles ? » Pour répondre : je cite les actualités et les questions-réponses de l'ESMA, et je dis comment une nouvelle norme devient une analyse d'impact sur les champs contrôlés ([Data analyst](#data-analyst)).
 - « Comment restes-tu à jour sur les outils de test ? » Pour répondre : je lis les notes de version de l'outil, une newsletter de test, et je suis une communauté comme Ministry of Testing ([QA](#qa)).
 
 Ce qui fait une bonne réponse : montrer une habitude régulière plutôt qu'une liste de noms, avec une méthode, deux ou trois sources vraiment lues, et un exemple de chose essayée puis partagée.
 
-Les questions par métier, avec des réponses plus détaillées et des exercices corrigés : [Staff Engineer](../entretiens/staff-engineer/questions.md), [DevX Engineer](../entretiens/devx-engineer/questions.md), [QA Engineer](../entretiens/qa-engineer/questions.md), [Software Engineer](../entretiens/software-engineer/questions.md), [Software Architect](../entretiens/software-architect/questions.md), [Workplace Engineer](../entretiens/workplace-engineer/questions.md), [Product Manager](../entretiens/product-manager/questions.md).
+Les questions par métier, avec des réponses plus détaillées et des exercices corrigés : [Staff Engineer](../entretiens/staff-engineer/questions.md), [DevX Engineer](../entretiens/devx-engineer/questions.md), [QA Engineer](../entretiens/qa-engineer/questions.md), [Software Engineer](../entretiens/software-engineer/questions.md), [Software Architect](../entretiens/software-architect/questions.md), [Workplace Engineer](../entretiens/workplace-engineer/questions.md), [Product Manager](../entretiens/product-manager/questions.md), [Data Analyst](../entretiens/data-analyst/questions.md).
 
 ## Quoi suivre selon le besoin
 
@@ -221,3 +234,5 @@ Les questions par métier, avec des réponses plus détaillées et des exercices
 | je préfère suivre l'actualité en français, en podcast ou en vidéo | Les Cast Codeurs, Devoxx France |
 | je gère les postes de l'entreprise et une mise à jour de macOS corrige une faille : je dois décider si je la pousse aujourd'hui ou la semaine prochaine | notes de sécurité Apple, catalogue CISA KEV, CERT-FR |
 | je suis product manager et je veux progresser sur la discovery, comme apprendre à interviewer des utilisateurs sans orienter leurs réponses | Product Talk, SVPG, Nielsen Norman Group |
+| je suis data analyst dans une équipe de contrôle et je veux savoir à temps qu'une nouvelle norme change les champs à déclarer | actualités et questions-réponses de l'ESMA |
+| je veux écrire des requêtes et des scripts de contrôle plus sûrs, sans pièges de `NULL` ni de types | Modern SQL, « Python for Data Analysis », notes de version de pandas |

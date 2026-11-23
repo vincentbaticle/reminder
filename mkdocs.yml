@@ -85,6 +85,7 @@ plugins:
             Principes de conception: Design principles
             Livraison et pratiques d'ingénierie: Delivery and engineering practices
             Données et décision: Data and decisions
+            Reporting réglementaire: Regulatory reporting
             Architecture et systèmes distribués: Architecture and distributed systems
             Incidents et incidentologie: Incidents and incident analysis
             Developer Experience et plateforme: Developer Experience and platform
@@ -158,6 +159,7 @@ nav:
           - Panorama des outils techniques: knowledge/outils.md
           - Gestionnaires de paquets: knowledge/gestionnaires-paquets.md
           - Données et décision: knowledge/donnees-decision.md
+          - Reporting réglementaire: knowledge/reporting-reglementaire.md
           - Developer Experience et plateforme: knowledge/devx.md
       - IA:
           - Agents, skills et contexte: knowledge/ia-agents.md
@@ -191,6 +193,9 @@ nav:
       - Product Manager:
           - Questions: entretiens/product-manager/questions.md
           - Exercices en direct: entretiens/product-manager/exercices.md
+      - Data Analyst:
+          - Questions: entretiens/data-analyst/questions.md
+          - Exercices en direct: entretiens/data-analyst/exercices.md
   - Divers:
       - Expressions courantes (multilingue): knowledge/expressions.md
       - Veille technique par métier: knowledge/veille.md

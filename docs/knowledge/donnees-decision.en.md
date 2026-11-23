@@ -5,7 +5,7 @@
 
 !!! audience "Who and what for"
     - **Roles**: product owner, data analyst, data engineer, back-end developer, engineering manager.
-    - **Uses**: I prepare an interview on A/B testing or data platforms; I read an experiment result before keeping a version; I choose between a warehouse, a lake and a lakehouse; I review a query that computes a conversion rate; I prove a cloud saving through a unit cost.
+    - **Uses**: I prepare an interview on A/B testing or data platforms; I read an experiment result before keeping a version; I choose between a warehouse, a lake and a lakehouse; I review a query that computes a conversion rate; I prove a cloud saving through a unit cost; a quality check is failing this morning and I look for the cause of the data issue.
 
 !!! abstract "Scales"
     The colored badges under the headings say at which scale a notion applies:
@@ -18,7 +18,7 @@
 
     Details and ambiguous words: [map of scales](architecture.md#map-of-scales).
 
-"You cannot improve what you do not measure." This page explains how to go from raw data to a decision: choosing what to measure, getting it in time, showing it clearly, experimenting to prove an effect, predicting, governing data, building the platform that carries it, and tracking what it all costs. The `my-shop` site and its figures are fictitious.
+"You cannot improve what you do not measure." This page explains how to go from raw data to a decision: choosing what to measure, getting it in time, showing it clearly, experimenting to prove an effect, predicting, governing data, building the platform that carries it, checking every day the quality of data produced by others, and tracking what it all costs. The `my-shop` site and its figures are fictitious.
 
 :material-swap-horizontal: The tools mentioned on this page: which ones replace each other, which ones combine? See [Complementary or competing](outils.md#complementary-or-competing).
 { .doc-ref }
@@ -865,6 +865,265 @@ share of empty values: last_login_days 30% (training: 1%)  quality alert
 
     **I measure**: the share of days when the final tables are ready at the promised time, from the orchestrator history; the number of data errors stopped by a test, compared with those found by a user, from alerts and tickets.
 
+## Checking data quality
+
+<a class="pill pill-scope pill-scope-system" href="../architecture/#map-of-scales">Scale · System</a> <span class="pill pill-status pill-status-ok" title="Still valid, checked November 2026">Current · 11/2026</span>
+
+The quality tests of [Testing data quality](#testing-data-quality) protect a pipeline my team builds. A control team does a different job: every day it watches data produced by other teams (a report sent to a regulator, billing, a payroll file), finds the issues, looks for their cause and gets the source fixed. It is the heart of a data analyst's job in data control, for example on a bank's [regulatory reporting](reporting-reglementaire.md). The data in this section comes from a fictitious bank `my-bank`: `trade-store` (the trade database), `report-builder` (which builds the reports) and `ctrl-hub` (the control tool).
+
+### Data quality dimensions
+
+<span class="pill pill-status pill-status-ok" title="Still valid, checked November 2026">Current · 11/2026</span>
+
+"The data is bad" tells nothing to the team that must fix it. I say **which** quality is missing, with a <span class="term" data-term="data-quality-dimension">data quality dimension</span>. The DAMA UK white paper (2013) keeps six, used by most teams:
+
+| Dimension | Question | Example of an issue |
+|---|---|---|
+| completeness | is everything that should be there actually there? | 40 trades from `trade-store` missing from the report; the LEI field empty on 2% of the rows |
+| uniqueness | does each thing appear only once? | the same trade reported twice under two identifiers |
+| timeliness | did the data arrive on time? | the day's file sent after the cut-off |
+| validity | does the value follow the format and the allowed list? | a currency `EURO` instead of `EUR`; a date in US format |
+| accuracy | does the value match reality, that is the source of truth? | a reported notional of 1,000 for a 1,000,000 swap |
+| consistency | do two related values tell the same story? | an end date before the start date; a different counterparty in two reports |
+
+**When**: every time I describe an issue or design a check. **Why**: the dimension steers the investigation (a completeness failure is searched for in sourcing, a validity failure in mapping) and lets me count issues by family. **How**: I name the dimension in the title of every issue and every check.
+
+**Risks.** Validity is easy to check (a format), accuracy is not (it needs a source of truth): a team that only checks formats thinks it is protected while a wrong but well-formed amount goes through. I keep at least one accuracy check on each key field.
+
+:material-book-open-variant: Reference docs: [DAMA International, DAMA-DMBOK](https://www.dama.org/cpages/body-of-knowledge) (2nd edition, 2017)
+{ .doc-ref }
+
+### Designing a check
+
+<span class="pill pill-status pill-status-ok" title="Still valid, checked November 2026">Current · 11/2026</span>
+
+A <span class="term" data-term="data-quality-control">data quality check</span> is a rule that runs on its own, on a defined population, and lists the rows that break it. Before writing it, I answer seven questions in writing: otherwise the check cries wolf or sees nothing.
+
+| Question | Example for "the counterparty LEI is filled in and valid" |
+|---|---|
+| which rule, in which dimension? | completeness and validity of the LEI |
+| on which population? | the day's EMIR reports, excluding exempted intragroup trades |
+| which source of truth? | the public GLEIF file for the status, the client record for the entity |
+| which threshold? | zero tolerance: a single row in breach triggers the check |
+| which severity? | blocking: the rows in breach are not sent before they are fixed |
+| who receives the issue? | the client data team, owner of the record |
+| how do I know it works? | it detects a lapsed LEI injected during UAT, and stays green on a clean day |
+
+**When**: every time an issue was found by someone other than our checks (the regulator, a client, a colleague), or a new rule comes into force. **Why**: an issue found once by hand will come back; the check finds it the same day next time. **How**: the sheet above, a query or a script, then UAT ([Business requirements and UAT](conception-tests.md#business-requirements-and-uat)).
+
+**Risks.** A threshold too low produces <span class="term" data-term="false-positive">false positives</span> every day, and the team ends up ignoring the check; a threshold too high lets real errors through. I measure the false positive rate of each check and tune it with numbers, not by feel.
+
+### Reconciling two sources
+
+<span class="pill pill-status pill-status-ok" title="Still valid, checked November 2026">Current · 11/2026</span>
+
+<span class="term" data-term="reconciliation">Reconciliation</span> compares two sources that should say the same thing: the trades in `trade-store` and the reports sent, or our reports and the counterparty's. It puts each row in one of four cases: present on both sides and identical, present on both sides with a break, present only in the source (missing), present only in the report (extra).
+
+I start with **control totals** (row count, sum of notionals per day and per product), which are fast, then go down to the row when the totals differ.
+
+Avoid: an `INNER JOIN` between the source and the report. It only keeps rows present on both sides, so it never sees the missing trades, the most serious issue.
+
+``` { .sql .ex-bad title="Avoid" }
+-- Avoid: the INNER JOIN hides the trades missing from the report
+SELECT s.trade_id, s.notional, r.notional
+FROM source_trades s
+JOIN reported_trades r ON r.trade_id = s.trade_id
+WHERE s.notional <> r.notional;
+```
+
+``` { .sql .ex-good title="Recommended · row-level reconciliation" }
+-- Good: FULL OUTER JOIN, then one status per row, with a rounding tolerance
+SELECT
+    COALESCE(s.trade_id, r.trade_id) AS trade_id,
+    CASE
+        WHEN r.trade_id IS NULL THEN 'missing'
+        WHEN s.trade_id IS NULL THEN 'extra'
+        WHEN ABS(s.notional - r.notional) > 0.01 THEN 'notional break'
+        WHEN s.counterparty_lei IS DISTINCT FROM r.counterparty_lei THEN 'LEI break'
+        ELSE 'ok'
+    END AS status,
+    s.notional AS source_notional,
+    r.notional AS reported_notional
+FROM source_trades s
+FULL OUTER JOIN reported_trades r ON r.trade_id = s.trade_id
+WHERE s.trade_date = DATE '2026-06-02' OR r.trade_date = DATE '2026-06-02';
+```
+
+`IS DISTINCT FROM` treats two `NULL`s as equal and a `NULL` against a value as different, whereas `<>` returns `NULL` and lets the row slip through ([NULL is not compared with =](sql.md#null-is-not-compared-with)). The date filter applies to both sides: filtering only on `s.trade_date` would make the "extra" rows disappear.
+
+The result reads as totals per status:
+
+``` { .text .ex-illus title="Illustration" }
+status            rows
+ok                12,391
+notional break        52
+LEI break             21
+missing               40
+extra                  3
+```
+
+**When**: every day on key fields, and after every change to a link of the chain. **Why**: it is the only check that sees what is missing. **How**: a stable matching key (the trade identifier, the UTI), a written tolerance for amounts, one status per row, totals per status.
+
+**Risks.** A badly chosen matching key creates fake breaks: if the report changes identifier after a contract modification, the same trade shows up as "missing" and "extra". I check that the key is unique on both sides before matching ([Finding duplicates](sql.md#finding-duplicates)).
+
+:material-book-open-variant: Reference docs: [PostgreSQL, Comparison Functions and Operators](https://www.postgresql.org/docs/current/functions-comparison.html) (version 18, accessed November 2026)
+{ .doc-ref }
+
+### Investigating a data issue: the root cause
+
+<span class="pill pill-status pill-status-ok" title="Still valid, checked November 2026">Current · 11/2026</span>
+
+A check tells me **what** is wrong, not **why**. <span class="term" data-term="root-cause-analysis">Root cause analysis</span> goes back from where the error shows to where it was born, to get it fixed there so it does not come back.
+
+Causes always fall into the same families:
+
+| Family | What happened | Typical clue |
+|---|---|---|
+| sourcing | the data is not read from the right place, or not at all | a whole population is missing, often a new system or a new desk |
+| <span class="term" data-term="data-mapping">mapping</span> | an internal value is wrongly translated into a target value | a default value that suddenly shows up on many rows |
+| transformation | a calculation is wrong: conversion, unit, rounding, time zone | a constant gap (×1,000, one hour off) |
+| <span class="term" data-term="reference-data">reference data</span> | the client record, the LEI, the product reference is wrong or stale | the issue touches a single client or a single product |
+| timing | data arrives after the processing time | the issue disappears on its own the next day |
+| manual input | a fix or an entry made by hand | an isolated row, changed by one person |
+
+My method, in order:
+
+1. **Scope**: how many rows, since when, on which products, clients or systems. A `GROUP BY` on these axes often already tells the family.
+2. **Follow one row**: I take one trade in error and read its value at each step (source, after enrichment, after mapping, file sent). The step where the value changes is the faulty link.
+3. **Look for what changed** on the start date: a release, a new product, a new rule, a reference data update.
+4. **Ask why** until I reach a cause a team can fix (the "5 whys"), also noting the factors that let the error through.
+5. **Check with a prediction**: if my cause is right, which other rows must be affected? I check that they are, and that the others are not.
+
+``` { .text .ex-illus title="Illustration · 5 whys on wrong notionals" }
+issue      3,400 swaps reported with a notional 1,000 times too small, since 2 June
+why?       report-builder divides the notional by 1,000 for these swaps
+why?       it treats them as "expressed in thousands", because of product code IRS-K
+why?       code IRS-K was created on 2 June for a new desk, and the mapping table
+           filed it with the old listed products quoted in thousands
+why?       the mapping table is updated by hand, with no rule and no UAT
+cause      a mapping table maintained by hand, with no check when a code is added
+factor     no accuracy check of the notional against the source existed
+```
+
+The permanent fix has two parts: fix the table for `IRS-K` (and re-report since 2 June), and prevent the next error (a check that compares the reported notional with the source's, mandatory UAT for every new product code).
+
+**When**: for each new or recurring issue, not for an isolated case already explained. **Why**: fixing the report by hand saves the day, fixing the cause saves all the following days. **How**: scope, follow one row, look for the change, ask why, check with a prediction; the general debugging method is in [Finding the cause](incidents.md#finding-the-cause-debugging-methodically).
+
+**Risks.** Stopping at the first plausible cause ("the new desk books badly") leaves the real cause in place and wrongly puts a team on the defensive. An issue often has a cause and factors that let it through: I write them all down, without looking for a culprit ([The blameless postmortem](incidents.md#the-blameless-postmortem)).
+
+### Analysing and automating with pandas
+
+<span class="pill pill-status pill-status-ok" title="Still valid for pandas 2.x, checked November 2026">Current · 11/2026</span>
+
+*pandas: competes with Polars, DuckDB; complements SQL, Great Expectations*
+{ .tool-rel }
+
+pandas is the most widespread Python library to handle data tables: a <span class="term" data-term="dataframe">DataFrame</span> is an in-memory table with typed columns that I filter, group and join as in SQL. I use it when the data is not in a database (a file sent to me, a tool export), when I must cross two systems that share no database, or to turn a query run by hand into a check that runs on its own.
+
+Avoid: reading files without stating the types and comparing with `==`. pandas guesses types: an identifier `00123` becomes the number `123` and no longer matches the other file; an empty amount becomes `NaN`, and `NaN == NaN` is false; two amounts equal up to rounding are judged different; the default `merge` is an inner join that hides missing rows.
+
+``` { .python .ex-bad title="Avoid" }
+import pandas as pd
+
+# Avoid: guessed types, inner join, strict equality on amounts
+source = pd.read_csv("source_trades.csv")
+reported = pd.read_csv("reported_trades.csv")
+merged = source.merge(reported, on="trade_id")
+breaks = merged[merged["notional_x"] != merged["notional_y"]]
+```
+
+``` { .python .ex-good title="Recommended · reconcile.py" }
+"""Reconcile the source trades with the reported trades and print one status per row."""
+
+import pandas as pd
+
+TOLERANCE = 0.01
+KEY = "trade_id"
+
+
+# Good: identifiers stay text, amounts are explicit numbers
+def load(path: str) -> pd.DataFrame:
+    """Read a trades file with explicit types."""
+    frame = pd.read_csv(path, dtype={KEY: "string", "counterparty_lei": "string"})
+    frame["notional"] = pd.to_numeric(frame["notional"], errors="raise")
+    return frame
+
+
+# Good: outer join, presence indicator, key uniqueness checked by pandas
+def reconcile(source: pd.DataFrame, reported: pd.DataFrame) -> pd.DataFrame:
+    """Return every trade with a status: ok, missing, extra or a field break."""
+    merged = source.merge(
+        reported,
+        on=KEY,
+        how="outer",
+        suffixes=("_src", "_rep"),
+        indicator=True,
+        validate="one_to_one",
+    )
+    gap = (merged["notional_src"] - merged["notional_rep"]).abs()
+    lei_differs = merged["counterparty_lei_src"].fillna("") != merged["counterparty_lei_rep"].fillna("")
+    merged["status"] = "ok"
+    merged.loc[gap > TOLERANCE, "status"] = "notional break"
+    merged.loc[lei_differs, "status"] = "LEI break"
+    merged.loc[merged["_merge"] == "left_only", "status"] = "missing"
+    merged.loc[merged["_merge"] == "right_only", "status"] = "extra"
+    return merged
+
+
+if __name__ == "__main__":
+    result = reconcile(load("source_trades.csv"), load("reported_trades.csv"))
+    print(result["status"].value_counts())
+```
+
+`validate="one_to_one"` makes the script fail if a key is duplicated on one side, instead of silently multiplying rows ([The multiplication trap](sql.md#the-multiplication-trap)). `indicator=True` adds the `_merge` column (`both`, `left_only`, `right_only`). The "missing" and "extra" statuses are set last, because their empty amounts give a `NaN` gap that must not be classified otherwise.
+
+| I want to... | I use |
+|---|---|
+| check a table that already lives in the warehouse | SQL, or dbt tests |
+| cross a received file with an export from another system | pandas |
+| a file of several gigabytes on my laptop | Polars or DuckDB, faster and lighter on memory |
+| a check that runs on its own every day with a readable report | a scheduled pandas script, or Great Expectations |
+
+**Risks.** A script run from an analyst's laptop becomes a check nobody else knows exists: I put it in a Git repository, with tests and an owner, and have it run by the control tool or the orchestrator. pandas loads everything in memory: beyond a few gigabytes, I filter in SQL first, or I switch to Polars or DuckDB.
+
+:material-book-open-variant: Reference docs: [pandas, Merge, join, concatenate and compare](https://pandas.pydata.org/docs/user_guide/merging.html) (pandas 2.x, accessed November 2026); Wes McKinney, ["Python for Data Analysis"](https://wesmckinney.com/book/) (3rd edition, 2022)
+{ .doc-ref }
+
+### The lifecycle of a check
+
+<span class="pill pill-status pill-status-ok" title="Still valid, checked November 2026">Current · 11/2026</span>
+
+A check is not done when it runs: it is born from a need, goes through UAT, first runs in parallel without alerting anyone, becomes active, then is reviewed and sometimes retired.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Designed : sheet written (rule, population, threshold, severity)
+    Designed --> Tested : positive and negative cases passed
+    Tested --> Shadow : runs without alerting, 2 to 4 weeks
+    Shadow --> Designed : too many false positives
+    Shadow --> Active : acceptable false positive rate
+    Active --> Reviewed : periodic review or rule changed
+    Reviewed --> Active : still useful
+    Reviewed --> Retired : finds nothing anymore, or replaced
+    Retired --> [*]
+```
+
+The **parallel** phase (<span class="term" data-term="shadow-run">shadow run</span>) is the one most often skipped, and the one that avoids flooding teams with alerts on day one: the check runs on real data, I read its results myself, and I only switch on alerts once I know what it finds.
+
+**When**: for every new or modified check. **Why**: a check switched on without a parallel period often produces hundreds of issues on day one, most of them false, and the team loses trust in the whole tool. **How**: a sheet, UAT, two to four weeks in parallel, a yearly review of each check with its false positive rate and what it found.
+
+**Risks.** A check never reviewed keeps running on a rule that has changed: it stays green while the new rule is not met. I link each check to the rule that justifies it, to review it when the rule changes.
+
+!!! maturity "Measuring maturity"
+    | Level | What I observe in the team |
+    |---|---|
+    | N1 | control queries exist, run by hand by the analyst who knows them |
+    | N2 | each check has a sheet (rule, population, threshold, severity, owner), runs on its own every day and goes through UAT before activation |
+    | N3 | a failing blocking check holds back the affected rows and opens the issue with the source owner, without manual triage |
+    | N4 | the team tracks for each check its false positive rate, the issues found and their cause, and retires or rewrites the checks that are useless |
+
+    **I measure**: the share of issues found by our checks rather than by a user or a regulator, from the tracking tool; the false positive rate per check over the month.
+
 ## Costs and savings
 
 <a class="pill pill-scope pill-scope-infra" href="../architecture/#map-of-scales">Scale · Infrastructure</a> <a class="pill pill-scope pill-scope-enterprise" href="../architecture/#map-of-scales">Scale · Enterprise</a> <span class="pill pill-status pill-status-ok" title="Still valid, checked November 2026">Current · 11/2026</span>
@@ -929,6 +1188,8 @@ I know the solutions on this page work when the numbers I decide on are correct,
 | A/B testing | share of tests read only after reaching the planned sample size | 100% of tests, since a test read too early proves nothing | n/a: no external contract |
 | `orders_paid` data contract | table freshness (age of the most recent row) | under 15 minutes, 99.5% of the time, as in the example contract | under 30 minutes, 99% of the time, if the table is exposed to another company |
 | data quality tests | share of data errors stopped by a test before the dashboard | 90% of errors, the others reported by users | n/a: no external contract |
+| checks run by a data control team | share of issues found by our checks rather than by a user or a regulator | at least 95%, with fewer than 10% false positives per check | n/a: no external contract |
+| daily source versus report reconciliation | share of days when the reconciliation is finished and read before 10am | 99% of business days | n/a: no external contract |
 | churn model | monthly precision on customers flagged "at risk" | above 35%, the retraining threshold of the example | n/a: no external contract |
 | FinOps | cloud cost per 1,000 orders | stable or down from one quarter to the next, with unchanged payment latency | n/a: no external contract |
 
@@ -948,6 +1209,8 @@ I know the solutions on this page work when the numbers I decide on are correct,
 | **Misleading chart**: I draw bars whose axis does not start at zero, or a dashboard of 40 charts. | A 2% gap looks huge, or nobody reads anything. | I start from the 3 to 5 decisions the dashboard must help make ([Visualising data](#visualising-data)). |
 | **Data leakage in the model**: I let the model see during training a piece of information it will not have in real life, like the cancellation date. | Its too-good results collapse in production. | I evaluate on data it has never seen and remove that information ([Data science](#data-science-and-predictive-models)). |
 | **No data quality test**: I rely on the pipeline to flag errors. | Wrong data does not crash it, it produces a wrong number found weeks later. | I test at every handover, starting with the columns a decision depends on ([Testing data quality](#testing-data-quality)). |
+| **Reconciling with an inner join**: I compare the source and the report with an `INNER JOIN` or a default `merge`. | Missing rows, the most serious issue, never show up. | An outer join and one status per row ([Reconciling two sources](#reconciling-two-sources)). |
+| **Fixing without a cause**: I fix the wrong row in the report and move on to the next one. | The error comes back the next day, and the backlog grows. | I follow one row step by step up to the faulty link ([Investigating a data issue](#investigating-a-data-issue-the-root-cause)). |
 | **Savings with no unit**: I announce savings on the total bill. | The bill barely moves because volume grew. | I start from a measured baseline and bring the cost back to a unit, like the cost per 1,000 orders ([Costs and savings](#costs-and-savings)). |
 
 ## What interviews ask
@@ -959,12 +1222,15 @@ The typical questions:
 - "A/B test or canary, what is the difference?" How I answer: I tell apart the canary, which checks within hours that a version breaks nothing, and the A/B test, which measures over weeks whether it does better ([A/B testing](#ab-testing), [Progressive deployment](livraison.md#progressive-deployment) and [Testing a canary deployment](qualite.md#testing-a-canary-deployment)).
 - "Warehouse, lake or lakehouse?", "ETL or ELT?" How I answer: I start from the need (SQL on clean tables, raw or unstructured data, two teams on the same volumes) and say when ETL is still useful, to filter or anonymise before the data arrives ([Warehouse, lake or lakehouse](#warehouse-lake-or-lakehouse), [ETL or ELT](#integrating-data-etl-or-elt)).
 - "How do you test a data pipeline?" How I answer: I place content tests at every step, with an `error` or `warn` severity, in dbt or with Great Expectations, so the dashboard keeps the last correct number ([Testing data quality](#testing-data-quality)).
+- "What are the dimensions of data quality?", "How do you design a check?" How I answer: I cite the six dimensions with one example each, then the sheet of a check (rule, population, source of truth, threshold, severity, owner) and its parallel period ([Data quality dimensions](#data-quality-dimensions), [Designing a check](#designing-a-check), [The lifecycle of a check](#the-lifecycle-of-a-check)).
+- "How do you reconcile two sources?", "A check is failing this morning, what do you do?" How I answer: control totals then an outer join with one status per row; for the investigation, scope, follow one row, look for what changed, ask why, check with a prediction ([Reconciling two sources](#reconciling-two-sources), [Investigating a data issue](#investigating-a-data-issue-the-root-cause)).
+- "How do you compare two files in Python?" How I answer: explicit `dtype`s, `merge(how="outer", indicator=True, validate="one_to_one")`, a tolerance on amounts, and why `NaN == NaN` is false ([Analysing and automating with pandas](#analysing-and-automating-with-pandas)).
 - "How do you know a model in production is degrading?" How I answer: I describe monitoring input quality, drift and real precision, and an investigation before any retraining ([MLOps](#mlops-from-notebook-to-production)).
 - "How do you know your data platform keeps its promises?", "SLO or SLA, what is the difference?" How I answer: I start from a measured indicator (SLI), like the share of days when the numbers are ready before 9:00, a baseline before and the same measure after, with cost as the guard metric, and I recall that the SLA promised to the customer is looser than the internal SLO ([Measuring success](#measuring-success)).
 
 What makes a good answer: start from the decision to make and what a wrong number costs, before naming a tool.
 
-The questions by role, with more detailed answers and worked exercises: [Staff Engineer](../entretiens/staff-engineer/questions.md), [QA Engineer](../entretiens/qa-engineer/questions.md), [Product Manager](../entretiens/product-manager/questions.md).
+The questions by role, with more detailed answers and worked exercises: [Staff Engineer](../entretiens/staff-engineer/questions.md), [QA Engineer](../entretiens/qa-engineer/questions.md), [Product Manager](../entretiens/product-manager/questions.md), [Data Analyst](../entretiens/data-analyst/questions.md).
 
 ## What to use in which situation
 
@@ -984,6 +1250,9 @@ The questions by role, with more detailed answers and worked exercises: [Staff E
 | I want data transformations reviewed in a merge request and tested like code | dbt in the warehouse (ELT) |
 | my jobs depend on each other, and the day loading runs late, the transformation runs on incomplete data | an orchestrator (Airflow) |
 | a wrong number is found weeks later, after decisions were already made on it | data quality tests (dbt tests, Great Expectations) |
+| I must prove every day that everything in the source ends up in the report sent, with the right amounts | a reconciliation through an outer join, with one status per row |
+| a check is failing and I must find why before getting it fixed | scope, follow one row step by step, 5 whys |
+| I must cross a received file with an export from another system, with no shared database | pandas, with explicit types and an outer join |
 | a team quickly wants an internal tool on data or a model, without waiting for a front-end team | a Streamlit application |
 | nobody knows which model version runs in production, or whether it is already getting things wrong | MLflow for tracking, monitoring of drift and feature quality |
 | I must prove a cloud saving while traffic changed in the meantime | unit cost compared to a measured baseline |
@@ -998,6 +1267,9 @@ The questions by role, with more detailed answers and worked exercises: [Staff E
 - [DORA, "Monitoring systems to inform business decisions" (checked on 2026-10-29)](https://dora.dev/capabilities/monitoring-systems/)
 - Michael Armbrust et al., "Lakehouse: A New Generation of Open Platforms that Unify Data Warehousing and Advanced Analytics", CIDR (2021)
 - [dbt documentation, data tests (publication date not given, to check)](https://docs.getdbt.com/docs/build/data-tests)
+- DAMA UK, "The Six Primary Dimensions for Data Quality Assessment" (2013)
+- [pandas documentation, merge, join, concatenate and compare (pandas 2.x, accessed November 2026)](https://pandas.pydata.org/docs/user_guide/merging.html)
+- [Wes McKinney, "Python for Data Analysis", 3rd edition (2022)](https://wesmckinney.com/book/)
 - [Great Expectations documentation (publication date not given, to check)](https://docs.greatexpectations.io/)
 - [Apache Spark documentation (publication date not given, to check)](https://spark.apache.org/docs/latest/)
 - [Apache NiFi documentation (publication date not given, to check)](https://nifi.apache.org/documentation/)

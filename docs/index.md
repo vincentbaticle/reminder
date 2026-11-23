@@ -113,7 +113,7 @@ hide:
 
     SELECT, jointures, regroupements, transactions, EXPLAIN et index, pièges des NULL et des dates, faire grandir une base (vertical ou horizontal, partitions, sharding), migrer un schéma sans interruption, injection, SQL pour la QA.
 
-    *:material-calendar-check: Mis à jour le 17/11/2026*
+    *:material-calendar-check: Mis à jour le 23/11/2026*
 
     [:octicons-arrow-right-24: Ouvrir](knowledge/sql.md)
 
@@ -241,7 +241,7 @@ hide:
 
     Stratégie par les risques et critères de sortie, scénarios, partitions et valeurs limites, tables de décision, transitions d'état, tests par paires et par propriétés, test exploratoire, données de test, TDD et code legacy, rapport de bug, accessibilité.
 
-    *:material-calendar-check: Mis à jour le 17/11/2026*
+    *:material-calendar-check: Mis à jour le 23/11/2026*
 
     [:octicons-arrow-right-24: Ouvrir](knowledge/conception-tests.md)
 
@@ -269,11 +269,21 @@ hide:
 
     ---
 
-    Décisions pilotées par les données, time to insight, temps réel, A/B testing, visualisation, gouvernance des données, data science, IA prédictive et générative, FinOps.
+    Décisions pilotées par les données, time to insight, temps réel, A/B testing, visualisation, gouvernance des données, contrôle de la qualité (dimensions, réconciliation, cause racine, pandas), data science, IA prédictive et générative, FinOps.
 
-    *:material-calendar-check: Mis à jour le 19/11/2026*
+    *:material-calendar-check: Mis à jour le 23/11/2026*
 
     [:octicons-arrow-right-24: Ouvrir](knowledge/donnees-decision.md)
+
+-   :material-bank-outline:{ .lg .middle } **Reporting réglementaire**
+
+    ---
+
+    EMIR, MiFIR, SFTR, MMSR, chaîne d'un rapport transactionnel, LEI et UTI, rejets et corrections, évaluer l'impact d'une anomalie, dispositif de contrôle.
+
+    *:material-calendar-check: Mis à jour le 23/11/2026*
+
+    [:octicons-arrow-right-24: Ouvrir](knowledge/reporting-reglementaire.md)
 
 -   :material-account-cog-outline:{ .lg .middle } **Developer Experience et plateforme**
 
@@ -455,6 +465,16 @@ Pour chaque métier, les questions posées avec une piste de réponse et des lie
 
     [:octicons-arrow-right-24: Questions](entretiens/product-manager/questions.md) · [:octicons-arrow-right-24: Exercices](entretiens/product-manager/exercices.md)
 
+-   :material-table-search:{ .lg .middle } **Data Analyst**
+
+    ---
+
+    SQL de réconciliation, dimensions de la qualité, conception de contrôles, investigation d'anomalies et cause racine, reporting réglementaire, pandas, expression de besoin et recette, parties prenantes.
+
+    *:material-calendar-check: Mis à jour le 23/11/2026*
+
+    [:octicons-arrow-right-24: Questions](entretiens/data-analyst/questions.md) · [:octicons-arrow-right-24: Exercices](entretiens/data-analyst/exercices.md)
+
 </div>
 
 ## Divers
@@ -467,7 +487,7 @@ Pour chaque métier, les questions posées avec une piste de réponse et des lie
 
     Les expressions françaises les plus courantes, leur sens et leur vrai équivalent anglais, avec un exemple. Page bilingue.
 
-    *:material-calendar-check: Mis à jour le 19/11/2026*
+    *:material-calendar-check: Mis à jour le 23/11/2026*
 
     [:octicons-arrow-right-24: Ouvrir](knowledge/expressions.md)
 
@@ -477,7 +497,7 @@ Pour chaque métier, les questions posées avec une piste de réponse et des lie
 
     Pourquoi, quand et comment faire sa veille, et les sources à suivre pour l'architecte, la DevX et la plateforme, la QA, le développeur, le workplace et le product manager.
 
-    *:material-calendar-check: Mis à jour le 19/11/2026*
+    *:material-calendar-check: Mis à jour le 23/11/2026*
 
     [:octicons-arrow-right-24: Ouvrir](knowledge/veille.md)
 

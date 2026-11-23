@@ -12,7 +12,7 @@
 !!! info "Page bilingue"
     Cette page est la même dans toutes les langues : elle montre le français et l'anglais côte à côte, le bouton de langue est donc désactivé ici. *This page is the same in every language: it shows French and English side by side, so the language switcher is disabled here.*
 
-Les expressions françaises les plus courantes, avec leur sens, l'équivalent qu'un anglophone dirait vraiment (pas une traduction mot à mot), et un exemple dans les deux langues. Quatre sections couvrent aussi le monde du travail : les [expressions d'entreprise](#expressions-dentreprise) entendues en réunion et dans les mails, les [expressions techniques](#expressions-techniques) des équipes de développement, de QA et d'exploitation, les [expressions agiles et produit](#expressions-agiles-et-produit) des équipes Scrum, Kanban et des product managers, et les [expressions du support informatique](#expressions-du-support-informatique).
+Les expressions françaises les plus courantes, avec leur sens, l'équivalent qu'un anglophone dirait vraiment (pas une traduction mot à mot), et un exemple dans les deux langues. Cinq sections couvrent aussi le monde du travail : les [expressions d'entreprise](#expressions-dentreprise) entendues en réunion et dans les mails, les [expressions techniques](#expressions-techniques) des équipes de développement, de QA et d'exploitation, les [expressions agiles et produit](#expressions-agiles-et-produit) des équipes Scrum, Kanban et des product managers, les [expressions du support informatique](#expressions-du-support-informatique), et les [expressions de la donnée et du contrôle](#expressions-de-la-donnee-et-du-controle).
 
 Comment lire les tableaux :
 
@@ -272,6 +272,23 @@ Ce qui se dit entre une équipe IT interne (support, workplace) et les collègue
 | Réinitialiser son mot de passe | remplacer un mot de passe oublié ou bloqué par un nouveau | to reset one's password | Je réinitialise ton mot de passe, tu le changeras à la connexion. *I'm resetting your password, you'll change it when you log in.* |
 | Masteriser un poste | installer un ordinateur à partir d'une configuration type de l'entreprise (on parle aujourd'hui plutôt de « provisionner ») | to image a laptop, to provision a laptop | Ton nouveau poste est masterisé, tu peux le récupérer. *Your new laptop is provisioned, you can pick it up.* |
 | Escalader un ticket | transmettre une demande à un niveau de support plus expert | to escalate a ticket | Je n'arrive pas à le résoudre, j'escalade au niveau 2. *I can't solve it, I'm escalating to tier 2.* |
+
+## Expressions de la donnée et du contrôle
+
+Ce qui se dit dans une équipe de data analysts ou de contrôle de la qualité des données, par exemple autour du reporting réglementaire d'une banque. Le détail du métier est dans [Données et décision](donnees-decision.md#controler-la-qualite-de-la-donnee) et [Reporting réglementaire](reporting-reglementaire.md).
+
+| Expression | Sens | En anglais | Exemple |
+|---|---|---|---|
+| Le contrôle est rouge | un contrôle de qualité a trouvé des lignes en écart | the check is failing, the control has breaks | Le contrôle du notionnel est rouge depuis lundi. *The notional check has been failing since Monday.* |
+| Un écart (de réconciliation) | une différence entre deux sources qui devraient concorder | a break, a reconciliation break, a mismatch | Il reste 40 écarts entre la source et le rapport. *There are 40 breaks left between the source and the report.* |
+| Faire le rapprochement | comparer deux sources ligne à ligne pour trouver les différences | to reconcile, to run the reconciliation | Je fais le rapprochement avant 10 h. *I'll run the reconciliation before 10am.* |
+| Remonter à la source | chercher où une donnée fausse est née, au-delà de l'endroit où elle se voit | to trace it back to the source, to get to the root cause | Ne corrige pas le fichier, remonte à la source. *Don't fix the file, trace it back to the source.* |
+| Un rejet, un NACK | une déclaration refusée par le destinataire, avec un code d'erreur | a rejection, a NACK | On a 37 rejets ce matin, surtout des LEI expirés. *We got 37 NACKs this morning, mostly lapsed LEIs.* |
+| Rattraper l'historique | corriger ou déclarer après coup les données passées touchées par une erreur | to backload, to remediate the backlog, to back-report | Il faudra rattraper deux mois d'historique. *We'll need to backload two months of history.* |
+| Une remédiation pérenne | une correction à la cause qui empêche l'erreur de revenir, par opposition à un contournement | a permanent fix, a long-term remediation | Le contournement tient, mais il faut une remédiation pérenne. *The workaround holds, but we need a permanent fix.* |
+| Faire la recette | vérifier, côté métier, que ce qui est livré répond au besoin avant la mise en production | to do UAT, to run user acceptance testing | On fait la recette jeudi sur la journée du 3 juin. *We're doing UAT on Thursday against the June 3 data.* |
+| Tourner à blanc | faire fonctionner un contrôle sur les vraies données sans alerter personne | to run in shadow mode, to run in parallel | Le nouveau contrôle tourne à blanc deux semaines. *The new check runs in shadow mode for two weeks.* |
+| Crier au loup | se dit d'un contrôle qui alerte si souvent pour rien que plus personne ne le lit | to cry wolf, alert fatigue | Ce contrôle crie au loup, plus personne ne l'ouvre. *This check cries wolf, nobody opens it anymore.* |
 
 ## Pièges : les faux amis
 

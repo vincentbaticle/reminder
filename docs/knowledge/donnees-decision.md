@@ -5,7 +5,7 @@
 
 !!! audience "Pour qui, pour quoi"
     - **Métiers** : product owner, data analyst, data engineer, développeur back-end, engineering manager.
-    - **Usages** : je prépare un entretien sur l'A/B testing ou les plateformes de données ; je lis le résultat d'une expérience avant de garder une version ; je choisis entre entrepôt, lac et lakehouse ; je relis une requête qui calcule un taux de conversion ; je prouve une économie cloud par un coût unitaire.
+    - **Usages** : je prépare un entretien sur l'A/B testing ou les plateformes de données ; je lis le résultat d'une expérience avant de garder une version ; je choisis entre entrepôt, lac et lakehouse ; je relis une requête qui calcule un taux de conversion ; je prouve une économie cloud par un coût unitaire ; un contrôle de qualité est en échec ce matin et je cherche la cause de l'anomalie.
 
 !!! abstract "Les échelles"
     Les pastilles de couleur sous les titres disent à quelle échelle une notion s'applique :
@@ -18,7 +18,7 @@
 
     Détail et mots ambigus : [carte des échelles](architecture.md#carte-des-echelles).
 
-« On ne peut pas améliorer ce qu'on ne mesure pas. » Cette page explique comment passer d'une donnée brute à une décision : choisir ce qu'on mesure, l'avoir à temps, le montrer clairement, expérimenter pour prouver un effet, prédire, gouverner les données, construire la plateforme qui les transporte, et suivre ce que tout cela coûte. Le site `my-shop` et ses chiffres sont fictifs.
+« On ne peut pas améliorer ce qu'on ne mesure pas. » Cette page explique comment passer d'une donnée brute à une décision : choisir ce qu'on mesure, l'avoir à temps, le montrer clairement, expérimenter pour prouver un effet, prédire, gouverner les données, construire la plateforme qui les transporte, contrôler chaque jour la qualité des données produites par d'autres, et suivre ce que tout cela coûte. Le site `my-shop` et ses chiffres sont fictifs.
 
 :material-swap-horizontal: Les outils cités dans cette page : lesquels se remplacent, lesquels se combinent ? Voir [Complémentaires ou concurrents](outils.md#complementaires-ou-concurrents).
 { .doc-ref }
@@ -865,6 +865,265 @@ part de valeurs vides : last_login_days 30 % (entraînement : 1 %)  alerte quali
 
     **Je mesure** : la part des jours où les tables finales sont prêtes à l'heure promise, lue dans l'historique de l'orchestrateur ; le nombre d'erreurs de données arrêtées par un test, comparé à celles découvertes par un utilisateur, lu dans les alertes et les tickets.
 
+## Contrôler la qualité de la donnée
+
+<a class="pill pill-scope pill-scope-system" href="../architecture/#carte-des-echelles">Échelle · Système</a> <span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
+
+Les tests de qualité de [Tester la qualité des données](#tester-la-qualite-des-donnees) protègent un pipeline que mon équipe construit. Une équipe de contrôle fait un autre travail : elle surveille chaque jour des données produites par d'autres équipes (un rapport envoyé à un régulateur, une facturation, un fichier de paie), trouve les anomalies, cherche leur cause et fait corriger la source. C'est le cœur du métier de data analyst en contrôle de la donnée, par exemple sur le [reporting réglementaire](reporting-reglementaire.md) d'une banque. Les données de cette section viennent d'une banque fictive `my-bank` : `trade-store` (la base des transactions), `report-builder` (qui fabrique les rapports) et `ctrl-hub` (l'outil de contrôle).
+
+### Les dimensions de la qualité
+
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
+
+« La donnée est mauvaise » ne dit rien à l'équipe qui doit la corriger. Je dis **quelle** qualité manque, avec une <span class="term" data-term="data-quality-dimension">dimension de qualité</span>. Le livre blanc de DAMA UK (2013) en retient six, reprises par la plupart des équipes :
+
+| Dimension | Question | Exemple d'anomalie |
+|---|---|---|
+| complétude | tout ce qui devait être là y est-il ? | 40 transactions de `trade-store` absentes du rapport ; le champ LEI vide sur 2 % des lignes |
+| unicité | chaque chose n'apparaît-elle qu'une fois ? | la même transaction déclarée deux fois sous deux identifiants |
+| ponctualité | la donnée est-elle arrivée à temps ? | le fichier du jour envoyé après l'heure limite |
+| validité | la valeur respecte-t-elle le format et la liste autorisée ? | une devise `EURO` au lieu de `EUR` ; une date au format américain |
+| exactitude | la valeur correspond-elle à la réalité, c'est-à-dire à la source qui fait foi ? | un notionnel déclaré de 1 000 pour un swap de 1 000 000 |
+| cohérence | deux valeurs liées racontent-elles la même histoire ? | une date de fin antérieure à la date de début ; une contrepartie différente dans deux rapports |
+
+**Quand** : chaque fois que je décris une anomalie ou que je conçois un contrôle. **Pourquoi** : la dimension oriente l'enquête (une complétude ratée se cherche dans le sourcing, une validité ratée dans le mapping) et permet de compter les anomalies par famille. **Comment** : je nomme la dimension dans le titre de chaque anomalie et de chaque contrôle.
+
+**Risques.** La validité se contrôle facilement (un format), l'exactitude non (il faut une source qui fait foi) : une équipe qui ne contrôle que les formats se croit protégée alors qu'un montant faux mais bien formé passe. Je garde au moins un contrôle d'exactitude sur chaque champ clé.
+
+:material-book-open-variant: Doc de référence : [DAMA International, DAMA-DMBOK](https://www.dama.org/cpages/body-of-knowledge) (2e édition, 2017)
+{ .doc-ref }
+
+### Concevoir un contrôle
+
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
+
+Un <span class="term" data-term="data-quality-control">contrôle de qualité</span> est une règle qui tourne seule, sur une population définie, et qui produit la liste des lignes en écart. Avant de l'écrire, je réponds par écrit à sept questions : sinon le contrôle crie au loup ou ne voit rien.
+
+| Question | Exemple pour « le LEI de la contrepartie est renseigné et valide » |
+|---|---|
+| quelle règle, dans quelle dimension ? | complétude et validité du LEI |
+| sur quelle population ? | les déclarations EMIR du jour, hors transactions intragroupe exemptées |
+| quelle source fait foi ? | le fichier public de la GLEIF pour le statut, la fiche client pour l'entité |
+| quel seuil ? | zéro tolérance : une seule ligne en écart déclenche le contrôle |
+| quelle gravité ? | bloquante : les lignes en écart ne partent pas avant correction |
+| qui reçoit l'anomalie ? | l'équipe des données client, propriétaire de la fiche |
+| comment je sais qu'il marche ? | il détecte un LEI expiré injecté en recette, et reste vert sur une journée propre |
+
+**Quand** : chaque fois qu'une anomalie a été trouvée par quelqu'un d'autre que nos contrôles (le régulateur, un client, un collègue), ou qu'une nouvelle règle entre en vigueur. **Pourquoi** : une anomalie trouvée une fois à la main reviendra ; le contrôle la trouve le jour même la fois suivante. **Comment** : la fiche ci-dessus, une requête ou un script, puis une recette ([Expression de besoin et recette](conception-tests.md#expression-de-besoin-et-recette)).
+
+**Risques.** Un seuil trop bas produit des <span class="term" data-term="false-positive">faux positifs</span> tous les jours, et l'équipe finit par ignorer le contrôle ; un seuil trop haut laisse passer de vraies erreurs. Je mesure le taux de faux positifs de chaque contrôle et je l'ajuste avec des chiffres, pas au ressenti.
+
+### Réconcilier deux sources
+
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
+
+La <span class="term" data-term="reconciliation">réconciliation</span> compare deux sources qui devraient dire la même chose : les transactions de `trade-store` et les déclarations envoyées, ou nos déclarations et celles de la contrepartie. Elle classe chaque ligne en quatre cas : présente des deux côtés et identique, présente des deux côtés avec un écart, présente seulement dans la source (manquante), présente seulement dans le rapport (en trop).
+
+Je commence par les **totaux de contrôle** (nombre de lignes, somme des notionnels par jour et par produit), rapides, puis je descends à la ligne quand les totaux divergent.
+
+À éviter : un `INNER JOIN` entre la source et le rapport. Il ne garde que les lignes présentes des deux côtés, donc il ne voit jamais les transactions manquantes, l'anomalie la plus grave.
+
+``` { .sql .ex-bad title="À éviter" }
+-- À éviter : l'INNER JOIN cache les transactions absentes du rapport
+SELECT s.trade_id, s.notional, r.notional
+FROM source_trades s
+JOIN reported_trades r ON r.trade_id = s.trade_id
+WHERE s.notional <> r.notional;
+```
+
+``` { .sql .ex-good title="Recommandé · réconciliation ligne à ligne" }
+-- Bien : FULL OUTER JOIN, puis un statut par ligne, avec une tolérance d'arrondi
+SELECT
+    COALESCE(s.trade_id, r.trade_id) AS trade_id,
+    CASE
+        WHEN r.trade_id IS NULL THEN 'manquante'
+        WHEN s.trade_id IS NULL THEN 'en trop'
+        WHEN ABS(s.notional - r.notional) > 0.01 THEN 'écart notionnel'
+        WHEN s.counterparty_lei IS DISTINCT FROM r.counterparty_lei THEN 'écart LEI'
+        ELSE 'ok'
+    END AS status,
+    s.notional AS source_notional,
+    r.notional AS reported_notional
+FROM source_trades s
+FULL OUTER JOIN reported_trades r ON r.trade_id = s.trade_id
+WHERE s.trade_date = DATE '2026-06-02' OR r.trade_date = DATE '2026-06-02';
+```
+
+`IS DISTINCT FROM` traite deux `NULL` comme égaux et un `NULL` face à une valeur comme différents, alors que `<>` renvoie `NULL` et laisse passer la ligne ([NULL ne se compare pas avec =](sql.md#null-ne-se-compare-pas-avec)). Le filtre de date porte sur les deux côtés : filtrer seulement `s.trade_date` ferait disparaître les lignes « en trop ».
+
+Le résultat se lit en totaux par statut :
+
+``` { .text .ex-illus title="Illustration" }
+status            lignes
+ok                12 391
+écart notionnel       52
+écart LEI             21
+manquante             40
+en trop                3
+```
+
+**Quand** : chaque jour sur les champs clés, et après chaque changement d'un maillon de la chaîne. **Pourquoi** : c'est le seul contrôle qui voit ce qui manque. **Comment** : une clé de rapprochement stable (l'identifiant de transaction, l'UTI), une tolérance écrite pour les montants, un statut par ligne, des totaux par statut.
+
+**Risques.** Une clé de rapprochement mal choisie fabrique de faux écarts : si le rapport change d'identifiant après une modification du contrat, la même transaction apparaît « manquante » et « en trop ». Je vérifie que la clé est unique des deux côtés avant de rapprocher ([Trouver des doublons](sql.md#trouver-des-doublons)).
+
+:material-book-open-variant: Doc de référence : [PostgreSQL, Comparison Functions and Operators](https://www.postgresql.org/docs/current/functions-comparison.html) (version 18, consultée en novembre 2026)
+{ .doc-ref }
+
+### Enquêter sur une anomalie : la cause racine
+
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
+
+Un contrôle me dit **quoi** est faux, pas **pourquoi**. L'<span class="term" data-term="root-cause-analysis">analyse de cause racine</span> remonte de l'endroit où l'erreur se voit jusqu'à l'endroit où elle est née, pour la faire corriger là et qu'elle ne revienne pas.
+
+Les causes reviennent toujours dans les mêmes familles :
+
+| Famille | Ce qui s'est passé | Indice typique |
+|---|---|---|
+| sourcing | la donnée n'est pas lue au bon endroit, ou pas du tout | une population entière manque, souvent un nouveau système ou un nouveau desk |
+| <span class="term" data-term="data-mapping">mapping</span> | une valeur interne est mal traduite en valeur cible | une valeur par défaut qui apparaît soudain sur beaucoup de lignes |
+| transformation | un calcul est faux : conversion, unité, arrondi, fuseau | un écart constant (×1 000, une heure de décalage) |
+| <span class="term" data-term="reference-data">données de référence</span> | la fiche client, le LEI, le référentiel produits est faux ou périmé | l'anomalie touche un seul client ou un seul produit |
+| horaire | une donnée arrive après l'heure de traitement | l'anomalie disparaît seule le lendemain |
+| saisie manuelle | une correction ou une saisie à la main | une ligne isolée, modifiée par une personne |
+
+Ma méthode, dans l'ordre :
+
+1. **Délimiter** : combien de lignes, depuis quand, sur quels produits, clients ou systèmes. Un `GROUP BY` sur ces axes dit souvent déjà la famille.
+2. **Suivre une ligne** : je prends une transaction en erreur et je lis sa valeur à chaque étape (source, après enrichissement, après mapping, fichier envoyé). L'étape où la valeur change est le maillon fautif.
+3. **Chercher ce qui a changé** à la date du début : une mise en production, un nouveau produit, une nouvelle règle, une mise à jour du référentiel.
+4. **Demander pourquoi** jusqu'à une cause qu'une équipe peut corriger (les « 5 pourquoi »), en notant aussi les facteurs qui ont laissé passer l'erreur.
+5. **Vérifier par une prédiction** : si ma cause est la bonne, quelles autres lignes doivent être touchées ? Je vérifie qu'elles le sont, et que les autres ne le sont pas.
+
+``` { .text .ex-illus title="Illustration · 5 pourquoi sur des notionnels faux" }
+anomalie   3 400 swaps déclarés avec un notionnel 1 000 fois trop petit, depuis le 2 juin
+pourquoi ? report-builder divise le notionnel par 1 000 pour ces swaps
+pourquoi ? il les traite comme « exprimés en milliers », à cause du code produit IRS-K
+pourquoi ? le code IRS-K a été créé le 2 juin pour un nouveau desk, et la table de mapping
+           l'a rangé avec les anciens produits cotés en milliers
+pourquoi ? la table de mapping est mise à jour à la main, sans règle ni recette
+cause      une table de mapping maintenue à la main, sans contrôle à l'ajout d'un code
+facteur    aucun contrôle d'exactitude du notionnel contre la source n'existait
+```
+
+La correction pérenne a deux volets : corriger la table pour `IRS-K` (et redéclarer depuis le 2 juin), et empêcher la prochaine erreur (un contrôle qui compare le notionnel déclaré à celui de la source, une recette obligatoire à chaque nouveau code produit).
+
+**Quand** : pour chaque anomalie nouvelle ou qui revient, pas pour un cas isolé déjà expliqué. **Pourquoi** : corriger le rapport à la main règle la journée, corriger la cause règle toutes les suivantes. **Comment** : délimiter, suivre une ligne, chercher le changement, demander pourquoi, vérifier par une prédiction ; la méthode générale de débogage est dans [Trouver la cause](incidents.md#trouver-la-cause-deboguer-methodiquement).
+
+**Risques.** S'arrêter à la première cause plausible (« c'est le nouveau desk qui saisit mal ») laisse la vraie cause en place et braque une équipe à tort. Une anomalie a souvent une cause et des facteurs qui l'ont laissée passer : je les écris tous, sans chercher un coupable ([Le postmortem sans recherche de coupable](incidents.md#le-postmortem-sans-recherche-de-coupable)).
+
+### Analyser et automatiser avec pandas
+
+<span class="pill pill-status pill-status-ok" title="Toujours valable pour pandas 2.x, vérifié en novembre 2026">Valable · 11/2026</span>
+
+*pandas : concurrent de Polars, DuckDB ; complémentaire de SQL, Great Expectations*
+{ .tool-rel }
+
+pandas est la bibliothèque Python la plus répandue pour manipuler des tableaux de données : un <span class="term" data-term="dataframe">DataFrame</span> est une table en mémoire, avec des colonnes typées, que je filtre, regroupe et joins comme en SQL. Je m'en sers quand la donnée n'est pas dans une base (un fichier envoyé, un export d'un outil), quand je dois croiser deux systèmes qui n'ont pas de base commune, ou pour transformer une requête lancée à la main en contrôle qui tourne seul.
+
+À éviter : lire les fichiers sans préciser les types et comparer avec `==`. pandas devine les types : un identifiant `00123` devient le nombre `123` et ne se rapproche plus de l'autre fichier ; un montant vide devient `NaN`, et `NaN == NaN` est faux ; deux montants égaux à l'arrondi près sont jugés différents ; le `merge` par défaut est une jointure interne qui cache les lignes manquantes.
+
+``` { .python .ex-bad title="À éviter" }
+import pandas as pd
+
+# À éviter : types devinés, jointure interne, égalité stricte sur des montants
+source = pd.read_csv("source_trades.csv")
+reported = pd.read_csv("reported_trades.csv")
+merged = source.merge(reported, on="trade_id")
+breaks = merged[merged["notional_x"] != merged["notional_y"]]
+```
+
+``` { .python .ex-good title="Recommandé · reconcile.py" }
+"""Reconcile the source trades with the reported trades and print one status per row."""
+
+import pandas as pd
+
+TOLERANCE = 0.01
+KEY = "trade_id"
+
+
+# Bien : les identifiants restent du texte, les montants sont des nombres explicites
+def load(path: str) -> pd.DataFrame:
+    """Read a trades file with explicit types."""
+    frame = pd.read_csv(path, dtype={KEY: "string", "counterparty_lei": "string"})
+    frame["notional"] = pd.to_numeric(frame["notional"], errors="raise")
+    return frame
+
+
+# Bien : jointure externe, indicateur de présence, unicité de la clé vérifiée par pandas
+def reconcile(source: pd.DataFrame, reported: pd.DataFrame) -> pd.DataFrame:
+    """Return every trade with a status: ok, missing, extra or a field break."""
+    merged = source.merge(
+        reported,
+        on=KEY,
+        how="outer",
+        suffixes=("_src", "_rep"),
+        indicator=True,
+        validate="one_to_one",
+    )
+    gap = (merged["notional_src"] - merged["notional_rep"]).abs()
+    lei_differs = merged["counterparty_lei_src"].fillna("") != merged["counterparty_lei_rep"].fillna("")
+    merged["status"] = "ok"
+    merged.loc[gap > TOLERANCE, "status"] = "écart notionnel"
+    merged.loc[lei_differs, "status"] = "écart LEI"
+    merged.loc[merged["_merge"] == "left_only", "status"] = "manquante"
+    merged.loc[merged["_merge"] == "right_only", "status"] = "en trop"
+    return merged
+
+
+if __name__ == "__main__":
+    result = reconcile(load("source_trades.csv"), load("reported_trades.csv"))
+    print(result["status"].value_counts())
+```
+
+`validate="one_to_one"` fait échouer le script si une clé est en double d'un côté, au lieu de multiplier les lignes en silence ([Le piège de la multiplication](sql.md#le-piege-de-la-multiplication)). `indicator=True` ajoute la colonne `_merge` (`both`, `left_only`, `right_only`). Les statuts « manquante » et « en trop » sont posés en dernier, parce que leurs montants vides donnent un écart `NaN` qui ne doit pas être classé autrement.
+
+| Je veux... | J'utilise |
+|---|---|
+| contrôler une table qui vit déjà dans l'entrepôt | SQL, ou les tests dbt |
+| croiser un fichier reçu avec un export d'un autre système | pandas |
+| un fichier de plusieurs gigaoctets sur mon portable | Polars ou DuckDB, plus rapides et plus sobres en mémoire |
+| un contrôle qui tourne seul chaque jour avec un rapport lisible | un script pandas planifié, ou Great Expectations |
+
+**Risques.** Un script lancé depuis le portable d'un analyste devient un contrôle dont personne d'autre ne sait qu'il existe : je le mets dans un dépôt Git, avec des tests et un propriétaire, et je le fais tourner par l'outil de contrôle ou l'orchestrateur. pandas charge tout en mémoire : au-delà de quelques gigaoctets, je filtre en SQL avant, ou je passe à Polars ou DuckDB.
+
+:material-book-open-variant: Doc de référence : [pandas, Merge, join, concatenate and compare](https://pandas.pydata.org/docs/user_guide/merging.html) (pandas 2.x, consultée en novembre 2026) ; Wes McKinney, [« Python for Data Analysis »](https://wesmckinney.com/book/) (3e édition, 2022)
+{ .doc-ref }
+
+### Le cycle de vie d'un contrôle
+
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
+
+Un contrôle n'est pas fini quand il tourne : il naît d'un besoin, passe une recette, tourne d'abord en parallèle sans alerter personne, devient actif, puis est revu et parfois retiré.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Conçu : fiche écrite (règle, population, seuil, gravité)
+    Conçu --> Recetté : cas positifs et négatifs passés
+    Recetté --> EnParallele : tourne sans alerter, 2 à 4 semaines
+    EnParallele --> Conçu : trop de faux positifs
+    EnParallele --> Actif : taux de faux positifs acceptable
+    Actif --> Revu : revue périodique ou règle modifiée
+    Revu --> Actif : toujours utile
+    Revu --> Retiré : ne trouve plus rien, ou remplacé
+    Retiré --> [*]
+```
+
+La phase **en parallèle** (<span class="term" data-term="shadow-run">exécution à blanc</span>) est celle qu'on saute le plus souvent, et celle qui évite d'inonder les équipes d'alertes le premier jour : le contrôle tourne sur les vraies données, je lis ses résultats moi-même, et je n'active les alertes que quand je sais ce qu'il trouve.
+
+**Quand** : pour chaque contrôle nouveau ou modifié. **Pourquoi** : un contrôle activé sans période en parallèle produit souvent des centaines d'anomalies le premier jour, dont la plupart sont fausses, et l'équipe perd confiance dans tout l'outil. **Comment** : une fiche, une recette, deux à quatre semaines en parallèle, une revue annuelle de chaque contrôle avec son taux de faux positifs et ce qu'il a trouvé.
+
+**Risques.** Un contrôle jamais revu continue de tourner sur une règle qui a changé : il reste vert alors que la nouvelle règle n'est pas respectée. Je relie chaque contrôle à la règle qui le justifie, pour le revoir quand elle change.
+
+!!! maturity "Mesurer la maturité"
+    | Niveau | Ce que j'observe dans l'équipe |
+    |---|---|
+    | N1 | des requêtes de contrôle existent, lancées à la main par l'analyste qui les connaît |
+    | N2 | chaque contrôle a une fiche (règle, population, seuil, gravité, propriétaire), tourne seul chaque jour et passe une recette avant activation |
+    | N3 | un contrôle bloquant en échec retient les lignes touchées et ouvre l'anomalie chez le propriétaire de la source, sans tri manuel |
+    | N4 | l'équipe suit pour chaque contrôle son taux de faux positifs, les anomalies trouvées et leur cause, et retire ou réécrit les contrôles qui ne servent pas |
+
+    **Je mesure** : la part des anomalies trouvées par nos contrôles plutôt que par un utilisateur ou un régulateur, lue dans l'outil de suivi ; le taux de faux positifs par contrôle sur le mois.
+
 ## Coûts et économies
 
 <a class="pill pill-scope pill-scope-infra" href="../architecture/#carte-des-echelles">Échelle · Infrastructure</a> <a class="pill pill-scope pill-scope-enterprise" href="../architecture/#carte-des-echelles">Échelle · Entreprise</a> <span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
@@ -929,6 +1188,8 @@ Je sais que les solutions de cette page marchent quand les chiffres sur lesquels
 | A/B testing | part des tests lus seulement après avoir atteint la taille d'échantillon prévue | 100 % des tests, puisqu'un test lu trop tôt ne prouve rien | sans objet : pas de contrat externe |
 | contrat de données de `orders_paid` | fraîcheur de la table (âge de la ligne la plus récente) | moins de 15 minutes, 99,5 % du temps, comme dans le contrat de l'exemple | moins de 30 minutes, 99 % du temps, si la table est exposée à une autre société |
 | tests de qualité des données | part des erreurs de données arrêtées par un test avant le tableau de bord | 90 % des erreurs, les autres signalées par des utilisateurs | sans objet : pas de contrat externe |
+| contrôles d'une équipe de contrôle de la donnée | part des anomalies trouvées par nos contrôles plutôt que par un utilisateur ou un régulateur | au moins 95 %, avec moins de 10 % de faux positifs par contrôle | sans objet : pas de contrat externe |
+| réconciliation quotidienne source contre rapport | part des jours où la réconciliation est terminée et lue avant 10 h | 99 % des jours ouvrés | sans objet : pas de contrat externe |
 | modèle de résiliation | précision mensuelle sur les clients jugés « à risque » | au-dessus de 35 %, le seuil de réentraînement de l'exemple | sans objet : pas de contrat externe |
 | FinOps | coût cloud pour 1 000 commandes | stable ou en baisse d'un trimestre à l'autre, à latence du paiement inchangée | sans objet : pas de contrat externe |
 
@@ -948,6 +1209,8 @@ Je sais que les solutions de cette page marchent quand les chiffres sur lesquels
 | **Graphique trompeur** : je trace des barres dont l'axe ne part pas de zéro, ou un tableau de bord de 40 graphiques. | Un écart de 2 % paraît énorme, ou personne ne lit rien. | Je pars des 3 à 5 décisions que le tableau doit aider à prendre ([Visualiser les données](#visualiser-les-donnees)). |
 | **Fuite de données dans le modèle** : je laisse le modèle voir pendant l'entraînement une information qu'il n'aura pas en vrai, comme la date de résiliation. | Ses résultats trop beaux s'effondrent en production. | J'évalue sur des données jamais vues et je retire ces informations ([Data science](#data-science-et-modeles-predictifs)). |
 | **Pas de test de qualité des données** : je compte sur le pipeline pour signaler les erreurs. | Une donnée fausse ne le fait pas planter, elle donne un mauvais chiffre découvert des semaines plus tard. | Je teste à chaque passage de main, d'abord les colonnes dont dépend une décision ([Tester la qualité des données](#tester-la-qualite-des-donnees)). |
+| **Réconcilier par une jointure interne** : je compare la source et le rapport avec un `INNER JOIN` ou un `merge` par défaut. | Les lignes manquantes, l'anomalie la plus grave, n'apparaissent jamais. | Une jointure externe et un statut par ligne ([Réconcilier deux sources](#reconcilier-deux-sources)). |
+| **Corriger sans cause** : je corrige la ligne fausse dans le rapport et je passe à la suivante. | L'erreur revient le lendemain, et le stock grossit. | Je suis une ligne étape par étape jusqu'au maillon fautif ([Enquêter sur une anomalie](#enqueter-sur-une-anomalie-la-cause-racine)). |
 | **Économie sans unité** : j'annonce une économie sur la facture totale. | La facture bouge à peine parce que le volume a augmenté. | Je pars d'un point de départ mesuré et je ramène le coût à une unité, comme le coût pour 1 000 commandes ([Coûts et économies](#couts-et-economies)). |
 
 ## Ce qu'on demande en entretien
@@ -959,12 +1222,15 @@ Les questions typiques :
 - « A/B test ou canary, quelle différence ? » Pour répondre : je distingue le canary, qui vérifie en quelques heures qu'une version ne casse rien, de l'A/B test, qui mesure en quelques semaines si elle fait mieux ([A/B testing](#ab-testing), [Déploiement progressif](livraison.md#deploiement-progressif) et [Tester un déploiement canary](qualite.md#tester-un-deploiement-canary)).
 - « Entrepôt, lac ou lakehouse ? », « ETL ou ELT ? » Pour répondre : je pars du besoin (SQL sur des tables propres, données brutes ou non structurées, deux équipes sur les mêmes volumes) et je dis quand l'ETL reste utile, pour filtrer ou anonymiser avant l'arrivée ([Entrepôt, lac ou lakehouse](#entrepot-lac-ou-lakehouse), [ETL ou ELT](#integrer-les-donnees-etl-ou-elt)).
 - « Comment testes-tu un pipeline de données ? » Pour répondre : je place des tests de contenu à chaque étape, avec une gravité `error` ou `warn`, en dbt ou avec Great Expectations, pour que le tableau de bord garde le dernier chiffre juste ([Tester la qualité des données](#tester-la-qualite-des-donnees)).
+- « Quelles sont les dimensions de la qualité des données ? », « Comment conçois-tu un contrôle ? » Pour répondre : je cite les six dimensions avec un exemple chacune, puis la fiche d'un contrôle (règle, population, source qui fait foi, seuil, gravité, propriétaire) et sa période en parallèle ([Les dimensions de la qualité](#les-dimensions-de-la-qualite), [Concevoir un contrôle](#concevoir-un-controle), [Le cycle de vie d'un contrôle](#le-cycle-de-vie-dun-controle)).
+- « Comment réconcilies-tu deux sources ? », « Un contrôle est en échec ce matin, que fais-tu ? » Pour répondre : totaux de contrôle puis jointure externe avec un statut par ligne ; pour l'enquête, délimiter, suivre une ligne, chercher ce qui a changé, demander pourquoi, vérifier par une prédiction ([Réconcilier deux sources](#reconcilier-deux-sources), [Enquêter sur une anomalie](#enqueter-sur-une-anomalie-la-cause-racine)).
+- « Comment compares-tu deux fichiers en Python ? » Pour répondre : `dtype` explicites, `merge(how="outer", indicator=True, validate="one_to_one")`, une tolérance sur les montants, et pourquoi `NaN == NaN` est faux ([Analyser et automatiser avec pandas](#analyser-et-automatiser-avec-pandas)).
 - « Comment sais-tu qu'un modèle en production se dégrade ? » Pour répondre : je décris la surveillance de la qualité des variables, de la dérive et de la précision réelle, et une enquête avant tout réentraînement ([MLOps](#mlops-du-notebook-a-la-production)).
 - « Comment sais-tu que ta plateforme de données tient ses promesses ? », « SLO ou SLA, quelle différence ? » Pour répondre : je pars d'un indicateur mesuré (SLI), comme la part des jours où les chiffres sont prêts avant 9 h, d'une base avant et de la même mesure après, avec le coût comme garde-fou, et je rappelle que le SLA promis au client est plus lâche que le SLO interne ([Mesurer le succès](#mesurer-le-succes)).
 
 Ce qui fait une bonne réponse : partir de la décision à prendre et de ce que coûte un chiffre faux, avant de citer un outil.
 
-Les questions par métier, avec des réponses plus détaillées et des exercices corrigés : [Staff Engineer](../entretiens/staff-engineer/questions.md), [QA Engineer](../entretiens/qa-engineer/questions.md), [Product Manager](../entretiens/product-manager/questions.md).
+Les questions par métier, avec des réponses plus détaillées et des exercices corrigés : [Staff Engineer](../entretiens/staff-engineer/questions.md), [QA Engineer](../entretiens/qa-engineer/questions.md), [Product Manager](../entretiens/product-manager/questions.md), [Data Analyst](../entretiens/data-analyst/questions.md).
 
 ## Quoi utiliser dans quelle situation
 
@@ -984,6 +1250,9 @@ Les questions par métier, avec des réponses plus détaillées et des exercices
 | je veux que les transformations de données soient relues en merge request et testées comme du code | dbt dans l'entrepôt (ELT) |
 | mes traitements dépendent les uns des autres, et le jour où le chargement prend du retard, la transformation tourne sur des données incomplètes | un orchestrateur (Airflow) |
 | un chiffre faux est découvert des semaines après, alors que des décisions ont déjà été prises dessus | des tests de qualité des données (tests dbt, Great Expectations) |
+| je dois prouver chaque jour que tout ce qui est dans la source se retrouve dans le rapport envoyé, avec les bons montants | une réconciliation par jointure externe, avec un statut par ligne |
+| un contrôle est en échec et je dois trouver pourquoi avant de faire corriger | délimiter, suivre une ligne étape par étape, 5 pourquoi |
+| je dois croiser un fichier reçu avec un export d'un autre système, sans base commune | pandas, avec types explicites et jointure externe |
 | une équipe veut vite un outil interne sur des données ou un modèle, sans attendre une équipe front | une application Streamlit |
 | personne ne sait quelle version du modèle tourne en production, ni s'il se trompe déjà | MLflow pour le suivi, une surveillance de la dérive et de la qualité des variables |
 | je dois prouver une économie cloud alors que le trafic a changé entre-temps | coût unitaire comparé à un point de départ mesuré |
@@ -998,6 +1267,9 @@ Les questions par métier, avec des réponses plus détaillées et des exercices
 - [DORA, « Monitoring systems to inform business decisions » (consultée le 29/10/2026)](https://dora.dev/capabilities/monitoring-systems/)
 - Michael Armbrust et al., « Lakehouse: A New Generation of Open Platforms that Unify Data Warehousing and Advanced Analytics », CIDR (2021)
 - [Documentation de dbt, tests de données (date de publication non indiquée, à vérifier)](https://docs.getdbt.com/docs/build/data-tests)
+- DAMA UK, « The Six Primary Dimensions for Data Quality Assessment » (2013)
+- [Documentation de pandas, merge, join, concatenate and compare (pandas 2.x, consultée en novembre 2026)](https://pandas.pydata.org/docs/user_guide/merging.html)
+- [Wes McKinney, « Python for Data Analysis », 3e édition (2022)](https://wesmckinney.com/book/)
 - [Documentation de Great Expectations (date de publication non indiquée, à vérifier)](https://docs.greatexpectations.io/)
 - [Documentation d'Apache Spark (date de publication non indiquée, à vérifier)](https://spark.apache.org/docs/latest/)
 - [Documentation d'Apache NiFi (date de publication non indiquée, à vérifier)](https://nifi.apache.org/documentation/)

@@ -213,9 +213,9 @@ hide:
 
     ---
 
-    Identity and SSO, SCIM, phishing-resistant MFA, joiners and leavers driven by the HRIS, MDM and zero-touch enrollment, endpoint security, workplace as code, SaaS and shadow IT, ITSM, compliance.
+    Identity and SSO, SCIM, phishing-resistant MFA, joiners and leavers driven by the HRIS, MDM and zero-touch enrollment, endpoint security, Google Workspace in depth (OUs, DMARC, Vault, hardening), workplace as code, no-code workflows, SaaS and shadow IT, ITSM, compliance.
 
-    *:material-calendar-check: Updated on 2026-11-19*
+    *:material-calendar-check: Updated on 2026-11-23*
 
     [:octicons-arrow-right-24: Open](knowledge/workplace.md)
 
@@ -251,7 +251,7 @@ hide:
 
     RabbitMQ, Kafka, Pub/Sub, Redis, PostgreSQL, BigQuery, Kubernetes, Argo CD, CI, observability, Playwright, k6, Checkly: mini benchmarks and why one or the other, and tech radars (Thoughtworks, CNCF, Zalando, BYOR).
 
-    *:material-calendar-check: Updated on 2026-11-19*
+    *:material-calendar-check: Updated on 2026-11-23*
 
     [:octicons-arrow-right-24: Open](knowledge/outils.md)
 
@@ -449,9 +449,9 @@ For each role, the questions asked with an answer outline and links to the Knowl
 
     ---
 
-    Identity and SSO, SCIM, joiners and leavers, MDM and zero-touch, endpoint security, workplace as code, SaaS, ITSM, compromised account.
+    Identity and SSO, SCIM, joiners and leavers, MDM and zero-touch, endpoint security, workplace as code, Google Workspace and tenant hardening, SaaS and Slack, ITSM and L3 support, compromised account.
 
-    *:material-calendar-check: Updated on 2026-11-19*
+    *:material-calendar-check: Updated on 2026-11-23*
 
     [:octicons-arrow-right-24: Questions](entretiens/workplace-engineer/questions.md) · [:octicons-arrow-right-24: Exercises](entretiens/workplace-engineer/exercices.md)
 

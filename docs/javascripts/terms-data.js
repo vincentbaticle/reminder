@@ -7736,6 +7736,60 @@ window.REMINDER_TERMS = {
    "definition": "Document qui décrit à l’équipe qui va réaliser quel problème régler et comment on saura qu’il est réglé, sans dicter la solution technique.",
    "example": "Constat avec l’exemple T-88213, impact, besoin, hors périmètre, critères d’acceptation et échéance justifiée.",
    "example_is_code": false
+  },
+  "organizational-unit": {
+   "term": "Unité organisationnelle",
+   "definition": "Dans Google Workspace, branche de l’arbre des comptes qui porte des réglages ; chaque compte appartient à une seule UO et hérite des réglages de ses parents.",
+   "example": "L’UO Prestataires interdit le partage externe et Drive pour ordinateur ; un prestataire déplacé dans Salariés retrouve ces fonctions.",
+   "example_is_code": false
+  },
+  "spf": {
+   "term": "SPF",
+   "definition": "Sender Policy Framework : enregistrement DNS qui liste les serveurs autorisés à envoyer des mails pour un domaine.",
+   "example": "acme.example.  TXT  \"v=spf1 include:_spf.google.com ~all\"",
+   "example_is_code": true
+  },
+  "dkim": {
+   "term": "DKIM",
+   "definition": "DomainKeys Identified Mail : chaque mail sortant est signé, et le destinataire vérifie la signature avec une clé publique publiée dans le DNS.",
+   "example": "google._domainkey.acme.example.  TXT  \"v=DKIM1; k=rsa; p=MIIBIjANBgkq...\"",
+   "example_is_code": true
+  },
+  "dmarc": {
+   "term": "DMARC",
+   "definition": "Enregistrement DNS qui dit aux destinataires quoi faire d’un mail qui échoue à SPF et DKIM (rien, indésirables, rejet), et où envoyer les rapports.",
+   "example": "_dmarc.acme.example.  TXT  \"v=DMARC1; p=none; rua=mailto:dmarc-reports@acme.example\"",
+   "example_is_code": true
+  },
+  "context-aware-access": {
+   "term": "Accès contextuel",
+   "definition": "Fonction de Google Workspace qui accorde l’accès à une application selon le contexte : état de l’appareil, adresse IP, pays.",
+   "example": "Drive s’ouvre depuis le portable chiffré et géré de ada, mais pas depuis l’ordinateur d’un cybercafé.",
+   "example_is_code": false
+  },
+  "tenant-hardening": {
+   "term": "Durcissement",
+   "definition": "Revue des réglages par défaut d’un système pour fermer ce qui est dangereux, en commençant par ce qui protège le plus pour le moins de gêne.",
+   "example": "Imposer la validation en deux étapes, interdire le transfert automatique des mails et bloquer les applications tierces non classées.",
+   "example_is_code": false
+  },
+  "workflow-automation": {
+   "term": "Workflow",
+   "definition": "Enchaînement automatisé d’étapes entre plusieurs outils, déclenché par un événement, souvent construit en blocs visuels (no-code ou low-code).",
+   "example": "Formulaire du portail, validation du manager dans le chat, ajout au groupe figma-users, fermeture du ticket.",
+   "example_is_code": false
+  },
+  "powershell": {
+   "term": "PowerShell",
+   "definition": "Langage de script et interpréteur de commandes de Microsoft, qui manipule des objets plutôt que du texte ; l’outil d’automatisation naturel de Windows et Microsoft 365.",
+   "example": "Get-MgUser -UserId \"grace@acme.example\" | Select-Object DisplayName, AccountEnabled",
+   "example_is_code": true
+  },
+  "slack-connect": {
+   "term": "Slack Connect",
+   "definition": "Canaux Slack partagés entre plusieurs entreprises, où chacune garde ses propres comptes.",
+   "example": "Le canal #proj-agence relie acme.example et son agence de design pendant la durée de la mission.",
+   "example_is_code": false
   }
  },
  "en": {
@@ -15471,6 +15525,60 @@ window.REMINDER_TERMS = {
    "term": "Business requirement",
    "definition": "Document that tells the delivery team which problem to solve and how everyone will know it is solved, without dictating the technical solution.",
    "example": "Finding with example T-88213, impact, need, out of scope, acceptance criteria and a justified deadline.",
+   "example_is_code": false
+  },
+  "organizational-unit": {
+   "term": "Organizational unit",
+   "definition": "In Google Workspace, a branch of the account tree that carries settings; each account belongs to exactly one OU and inherits its parents’ settings.",
+   "example": "The Contractors OU blocks external sharing and Drive for desktop; a contractor moved to Employees gets them back.",
+   "example_is_code": false
+  },
+  "spf": {
+   "term": "SPF",
+   "definition": "Sender Policy Framework: DNS record that lists the servers allowed to send mail for a domain.",
+   "example": "acme.example.  TXT  \"v=spf1 include:_spf.google.com ~all\"",
+   "example_is_code": true
+  },
+  "dkim": {
+   "term": "DKIM",
+   "definition": "DomainKeys Identified Mail: each outgoing mail is signed, and the receiver checks the signature with a public key published in DNS.",
+   "example": "google._domainkey.acme.example.  TXT  \"v=DKIM1; k=rsa; p=MIIBIjANBgkq...\"",
+   "example_is_code": true
+  },
+  "dmarc": {
+   "term": "DMARC",
+   "definition": "DNS record that tells receivers what to do with a mail failing SPF and DKIM (nothing, spam, reject), and where to send reports.",
+   "example": "_dmarc.acme.example.  TXT  \"v=DMARC1; p=none; rua=mailto:dmarc-reports@acme.example\"",
+   "example_is_code": true
+  },
+  "context-aware-access": {
+   "term": "Context-Aware Access",
+   "definition": "Google Workspace feature that grants access to an app depending on context: device state, IP address, country.",
+   "example": "Drive opens on ada’s managed, encrypted laptop, but not on an internet café computer.",
+   "example_is_code": false
+  },
+  "tenant-hardening": {
+   "term": "Hardening",
+   "definition": "Reviewing a system’s default settings to close what is dangerous, starting with what protects most for the least disruption.",
+   "example": "Enforce 2-step verification, block automatic mail forwarding and block unreviewed third-party apps.",
+   "example_is_code": false
+  },
+  "workflow-automation": {
+   "term": "Workflow",
+   "definition": "Automated chain of steps across several tools, triggered by an event, often built from visual blocks (no-code or low-code).",
+   "example": "Portal form, manager approval in chat, add to the figma-users group, close the ticket.",
+   "example_is_code": false
+  },
+  "powershell": {
+   "term": "PowerShell",
+   "definition": "Microsoft’s scripting language and shell, which handles objects rather than text; the natural automation tool for Windows and Microsoft 365.",
+   "example": "Get-MgUser -UserId \"grace@acme.example\" | Select-Object DisplayName, AccountEnabled",
+   "example_is_code": true
+  },
+  "slack-connect": {
+   "term": "Slack Connect",
+   "definition": "Slack channels shared between several companies, each keeping its own accounts.",
+   "example": "The #proj-agency channel links acme.example and its design agency for the length of the engagement.",
    "example_is_code": false
   }
  }

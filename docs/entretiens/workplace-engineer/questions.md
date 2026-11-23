@@ -129,6 +129,15 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 
 **À relire** : [Linux et appareils personnels (BYOD)](../../knowledge/workplace.md#linux-et-appareils-personnels-byod), [Confiance de l'appareil et accès conditionnel](../../knowledge/workplace.md#confiance-de-lappareil-et-acces-conditionnel)
 
+### « Quel MDM choisirais-tu pour un parc mixte macOS, Windows et Linux ? »
+
+- Je pars de la suite en place : avec Microsoft 365 et Entra ID, Intune s'impose pour Windows ; sur Google Workspace sans Microsoft, un outil tout-en-un comme JumpCloud réunit annuaire, SSO et MDM pour les trois systèmes.
+- Un outil spécialisé Apple (Jamf, Kandji) va plus loin sur les Mac ; je le choisis quand ils sont majoritaires.
+- Je vérifie la gestion déclarative des Mac, l'enrôlement zero-touch et ce qui est vraiment géré sur Linux (souvent l'inventaire et quelques réglages).
+- Un seul MDM par plateforme, et la conformité de l'appareil remontée au fournisseur d'identité pour l'accès conditionnel.
+
+**À relire** : [MDM et profils de configuration](../../knowledge/workplace.md#mdm-et-profils-de-configuration), [Choisir ses outils](../../knowledge/workplace.md#choisir-ses-outils)
+
 ## Sécurité des postes et conformité
 
 ### « Comment sais-tu que tous les disques sont chiffrés ? »
@@ -220,6 +229,24 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 
 **À relire** : [La configuration dans Git](../../knowledge/workplace.md#la-configuration-dans-git), [Confiance de l'appareil et accès conditionnel](../../knowledge/workplace.md#confiance-de-lappareil-et-acces-conditionnel)
 
+### « Script, Terraform ou outil no-code : comment choisis-tu ? »
+
+- Un outil de <span class="term" data-term="workflow-automation">workflow</span> no-code (n8n, Okta Workflows) pour enchaîner quelques API autour d'une validation humaine : une demande de licence approuvée dans le chat.
+- Terraform pour un état voulu relu en merge request : les groupes et les règles d'accès.
+- Un script versionné, avec simulation, pour une suite d'actions sensibles dans un ordre précis : un départ.
+- Dans tous les cas : un compte de service aux droits limités, un journal, un propriétaire.
+
+**À relire** : [Workflows no-code et low-code](../../knowledge/workplace.md#workflows-no-code-et-low-code), [La configuration dans Git](../../knowledge/workplace.md#la-configuration-dans-git), [Scripts sur les API d'administration](../../knowledge/workplace.md#scripts-sur-les-api-dadministration)
+
+### « Écris-tu du PowerShell ? Comment rends-tu un script d'administration sûr ? »
+
+- Sur Windows et Microsoft 365, <span class="term" data-term="powershell">PowerShell</span> avec le module Microsoft Graph ; sur Google Workspace, l'Admin SDK en Python ou l'outil GAM.
+- `-WhatIf` (ou un mode simulation) avant toute exécution réelle, relu par un collègue.
+- La portée de droits la plus étroite qui suffit, une identité de service en production, et chaque action journalisée.
+- Chaque étape rejouable sans effet de bord, et un échec qui ouvre un ticket plutôt que de laisser un état partiel.
+
+**À relire** : [PowerShell, Microsoft Graph et GAM](../../knowledge/workplace.md#powershell-microsoft-graph-et-gam), [Scripts sur les API d'administration](../../knowledge/workplace.md#scripts-sur-les-api-dadministration)
+
 ## SaaS et outils collaboratifs
 
 ### « Les équipes achètent des SaaS sans passer par l'IT, que fais-tu ? »
@@ -251,6 +278,15 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 
 **À relire** : [Départ : conserver et transférer les données](../../knowledge/workplace.md#depart-conserver-et-transferer-les-donnees), [Exercice 8 : départ côté SaaS](exercices.md#exercice-8-concevoir-le-depart-cote-saas-avec-transfert-des-donnees)
 
+### « Comment administres-tu Slack ? »
+
+- SSO obligatoire et provisioning SCIM, pour que Slack suive le fournisseur d'identité à l'arrivée comme au départ.
+- Une durée de conservation des messages validée par le juridique.
+- Les canaux partagés avec d'autres entreprises (<span class="term" data-term="slack-connect">Slack Connect</span>) validés par un administrateur et revus chaque trimestre ; des comptes invités pour les prestataires.
+- L'installation d'applications soumise à validation, parce qu'une application peut lire tous les canaux où elle est ajoutée.
+
+**À relire** : [Administrer Slack](../../knowledge/workplace.md#administrer-slack)
+
 ### « Quels réglages vérifies-tu en premier dans Google Workspace ou Microsoft 365 ? »
 
 - Le partage externe des documents : interdit par défaut, ouvert à certains groupes avec avertissement.
@@ -259,7 +295,62 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - Les durées de conservation, et une <span class="term" data-term="dlp">DLP</span> en mode audit d'abord pour mesurer les faux positifs.
 - Je ferme ce qui est dangereux et j'offre une voie validée pour le besoin réel, comme un espace partagé avec un partenaire.
 
-**À relire** : [Administrer Google Workspace ou Microsoft 365](../../knowledge/workplace.md#administrer-google-workspace-ou-microsoft-365), [Prévention des fuites de données (DLP)](../../knowledge/workplace.md#prevention-des-fuites-de-donnees-dlp)
+**À relire** : [Administrer Google Workspace ou Microsoft 365](../../knowledge/workplace.md#administrer-google-workspace-ou-microsoft-365), [Prévention des fuites de données (DLP)](../../knowledge/workplace.md#prevention-des-fuites-de-donnees-dlp), [Durcir un tenant : la liste de contrôle](../../knowledge/workplace.md#durcir-un-tenant-la-liste-de-controle)
+
+## Google Workspace
+
+### « Comment organises-tu les unités organisationnelles et les groupes d'un tenant ? »
+
+- Une personne appartient à une seule <span class="term" data-term="organizational-unit">unité organisationnelle</span> ; les réglages descendent dans l'arbre, et une UO fille peut les remplacer.
+- Je crée une UO par **besoin de réglages** (prestataires, finance, comptes de service, anciens salariés), pas par équipe : sinon chaque réorganisation change des réglages sans que personne ne l'ait voulu.
+- Les équipes deviennent des groupes, alimentés depuis le fournisseur d'identité ou le SIRH, pour le partage, les listes et certains réglages transverses.
+- Peu de super-administrateurs (au moins deux), avec clé de sécurité ; des rôles délégués pour le support.
+
+**À relire** : [Console d'administration, unités organisationnelles et groupes](../../knowledge/workplace.md#console-dadministration-unites-organisationnelles-et-groupes)
+
+### « Tu reprends un tenant Google Workspace, que durcis-tu en premier ? »
+
+- Je mesure d'abord par un script sur l'API Directory, pas en cliquant : super-administrateurs, comptes sans validation en deux étapes, applications tierces, liens publics.
+- Puis l'ordre « risque réduit sur gêne causée » : super-administrateurs, validation en deux étapes, SPF, DKIM et DMARC, transfert automatique interdit, applications tierces classées, partage externe, Vault, alertes.
+- Chaque changement passe d'abord sur une UO pilote, avec un article et une procédure pour le helpdesk.
+- Je m'appuie sur la liste de contrôle de Google et le référentiel CIS, et je refais l'audit chaque trimestre.
+
+**À relire** : [Durcir un tenant : la liste de contrôle](../../knowledge/workplace.md#durcir-un-tenant-la-liste-de-controle), [Exercice 10 : durcir un tenant](exercices.md#exercice-10-durcir-un-tenant-google-workspace-herite)
+
+### « Qu'est-ce que SPF, DKIM et DMARC ? Comment passes-tu DMARC en rejet ? »
+
+- <span class="term" data-term="spf">SPF</span> liste les serveurs qui ont le droit d'envoyer pour le domaine ; <span class="term" data-term="dkim">DKIM</span> signe chaque mail ; <span class="term" data-term="dmarc">DMARC</span> dit quoi faire d'un mail qui échoue et où envoyer les rapports.
+- Je publie DMARC en `p=none` avec rapports, j'inventorie les outils qui envoient au nom du domaine (paie, marketing, support), je les ajoute à SPF ou je les fais signer en DKIM.
+- Puis `p=quarantine` sur une part des mails, puis `p=reject`, avec un critère de passage écrit avant.
+- Je cite les exigences de Gmail et Yahoo pour les gros expéditeurs depuis février 2024.
+
+**À relire** : [Gmail : authentifier le domaine et bloquer l'hameçonnage](../../knowledge/workplace.md#gmail-authentifier-le-domaine-et-bloquer-lhameconnage)
+
+### « Comment gères-tu la conservation des données et une demande de conservation légale ? »
+
+- Des règles de conservation Vault par service, validées par écrit par le juridique, parce qu'une règle qui supprime est irréversible.
+- Une <span class="term" data-term="legal-hold">conservation légale</span> sur les personnes visées par un contentieux : elle passe avant toute règle.
+- Je ne supprime pas le compte d'un ancien salarié tant qu'une règle l'exige : je le garde suspendu, avec une licence d'archivage.
+- Les enregistrements Meet et les fichiers des drives partagés entrent dans les mêmes règles.
+
+**À relire** : [Vault : conservation et conservation légale](../../knowledge/workplace.md#vault-conservation-et-conservation-legale), [Départ : conserver et transférer les données](../../knowledge/workplace.md#depart-conserver-et-transferer-les-donnees)
+
+### « Comment contrôles-tu les applications tierces et l'accès depuis des appareils non gérés ? »
+
+- Dans les contrôles d'accès aux API, je classe les applications : approuvées, limitées, bloquées, et je décide du sort de celles que personne n'a classées.
+- Je commence par la liste des applications connectées et leur nombre d'utilisateurs, je classe les plus utilisées, puis je bloque le reste avec une voie de demande.
+- L'<span class="term" data-term="context-aware-access">accès contextuel</span> conditionne Drive ou Gmail à l'état de l'appareil, comme l'accès conditionnel du fournisseur d'identité.
+- Les alertes du centre d'alertes vont dans l'outil de la sécurité, pas dans une console que personne n'ouvre.
+
+**À relire** : [Applications tierces, accès contextuel et centre d'alertes](../../knowledge/workplace.md#applications-tierces-acces-contextuel-et-centre-dalertes), [Confiance de l'appareil et accès conditionnel](../../knowledge/workplace.md#confiance-de-lappareil-et-acces-conditionnel)
+
+### « Comment suis-tu les nouveautés de Google Workspace, et que fais-tu quand une fonction arrive ? »
+
+- L'équipe IT et des volontaires en Rapid Release, le reste en Scheduled Release : l'IT voit les nouveautés avant que les questions arrivent.
+- Je lis chaque semaine le blog Google Workspace Updates et je classe chaque nouveauté : sans effet, à annoncer, à désactiver, à étudier.
+- Pour une nouveauté qui change les habitudes, un article et un court message aux salariés ; pour une fonction risquée (un nouveau type de partage), je la désactive le temps de l'étudier.
+
+**À relire** : [Suivre les nouveautés : canaux de publication](../../knowledge/workplace.md#suivre-les-nouveautes-canaux-de-publication)
 
 ## Support et ITSM
 
@@ -292,6 +383,15 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - Je mesure les recherches sans résultat et les articles jamais lus, et je supprime ce qui est faux.
 
 **À relire** : [Shift left et ChatOps](../../knowledge/workplace.md#shift-left-et-chatops), [Files de tickets](../../knowledge/workplace.md#files-de-tickets-portail-en-libre-service-et-base-de-connaissances)
+
+### « Qu'attends-tu d'un support de niveau 3 ? », « Comment écris-tu une procédure pour le helpdesk ? »
+
+- Le N3 règle ce qui touche à la configuration du système et aux causes racines ; il passe par le ticket, pas en direct avec les salariés.
+- Chaque cas réglé en N3 **descend** : une procédure pour le N1, un article pour le N0, ou un problème à éliminer.
+- Une procédure de helpdesk a un but en titre, le rôle requis, la vérification d'identité, des étapes numérotées, la vérification du résultat et le critère d'escalade.
+- Chaque article a un propriétaire et une date de relecture ; une nouveauté qui change un écran déclenche la relecture.
+
+**À relire** : [Niveaux de support et escalade](../../knowledge/workplace.md#niveaux-de-support-et-escalade), [Documenter pour le helpdesk et pour les salariés](../../knowledge/workplace.md#documenter-pour-le-helpdesk-et-pour-les-salaries)
 
 ### « Quels SLA ou SLO fixerais-tu au support ? »
 
@@ -364,6 +464,15 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 
 **À relire** : [Raconter une expérience avec la méthode STAR](../../knowledge/culture-entreprise.md#raconter-une-experience-avec-la-methode-star), [Le postmortem sans recherche de coupable](../../knowledge/incidents.md#le-postmortem-sans-recherche-de-coupable)
 
+### « Comment présentes-tu un changement qui touche toute l'entreprise en comité technique ? »
+
+- Un document court plutôt que des diapositives : le problème, les options étudiées, mon choix et pourquoi.
+- Ce que ça casse et pour qui, et ce que je propose à ces personnes.
+- Le plan de déploiement par anneaux et le retour arrière de chaque étape.
+- Ce que je demande au comité, en une phrase.
+
+**À relire** : [Présenter en comité technique ou en revue d'architecture](../../knowledge/workplace.md#presenter-en-comite-technique-ou-en-revue-darchitecture), [ADR](../../knowledge/architecture.md#adr)
+
 ## Critères éliminatoires
 
 Trois questions où une seule mauvaise réponse suffit à écarter un candidat workplace engineer.
@@ -417,4 +526,5 @@ On me demande presque toujours « comment sais-tu que ça a marché ? ». Ma ré
 | **Tout pousser d'un coup** : je décris un changement appliqué à tout le parc. | Le recruteur imagine 300 portables sans Wi-Fi un lundi matin. | Anneaux, critères d'arrêt, retour arrière testé ([Automatisation](#automatisation-et-workplace-as-code)). |
 | **La sécurité contre les salariés** : je réponds « on interdit » à chaque demande. | Je pousse au shadow IT et aux contournements. | Je ferme le dangereux et j'offre une voie validée ([SaaS et outils collaboratifs](#saas-et-outils-collaboratifs)). |
 | **Surveiller sans cadre** : j'accepte de collecter toute l'activité des postes « pour la sécurité ». | Un problème de RGPD et une perte de confiance. | Je documente ce qui est collecté, pourquoi et combien de temps ([Sécurité des postes et conformité](#securite-des-postes-et-conformite)). |
+| **Durcir sans mesurer** : je change les réglages du tenant un par un dans la console, sans base. | Je ne peux ni montrer le progrès ni voir ce que j'ai cassé. | Un script d'audit avant et après, une UO pilote par changement ([Google Workspace](#google-workspace)). |
 | **Répondre au conditionnel** : je dis « je ferais » sans histoire vécue. | La réponse ressemble à une page apprise, sans preuve d'expérience. | Une histoire STAR par thème, avec mes chiffres ([Questions de comportement](#questions-de-comportement)). |

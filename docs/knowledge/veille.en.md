@@ -144,6 +144,7 @@ Traps:
 | [Apple Platform Deployment](https://support.apple.com/guide/deployment/welcome/web) (accessed November 2026) | documentation | what changes in Mac, iPhone and iPad enrollment and management with each macOS and iOS release |
 | [Apple security releases](https://support.apple.com/en-us/100100) (accessed November 2026) | list of fixes | which vulnerabilities each update fixes, to decide how urgently to roll it out to the fleet |
 | [MacAdmins Foundation](https://macadmins.org/) (creation date to check) | community, Slack, conferences | the Apple admins community: field reports on MDMs, scripts, release-day issues |
+| [Google Workspace Updates](https://workspaceupdates.googleblog.com/) (official blog, continuously updated) | blog | new Google Workspace features with their release track and arrival date: enough to prepare the article or turn a feature off before the questions arrive |
 | [CISA Known Exploited Vulnerabilities catalog](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) (since 2021) | catalog | the vulnerabilities really exploited: what to patch on laptops first |
 | [CERT-FR](https://www.cert.ssi.gouv.fr/) (ANSSI, creation date to check) | alerts and advisories, in French | security alerts to act on, with the affected versions |
 | [SANS Internet Storm Center](https://isc.sans.edu/) (since 2001, to check) | daily diary, podcast | a short summary of the day's threats, useful for support and endpoint security |

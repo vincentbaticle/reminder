@@ -5,7 +5,7 @@
 
 !!! audience "Pour qui, pour quoi"
     - **Métiers** : workplace engineer (ou corporate engineer), ingénieur IT, administrateur systèmes, ingénieur sécurité, responsable support IT, ingénieur plateforme qui reprend l'IT interne.
-    - **Usages** : je prépare un entretien de workplace engineer ; je fais en sorte qu'une nouvelle arrivée, ada, ait son portable chiffré et tous ses accès le matin de son premier jour ; je coupe tous les accès de grace en moins d'une heure le jour de son départ ; je mets la configuration du fournisseur d'identité dans Git pour qu'elle passe en revue ; je réponds à un auditeur ISO 27001 qui demande la preuve que tous les disques sont chiffrés.
+    - **Usages** : je prépare un entretien de workplace engineer ; je fais en sorte qu'une nouvelle arrivée, ada, ait son portable chiffré et tous ses accès le matin de son premier jour ; je coupe tous les accès de grace en moins d'une heure le jour de son départ ; je mets la configuration du fournisseur d'identité dans Git pour qu'elle passe en revue ; je réponds à un auditeur ISO 27001 qui demande la preuve que tous les disques sont chiffrés ; je reprends un tenant Google Workspace et je veux savoir quoi durcir en premier.
 
 !!! abstract "Les échelles"
     Les pastilles de couleur sous les titres disent à quelle échelle une notion s'applique :
@@ -435,8 +435,11 @@ Un <span class="term" data-term="mdm">MDM</span> est un service avec lequel chaq
 
 *Jamf : concurrent de Kandji, Microsoft Intune ; complémentaire de Okta*<br>
 *Microsoft Intune : concurrent de Jamf, Kandji ; complémentaire de Microsoft Entra ID, Windows Autopilot*<br>
-*Kandji : concurrent de Jamf, Microsoft Intune*
+*Kandji : concurrent de Jamf, Microsoft Intune*<br>
+*JumpCloud : concurrent de Microsoft Intune, Jamf, Okta ; complémentaire de Google Workspace*
 { .tool-rel }
+
+Certains outils réunissent l'annuaire, le SSO et le MDM dans une seule console : JumpCloud, par exemple, gère des postes macOS, Windows et Linux et sert aussi de fournisseur d'identité. C'est pratique pour un parc mixte qui tourne sur Google Workspace, sans Microsoft 365 ; en contrepartie, la gestion des Mac va souvent moins loin qu'avec un outil spécialisé comme Jamf (à vérifier selon les versions).
 
 Un <span class="term" data-term="configuration-profile">profil de configuration</span> est un paquet de réglages poussé sur l'appareil : longueur minimale du code, chiffrement obligatoire, réseau Wi-Fi, certificat, extension de sécurité autorisée. L'utilisateur ne peut pas le retirer sur un appareil supervisé.
 
@@ -759,6 +762,77 @@ def offboard(email: str, manager: str) -> None:
 :material-book-open-variant: Doc de référence : [Microsoft Graph, vue d'ensemble](https://learn.microsoft.com/en-us/graph/overview) (consultée en novembre 2026) ; [Google, Admin SDK Directory API](https://developers.google.com/workspace/admin/directory/reference/rest) (consultée en novembre 2026) ; [Okta, API User Sessions](https://developer.okta.com/docs/api/openapi/okta-management/management/tag/UserSessions/) (consultée en novembre 2026)
 { .doc-ref }
 
+### Workflows no-code et low-code
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
+
+*n8n : concurrent de Zapier, Make, Okta Workflows ; complémentaire de Terraform*
+{ .tool-rel }
+
+Beaucoup d'automatisations de l'IT interne relient des outils qui ont tous une API : un formulaire du portail, une validation dans le chat, l'ajout à un groupe, la fermeture du ticket. Un outil de <span class="term" data-term="workflow-automation">workflow</span> no-code ou low-code (n8n, Zapier, Make, Okta Workflows) les enchaîne en blocs visuels, avec un peu de code quand il le faut. Le détail de n8n est dans [n8n : l'automatisation sans (presque) coder](outils.md#n8n-lautomatisation-sans-presque-coder).
+
+```mermaid
+flowchart LR
+    F["Portail<br/>ada demande Figma"] --> L["Chercher le propriétaire<br/>de l'accès"]
+    L --> A{"Validation dans le chat<br/>par grace"}
+    A -- "approuvé" --> G["Ajouter ada au groupe<br/>figma-users"]
+    A -- "refusé" --> R["Réponse à ada<br/>avec la raison"]
+    G --> T["Fermer le ticket<br/>et journaliser"]
+    R --> T
+```
+
+| Je veux... | J'utilise |
+|---|---|
+| enchaîner quelques API en réponse à un événement (un formulaire, un ticket), avec une validation humaine | un workflow no-code ou low-code |
+| décrire un état voulu (les groupes, les règles d'accès) relu en merge request | Terraform ([La configuration dans Git](#la-configuration-dans-git)) |
+| une suite d'actions sensibles dans un ordre précis, testée et rejouable, comme un départ | un script versionné ([Scripts sur les API d'administration](#scripts-sur-les-api-dadministration)) |
+
+**Quand** : pour les demandes fréquentes et simples que le tri des tickets a fait ressortir ([Files de tickets](#files-de-tickets-portail-en-libre-service-et-base-de-connaissances)). **Pourquoi** : le helpdesk peut lire et parfois modifier le workflow sans être développeur, et le gain arrive en jours. **Comment** : un compte de service par workflow avec les seuls droits nécessaires, chaque exécution journalisée, le workflow exporté en JSON dans Git quand l'outil le permet.
+
+**Risques.** Un workflow branché avec un compte super-administrateur devient la porte d'entrée la plus puissante de l'entreprise, sans revue : je lui donne un rôle limité (gérer les membres de quelques groupes). Des dizaines de workflows créés à la main par plusieurs personnes deviennent un shadow IT interne : chacun a un propriétaire, une description et une revue annuelle.
+
+:material-book-open-variant: Doc de référence : [n8n, documentation](https://docs.n8n.io/) (consultée en novembre 2026)
+{ .doc-ref }
+
+### PowerShell, Microsoft Graph et GAM
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
+
+*GAM : complémentaire de Google Workspace, Admin SDK*
+{ .tool-rel }
+
+Sur un parc Windows ou Microsoft 365, l'outil de script naturel est <span class="term" data-term="powershell">PowerShell</span>, avec le module Microsoft Graph PowerShell qui enveloppe l'API Graph. Côté Google Workspace, l'outil en ligne de commande open source GAM fait la même chose sur l'Admin SDK (par exemple `gam update user grace@acme.example suspended on`, syntaxe à vérifier selon la version).
+
+À éviter : désactiver le compte et s'arrêter là, sans simulation ni trace, comme dans l'exemple Python de [Scripts sur les API d'administration](#scripts-sur-les-api-dadministration). Les sessions déjà ouvertes restent valides.
+
+``` { .powershell .ex-bad title="À éviter" }
+# À éviter : désactiver sans révoquer les sessions, sans simulation, sans journal
+Update-MgUser -UserId "grace@acme.example" -AccountEnabled:$false
+```
+
+``` { .powershell .ex-good title="Recommandé · Disable-Leaver.ps1" }
+# Bien : -WhatIf affiche chaque action sans rien modifier, et chaque étape est journalisée
+function Disable-Leaver {
+    [CmdletBinding(SupportsShouldProcess)]
+    param([Parameter(Mandatory)][string]$UserPrincipalName)
+
+    Connect-MgGraph -Scopes "User.ReadWrite.All" -NoWelcome
+    $user = Get-MgUser -UserId $UserPrincipalName -ErrorAction Stop
+
+    if ($PSCmdlet.ShouldProcess($user.UserPrincipalName, "Désactiver et révoquer les sessions")) {
+        Update-MgUser -UserId $user.Id -AccountEnabled:$false
+        Revoke-MgUserSignInSession -UserId $user.Id | Out-Null
+        Write-Information "offboarding $($user.UserPrincipalName) par $env:USERNAME" -InformationAction Continue
+    }
+}
+
+# Exemple : d'abord la simulation, relue par un collègue, puis l'exécution réelle
+Disable-Leaver -UserPrincipalName "grace@acme.example" -WhatIf
+```
+
+**Risques.** Un script qui demande des droits larges (`Directory.ReadWrite.All`) « pour être tranquille » peut tout casser au moindre bug : je demande la portée la plus étroite qui suffit. Un script lancé depuis le poste d'un administrateur avec ses propres droits ne laisse pas de trace claire de qui a fait quoi : en production, il tourne avec une identité de service et un journal.
+
+:material-book-open-variant: Doc de référence : [Microsoft Learn, « Microsoft Graph PowerShell overview »](https://learn.microsoft.com/en-us/powershell/microsoftgraph/overview) (consultée en novembre 2026) ; [GAM, dépôt GitHub](https://github.com/GAM-team/GAM) (consultée en novembre 2026)
+{ .doc-ref }
+
 ### Déploiement par anneaux
 <span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
 
@@ -827,9 +901,34 @@ Les deux suites couvrent les mêmes besoins ; les réglages qui comptent pour un
 | durée de conservation | obligation légale ou contentieux en cours | règles de conservation par type de contenu |
 | unités organisationnelles ou groupes de réglages | les stagiaires n'ont pas les mêmes droits que les administrateurs | une unité par population, réglages hérités |
 
+Le détail pour Google Workspace (UO, Gmail, Drive, Vault, Meet, applications tierces, durcissement) est dans [Google Workspace en profondeur](#google-workspace-en-profondeur).
+
 **Risques.** Un réglage par défaut trop ouvert (partage public, applications tierces libres) est rarement remarqué avant l'incident. Un réglage trop fermé pousse les équipes vers des outils personnels : je ferme ce qui est dangereux, et j'offre une voie validée pour le besoin réel (un espace partagé avec un partenaire, par exemple).
 
 :material-book-open-variant: Doc de référence : [Google, Admin SDK Directory API](https://developers.google.com/workspace/admin/directory/reference/rest) (consultée en novembre 2026) ; [Microsoft Learn, « Remove a former employee »](https://learn.microsoft.com/en-us/microsoft-365/admin/add-users/remove-former-employee) (consultée en novembre 2026)
+{ .doc-ref }
+
+### Administrer Slack
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
+
+*Slack : concurrent de Microsoft Teams, Google Chat ; complémentaire de Okta, Google Workspace*
+{ .tool-rel }
+
+Dans beaucoup d'entreprises, le chat est devenu l'outil principal, à côté de la suite bureautique. Les réglages qui comptent ressemblent à ceux de la messagerie et des documents :
+
+| Réglage | Pourquoi | Exemple de choix |
+|---|---|---|
+| connexion par SSO (SAML) | un départ coupe Slack en même temps que le reste | SSO obligatoire, plus de mot de passe Slack |
+| provisioning SCIM | les comptes et les groupes suivent le fournisseur d'identité | les groupes `team-core` du fournisseur d'identité deviennent des groupes Slack |
+| durée de conservation des messages | obligation légale, ou au contraire limiter ce qui est gardé | 2 ans pour les canaux publics, durée à valider avec le juridique |
+| canaux partagés avec d'autres entreprises (<span class="term" data-term="slack-connect">Slack Connect</span>) | un canal partagé avec un partenaire expose les messages et les fichiers | autorisé, avec validation d'un administrateur pour chaque nouvelle organisation |
+| applications installées | une application de chat peut lire tous les canaux où elle est ajoutée | installation soumise à validation, liste revue chaque trimestre |
+
+SSO et SCIM dépendent de l'offre souscrite (à vérifier dans les conditions de Slack). Les invités (*guests*) ont des comptes distincts, limités à quelques canaux : c'est la voie à proposer aux prestataires plutôt qu'un compte de salarié.
+
+**Risques.** Les messages privés contiennent des données RH et des secrets collés « pour aller vite » : je fixe une durée de conservation, et j'active la détection de secrets si l'offre le permet. Un canal Slack Connect oublié après la fin d'une mission laisse un partenaire lire les échanges : je revois chaque trimestre la liste des organisations connectées.
+
+:material-book-open-variant: Doc de référence : [Slack, « Set up SAML single sign-on for Slack »](https://slack.com/help/articles/203772216) (consultée en novembre 2026) ; [Slack, « Manage members with SCIM provisioning »](https://slack.com/help/articles/212572638) (consultée en novembre 2026) ; [Slack, « Customize data retention in Slack »](https://slack.com/help/articles/203457187) (consultée en novembre 2026)
 { .doc-ref }
 
 ### Prolifération SaaS et shadow IT
@@ -889,6 +988,227 @@ La <span class="term" data-term="dlp">DLP</span> (*Data Loss Prevention*) repèr
     | N4 | l'équipe suit la part des SaaS sous SSO, le coût des licences inutilisées et le nombre d'outils en doublon, et décide les renouvellements d'après ces chiffres |
 
     **Je mesure** : la part des SaaS connus branchés au SSO (inventaire comparé aux applications du fournisseur d'identité), et le nombre de licences payées sans connexion depuis 30 jours (lu dans les consoles d'administration).
+
+## Google Workspace en profondeur
+
+<a class="pill pill-scope pill-scope-enterprise" href="../architecture/#carte-des-echelles">Échelle · Entreprise</a>
+
+Quand l'entreprise tourne sur Google Workspace, la console d'administration est l'outil où je passe le plus de temps : chaque réglage s'applique à des centaines de personnes, souvent en quelques minutes. Cette section suit l'ordre dans lequel je reprends un tenant (on appelle *tenant* l'espace d'une entreprise chez Google) : son organisation, la messagerie, les documents, la conservation, l'agenda et la visio, les applications tierces, puis la liste de durcissement et le suivi des nouveautés. L'entreprise `acme.example` reste fictive.
+
+### Console d'administration, unités organisationnelles et groupes
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
+
+Dans la console d'administration (admin.google.com), chaque compte appartient à **une seule** <span class="term" data-term="organizational-unit">unité organisationnelle</span> (UO). Les UO forment un arbre ; un réglage posé sur une UO s'applique à toutes ses UO filles, sauf si une fille le remplace. Les **groupes** servent à autre chose : partager des documents et des agendas, envoyer des mails à une liste, et, pour certains services, appliquer un réglage à une population transverse (on parle alors de *groupe de configuration*, qui l'emporte sur l'UO).
+
+``` { .text .ex-illus title="Illustration · un arbre d'UO pour acme.example" }
+acme.example                  partage externe : avertissement ; Drive pour ordinateur : autorisé
+├── Salariés
+│   ├── Finance               partage externe : interdit (remplace le réglage du parent)
+│   └── Tech                  hérite
+├── Prestataires              pas de Drive pour ordinateur, pas de partage externe
+├── Comptes de service        pas de connexion interactive
+└── Anciens salariés          comptes suspendus, licence d'archivage, conservés pour Vault
+```
+
+**Quand** je crée une UO : quand une population a besoin de **réglages** différents (prestataires, finance, comptes de service), pas pour refléter l'organigramme. Une équipe qui veut seulement partager des documents ou recevoir les mêmes mails a besoin d'un groupe. **Pourquoi** : un arbre calqué sur l'organigramme se réorganise à chaque changement d'équipe, et chaque déplacement change les réglages de la personne sans que personne ne l'ait voulu. **Comment** : peu d'UO, nommées par réglage ; des groupes alimentés depuis le fournisseur d'identité ou le SIRH ; des rôles d'administration délégués (support, gestion des appareils) plutôt que des super-administrateurs.
+
+Les **rôles d'administration** suivent la même logique de moindre privilège : le support réinitialise des mots de passe avec un rôle « assistance », pas en super-administrateur. Je garde peu de super-administrateurs (au moins deux, pour ne pas dépendre d'une personne), protégés par une clé de sécurité, et je ne m'en sers pas pour le travail courant.
+
+!!! noob "As noob"
+    Les UO, ce sont les étages d'un immeuble : chaque personne a un bureau à un seul étage, et le règlement d'un étage s'applique à tous ses bureaux. Les groupes, ce sont les badges de projet : on peut en porter plusieurs, quel que soit l'étage. La phrase à retenir : **l'UO décide des réglages, le groupe décide du partage, et une personne n'a qu'une UO mais plusieurs groupes.**
+
+**Risques.** Un changement de réglage met parfois jusqu'à 24 heures à se propager à tous les services : je ne conclus pas qu'il « ne marche pas » au bout de cinq minutes, et je ne l'annonce pas comme immédiat. Déplacer une personne d'UO change d'un coup tous ses réglages : je vérifie ce que l'UO cible impose avant de déplacer un lot.
+
+:material-book-open-variant: Doc de référence : [Google Workspace, « How the organizational structure works »](https://support.google.com/a/answer/4352075?hl=en) (consultée en novembre 2026) ; [Google Workspace, « How changes propagate to Google services »](https://support.google.com/a/answer/7514107?hl=en) (consultée en novembre 2026)
+{ .doc-ref }
+
+### Gmail : authentifier le domaine et bloquer l'hameçonnage
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
+
+N'importe qui peut envoyer un mail en écrivant `From: paie@acme.example`. Trois enregistrements DNS permettent aux messageries du monde entier de savoir si un mail vient vraiment de mon domaine :
+
+| Mécanisme | Ce qu'il dit | Norme |
+|---|---|---|
+| <span class="term" data-term="spf">SPF</span> | quels serveurs ont le droit d'envoyer pour `acme.example` | RFC 7208, publiée en 2014 |
+| <span class="term" data-term="dkim">DKIM</span> | chaque mail porte une signature que le destinataire vérifie avec une clé publiée dans le DNS | RFC 6376, publiée en 2011 |
+| <span class="term" data-term="dmarc">DMARC</span> | que faire d'un mail qui échoue (rien, mettre en indésirables, rejeter), et à qui envoyer les rapports | RFC 7489, publiée en 2015 (une révision est en cours à l'IETF, à vérifier) |
+
+Depuis février 2024, Gmail et Yahoo exigent SPF, DKIM et DMARC des expéditeurs qui envoient beaucoup de mails à leurs utilisateurs (seuil de 5 000 mails par jour vers Gmail, à vérifier dans les consignes de Google).
+
+À éviter : publier DMARC directement en rejet. Les outils qui envoient au nom du domaine sans être déclarés (l'outil d'emailing du marketing, la plateforme de paie qui envoie les bulletins) voient leurs mails rejetés du jour au lendemain, et personne ne sait pourquoi.
+
+``` { .text .ex-bad title="À éviter · zone DNS de acme.example" }
+; À éviter : rejet immédiat, sans rapports, avant d'avoir inventorié les expéditeurs
+_dmarc.acme.example.  TXT  "v=DMARC1; p=reject"
+```
+
+``` { .text .ex-good title="Recommandé · zone DNS de acme.example" }
+; Bien : SPF liste Google et les outils qui envoient au nom du domaine
+acme.example.                      TXT  "v=spf1 include:_spf.google.com include:mailer.example-esp.com ~all"
+; Bien : DKIM généré dans la console, clé de 2048 bits
+google._domainkey.acme.example.    TXT  "v=DKIM1; k=rsa; p=MIIBIjANBgkq..."
+; Bien : DMARC en observation d'abord, avec des rapports agrégés
+_dmarc.acme.example.               TXT  "v=DMARC1; p=none; rua=mailto:dmarc-reports@acme.example"
+```
+
+Puis je lis les rapports pendant quelques semaines, j'ajoute à SPF et DKIM chaque expéditeur légitime découvert, et je durcis par étapes : `p=quarantine` avec `pct=25`, puis 100 %, puis `p=reject`.
+
+Dans Gmail lui-même, j'active les protections avancées contre l'hameçonnage et les logiciels malveillants : avertissement sur les mails qui usurpent un nom de salarié ou un domaine proche, analyse des pièces jointes inhabituelles, et j'interdis le transfert automatique vers l'extérieur.
+
+**Risques.** Un SPF trop long dépasse la limite de 10 recherches DNS et échoue pour tout le monde : je regroupe les expéditeurs et je préfère DKIM pour les outils tiers. Un DMARC en `p=none` oublié pendant des années ne protège de rien : je fixe dès le départ la date du passage en rejet.
+
+:material-book-open-variant: Doc de référence : [Google Workspace, « Set up DMARC »](https://support.google.com/a/answer/2466580?hl=en) (consultée en novembre 2026) ; [Google, « Email sender guidelines »](https://support.google.com/a/answer/81126?hl=en) (consultée en novembre 2026) ; [RFC 7489, DMARC](https://datatracker.ietf.org/doc/html/rfc7489) (2015)
+{ .doc-ref }
+
+### Drive : drives partagés et partage externe
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
+
+Dans « Mon Drive », un fichier appartient à la personne qui l'a créé : quand elle part, il faut le transférer. Dans un **drive partagé**, les fichiers appartiennent à l'organisation : le départ de grace ne change rien pour l'équipe. Je pousse donc les équipes vers des drives partagés pour tout ce qui doit survivre à une personne, et je garde « Mon Drive » pour les brouillons.
+
+Le partage externe se règle par UO ou par groupe : interdit, autorisé vers une liste de domaines de confiance (le cabinet comptable, l'agence partenaire), ou autorisé avec avertissement. Les liens « toute personne disposant du lien » sont ceux qui fuient : je les interdis par défaut là où sont les données sensibles. L'outil d'enquête de sécurité (selon l'édition) liste les fichiers partagés à l'extérieur, par qui et avec qui.
+
+**Risques.** Un partage externe totalement fermé pousse les équipes vers des comptes personnels ou des outils non gérés : j'ouvre une voie validée (domaines de confiance, drive partagé dédié au partenaire). Les drives partagés ont des limites (nombre de fichiers, membres) et des rôles différents de « Mon Drive » : je les vérifie avant une migration massive (à vérifier dans la documentation selon l'édition).
+
+:material-book-open-variant: Doc de référence : [Google Workspace, « Investigate file sharing »](https://support.google.com/a/answer/7584076?hl=en) (consultée en novembre 2026)
+{ .doc-ref }
+
+### Vault : conservation et conservation légale
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
+
+*Google Vault : concurrent de Microsoft Purview eDiscovery*
+{ .tool-rel }
+
+Google Vault (inclus dans certaines éditions, à vérifier selon le contrat) garde, retrouve et exporte les données de Gmail, Drive, Chat, Meet et Agenda pour des raisons légales. Deux outils :
+
+| Outil | Ce qu'il fait | Exemple |
+|---|---|---|
+| règle de conservation | garde (ou supprime) les données d'un service pendant une durée, pour toute l'organisation, une UO ou un critère | les mails sont gardés 5 ans, puis supprimés |
+| <span class="term" data-term="legal-hold">conservation légale</span> | garde sans limite de durée les données de personnes précises, et passe avant toute règle de conservation | un contentieux vise trois personnes : leurs mails et fichiers ne peuvent plus être purgés |
+
+Une **recherche** Vault retrouve les messages ou fichiers qui correspondent à des critères, et un **export** les remet aux avocats. Chaque action dans Vault est elle-même journalisée.
+
+**Risques.** Supprimer le compte d'une personne partie supprime aussi ses données de Vault, y compris celles sous conservation légale (comportement à vérifier dans la documentation de Google) : je garde le compte suspendu avec une licence d'archivage tant qu'une règle ou un contentieux l'exige. Une règle de conservation qui **supprime** après une durée est irréversible : je la fais valider par le juridique avant de l'activer.
+
+:material-book-open-variant: Doc de référence : [Google Vault, « How retention works »](https://support.google.com/vault/answer/2990828?hl=en) (consultée en novembre 2026)
+{ .doc-ref }
+
+### Agenda et Meet
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
+
+Deux outils qu'on oublie de régler, alors qu'ils exposent beaucoup d'informations :
+
+| Réglage | Pourquoi | Exemple de choix |
+|---|---|---|
+| partage de l'agenda à l'extérieur | le titre d'une réunion (« rachat de la société X ») est déjà une information sensible | seulement « disponible / occupé » à l'extérieur |
+| qui peut rejoindre une visio sans être invité | un lien de visio qui circule laisse entrer n'importe qui | les externes attendent d'être admis par l'organisateur |
+| enregistrement et transcription | ils sont stockés dans le Drive de l'organisateur et contiennent des données personnelles | autorisés pour certains groupes, durée de conservation fixée dans Vault |
+| salles de réunion | les ressources (salles, écrans) sont réservables comme des agendas | une salle par ressource, avec capacité et équipement |
+
+**Risques.** Un enregistrement de réunion RH ou client reste dans le Drive de l'organisateur et suit son compte au départ : je fixe une durée de conservation et je préviens les participants, comme l'exige le RGPD.
+
+:material-book-open-variant: Doc de référence : [Google Workspace, « Security checklist for medium and large businesses »](https://support.google.com/a/answer/7587183?hl=en) (consultée en novembre 2026)
+{ .doc-ref }
+
+### Applications tierces, accès contextuel et centre d'alertes
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
+
+Un salarié peut connecter à son compte une application tierce (une extension d'agenda, un outil de signature) via OAuth ; elle peut demander à lire toute sa boîte mail. Dans les **contrôles d'accès aux API**, je classe les applications : **approuvées** (accès accordé), **limitées** (seulement les données non sensibles), **bloquées**, et je décide ce qui arrive aux applications que personne n'a encore classées. Les applications de la **Marketplace** installées pour toute l'organisation passent par la même revue.
+
+L'<span class="term" data-term="context-aware-access">accès contextuel</span> (selon l'édition) applique le zero trust à Google Workspace : l'accès à Drive ou Gmail dépend de l'appareil (géré, chiffré, à jour), de l'adresse IP ou du pays, comme l'accès conditionnel d'un fournisseur d'identité ([Confiance de l'appareil et accès conditionnel](#confiance-de-lappareil-et-acces-conditionnel)).
+
+Le **centre d'alertes** signale ce qui doit être regardé : connexion suspecte, règle de transfert créée, téléphone compromis, campagne d'hameçonnage reçue. Je branche ses alertes sur l'outil de l'équipe sécurité plutôt que de compter sur quelqu'un qui ouvre la console.
+
+**Risques.** Bloquer d'un coup toutes les applications non classées casse des outils dont les équipes dépendent (signature électronique, outils de réunion) : je commence par lister les applications connectées et leur nombre d'utilisateurs, je classe les plus utilisées, puis je bloque le reste avec une voie de demande.
+
+:material-book-open-variant: Doc de référence : [Google Workspace, « Control which apps access Google Workspace data »](https://support.google.com/a/answer/7281227?hl=en) (consultée en novembre 2026) ; [Google Workspace, « Protect your business with Context-Aware Access »](https://support.google.com/a/answer/9275380?hl=en) (consultée en novembre 2026) ; [Google Workspace, « View alert details »](https://support.google.com/a/answer/9104586?hl=en) (consultée en novembre 2026)
+{ .doc-ref }
+
+### Durcir un tenant : la liste de contrôle
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
+
+Le <span class="term" data-term="tenant-hardening">durcissement</span> d'un tenant, c'est passer en revue ses réglages par défaut pour fermer ce qui est dangereux, en commençant par ce qui protège le plus pour le moins de gêne. Google publie une liste de contrôle de sécurité, et le CIS publie un référentiel Google Workspace (CIS Google Workspace Foundations Benchmark, version à vérifier) qui détaille chaque réglage.
+
+| Priorité | Réglage | Pourquoi |
+|---|---|---|
+| 1 | deux super-administrateurs au moins, protégés par clé de sécurité, sans usage quotidien | ce sont les clés de toute l'entreprise |
+| 1 | validation en deux étapes imposée à tous, méthode résistante au phishing pour les administrateurs | le vol de mot de passe ne suffit plus |
+| 1 | SPF, DKIM, DMARC, puis DMARC en rejet | personne ne peut écrire au nom de l'entreprise |
+| 2 | transfert automatique vers l'extérieur interdit | technique classique d'exfiltration après une compromission |
+| 2 | applications tierces classées, les autres bloquées | une extension « gratuite » ne lit plus les boîtes mail |
+| 2 | partage externe par défaut en avertissement, interdit pour les UO sensibles | les liens publics ne fuient plus |
+| 3 | règles de conservation Vault validées par le juridique | les obligations légales sont tenues |
+| 3 | alertes branchées sur l'outil de la sécurité | une compromission se voit le jour même |
+| 3 | accès contextuel pour les données sensibles | un appareil non géré n'ouvre pas la paie |
+
+Pour savoir où j'en suis, je mesure plutôt que de cliquer dans la console. À éviter : lister les utilisateurs sans pagination. L'API renvoie au plus 500 comptes par page ; un script qui ne lit que la première page conclut qu'« il reste 12 comptes sans validation en deux étapes » alors qu'il en reste 80.
+
+``` { .python .ex-bad title="À éviter" }
+# À éviter : une seule page de résultats, les comptes suivants sont ignorés sans erreur
+users = service.users().list(customer="my_customer", query="isEnrolledIn2Sv=false").execute()
+print(len(users.get("users", [])))
+```
+
+``` { .python .ex-good title="Recommandé · audit_2sv.py" }
+"""List accounts without 2-step verification and super admins, from the Admin SDK Directory API."""
+
+from collections.abc import Iterator
+
+from googleapiclient.discovery import Resource
+
+PAGE_SIZE = 500
+
+
+# Bien : toutes les pages sont lues, pas seulement la première
+def iter_users(service: Resource, query: str) -> Iterator[dict]:
+    """Yield every user matching the Directory API query."""
+    page_token = None
+    while True:
+        response = service.users().list(
+            customer="my_customer", query=query, maxResults=PAGE_SIZE, pageToken=page_token
+        ).execute()
+        yield from response.get("users", [])
+        page_token = response.get("nextPageToken")
+        if not page_token:
+            return
+
+
+# Exemple : les deux chiffres que je suis chaque mois
+def report(service: Resource) -> None:
+    """Print the accounts that still lack 2SV and the number of super admins."""
+    without_2sv = [u["primaryEmail"] for u in iter_users(service, "isEnrolledIn2Sv=false isSuspended=false")]
+    super_admins = [u["primaryEmail"] for u in iter_users(service, "isAdmin=true")]
+    print(f"comptes actifs sans validation en deux étapes : {len(without_2sv)}")
+    print(f"super-administrateurs : {len(super_admins)}")
+```
+
+(Champs de requête `isEnrolledIn2Sv`, `isSuspended` et `isAdmin` de l'API Directory, à vérifier dans sa documentation ; le compte de service a besoin d'une délégation au niveau du domaine en lecture seule.)
+
+**Risques.** Appliquer toute la liste en une fois casse des usages réels (un partenaire qui ne reçoit plus de documents, une application métier bloquée) et ouvre une vague de tickets : je déploie par UO pilote, comme un profil MDM ([Déploiement par anneaux](#deploiement-par-anneaux)). Une liste appliquée une fois puis oubliée dérive : je refais l'audit chaque trimestre avec le même script.
+
+:material-book-open-variant: Doc de référence : [Google Workspace, « Security checklist for medium and large businesses »](https://support.google.com/a/answer/7587183?hl=en) (consultée en novembre 2026) ; [CIS, Google Workspace Benchmark](https://www.cisecurity.org/benchmark/google_workspace) (consultée en novembre 2026)
+{ .doc-ref }
+
+### Suivre les nouveautés : canaux de publication
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
+
+Google ajoute et change des fonctions chaque semaine. Deux **canaux de publication** décident quand les salariés les voient : **Rapid Release**, dès la sortie, et **Scheduled Release**, regroupées et décalées d'au moins une semaine (délai à vérifier). Le réglage se fait par UO.
+
+**Quand** : je mets l'équipe IT et un groupe pilote volontaire en Rapid Release, et le reste en Scheduled Release. **Pourquoi** : l'équipe IT voit une nouveauté avant que les questions arrivent au support, et a le temps d'écrire l'article ou de désactiver la fonction. **Comment** : je lis chaque semaine le blog Google Workspace Updates, je classe chaque nouveauté (sans effet, à annoncer, à désactiver, à étudier), et je publie un court résumé aux salariés quand une nouveauté change leurs habitudes.
+
+**Risques.** Tout le monde en Rapid Release transforme toute l'entreprise en testeur ; tout le monde en Scheduled Release prive l'IT de son avance.
+
+:material-book-open-variant: Doc de référence : [Google Workspace, « Choose when users get new features »](https://support.google.com/a/answer/172177?hl=en) (consultée en novembre 2026) ; [Google Workspace Updates](https://workspaceupdates.googleblog.com/) (blog, mis à jour en continu)
+{ .doc-ref }
+
+!!! maturity "Mesurer la maturité"
+    | Niveau | Ce que j'observe dans l'équipe |
+    |---|---|
+    | N1 | les UO reflètent des besoins de réglages, il y a au moins deux super-administrateurs, et SPF et DKIM sont publiés |
+    | N2 | la liste de durcissement est appliquée et revue chaque trimestre par un script d'audit ; DMARC est en rejet ; les applications tierces sont classées |
+    | N3 | les alertes de sécurité arrivent seules dans l'outil de la sécurité ; un compte sans validation en deux étapes est bloqué à sa première connexion ; l'accès contextuel refuse un appareil non géré |
+    | N4 | l'équipe suit le score de la liste de contrôle, les fichiers partagés publiquement et les applications tierces non classées, et choisit ses chantiers d'après eux |
+
+    **Je mesure** : le nombre de comptes actifs sans validation en deux étapes et de super-administrateurs (script d'audit sur l'API Directory) ; le nombre de fichiers partagés avec « toute personne disposant du lien » dans les UO sensibles (outil d'enquête de sécurité).
 
 ## Support et ITSM
 
@@ -968,6 +1288,79 @@ bot      : accès accordé à ada, licence attribuée, ticket IT-4821 fermé.
 :material-book-open-variant: Doc de référence : [Consortium for Service Innovation, « KCS v6 Practices Guide »](https://library.serviceinnovation.org/KCS/KCS_v6/KCS_v6_Practices_Guide) (2016, à vérifier)
 { .doc-ref }
 
+### Niveaux de support et escalade
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
+
+Une demande ne devrait arriver chez l'expert que si personne avant lui ne pouvait la régler. On découpe le support en niveaux :
+
+| Niveau | Qui | Ce qu'il règle | Exemple |
+|---|---|---|---|
+| N0 | la personne elle-même | ce qu'un article ou un formulaire suffit à régler | ada réinscrit sa clé de sécurité en suivant l'article |
+| N1 | le helpdesk | les demandes standard et les incidents connus, avec une procédure écrite | réinitialiser une MFA après vérification d'identité |
+| N2 | les techniciens confirmés | les incidents sans procédure, le diagnostic sur un poste ou une application | un Mac qui refuse un profil, une application SaaS qui rejette le SSO pour une seule personne |
+| N3 | le workplace engineer | ce qui touche à la configuration du système, les causes racines, les cas jamais vus | un réglage du tenant qui bloque des mails partenaires, une règle d'accès conditionnel qui refuse tout un service |
+| N4 | l'éditeur | un défaut du produit lui-même | un bug de la console, ouvert chez Google ou chez l'éditeur du MDM |
+
+Le travail d'un N3 n'est pas de tout résoudre lui-même, mais de faire **descendre** les sujets : chaque cas qu'il règle produit une procédure pour le N1 ou un article pour le N0, et chaque cas qui revient devient un problème à éliminer ([ITIL 4](#itil-4-incident-demande-probleme-changement)).
+
+Une escalade utile arrive avec ce qu'il faut : qui est touché, depuis quand, ce qui a déjà été essayé, les journaux ou captures. Sans cela, le N3 refait tout le diagnostic.
+
+**Risques.** Un N3 qui répond directement aux salariés court-circuite le helpdesk et devient le goulot de l'équipe : je passe par le ticket et je rends la main au N1 avec la procédure. Un N1 sans procédures écrites escalade tout, et le découpage ne sert à rien.
+
+:material-book-open-variant: Doc de référence : [Consortium for Service Innovation, « KCS v6 Practices Guide »](https://library.serviceinnovation.org/KCS/KCS_v6/KCS_v6_Practices_Guide) (2016, à vérifier)
+{ .doc-ref }
+
+### Documenter pour le helpdesk et pour les salariés
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
+
+J'écris pour deux publics qui n'ont pas les mêmes besoins : le helpdesk, qui doit exécuter une procédure sans erreur, et les salariés, qui veulent régler leur problème en deux minutes. Le cadre Diátaxis de Daniele Procida (2017, à vérifier) distingue quatre sortes de documents ; j'en utilise surtout deux ([Documentation](devx.md#documentation)) :
+
+| Sorte | Pour qui | Exemple |
+|---|---|---|
+| guide pratique (*how-to*) | le salarié, ou le helpdesk, qui a un but précis | « Partager un dossier avec un partenaire externe » |
+| référence | le helpdesk qui vérifie un détail | la liste des UO, de leurs réglages et de leur propriétaire |
+| explication | celui qui veut comprendre une règle | « Pourquoi le transfert automatique vers l'extérieur est interdit » |
+| tutoriel | l'arrivant qui découvre un outil | « Votre premier jour avec Google Workspace » |
+
+À éviter : une procédure de helpdesk écrite comme un récit, sans prérequis ni vérification. Le technicien saute une étape, et le cas revient en N3.
+
+``` { .markdown .ex-bad title="À éviter" }
+Pour réinitialiser la MFA, il faut aller dans la console et trouver l'utilisateur,
+puis il y a un bouton pour ça, normalement ça marche.
+```
+
+Bien : un titre qui dit le but, qui a le droit de le faire, les étapes numérotées, la vérification, et quand escalader.
+
+``` { .markdown .ex-good title="Recommandé · procédure N1" }
+# Réinitialiser la validation en deux étapes d'un salarié
+
+Rôle requis : assistance (pas super-administrateur).
+Avant : vérifier l'identité par un appel vidéo avec le manager, jamais par mail ni chat.
+
+1. Console d'administration, Annuaire, Utilisateurs, ouvrir le compte.
+2. Sécurité, Validation en deux étapes, « Obtenir des codes de secours ».
+3. Donner un seul code pendant l'appel ; la personne inscrit une nouvelle clé.
+
+Vérifier : le journal d'audit montre l'inscription d'une nouvelle méthode dans l'heure.
+Escalader en N3 si : le compte est administrateur, ou une connexion suspecte figure dans les alertes.
+Propriétaire : team-core. Relu le 2026-11-15.
+```
+
+**Risques.** Une base de connaissances qui n'est relue par personne donne de vieilles captures d'écran et de mauvais boutons : chaque article a un propriétaire et une date de relecture, et une nouveauté Google qui change un écran déclenche la relecture des articles concernés. Une procédure qui contient un secret (un mot de passe partagé, un jeton) le diffuse à tous les lecteurs : je n'en mets jamais.
+
+:material-book-open-variant: Doc de référence : [Daniele Procida, Diátaxis](https://diataxis.fr/) (consultée en novembre 2026)
+{ .doc-ref }
+
+### Présenter en comité technique ou en revue d'architecture
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
+
+Un changement qui touche tout le monde (passer DMARC en rejet, imposer l'accès contextuel, changer de MDM) passe souvent devant un comité technique ou une revue d'architecture, avec la sécurité, l'infrastructure et parfois le juridique. J'y arrive avec un document court plutôt qu'avec des diapositives : le problème, les options étudiées, mon choix et pourquoi, ce que ça casse et pour qui, le plan de déploiement et de retour arrière, et ce que je demande au comité. C'est la forme d'un <span class="term" data-term="adr">ADR</span> ([ADR](architecture.md#adr)).
+
+**Risques.** Arriver avec une seule option donne l'impression d'une décision déjà prise et braque le comité. Ne pas dire qui sera gêné fait découvrir le problème le jour du déploiement : je nomme les populations touchées et ce que je leur propose.
+
+:material-book-open-variant: Doc de référence : [Michael Nygard, « Documenting Architecture Decisions »](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions) (2011)
+{ .doc-ref }
+
 !!! maturity "Mesurer la maturité"
     | Niveau | Ce que j'observe dans l'équipe |
     |---|---|
@@ -1021,7 +1414,10 @@ Le réseau du bureau compte moins qu'avant, puisque l'accès dépend désormais 
 | Wi-Fi invité | un réseau séparé, sans accès au réseau interne, qui sort seulement vers internet | les visiteurs et les appareils personnels |
 | ZTNA ou VPN | comment un salarié atteint une application interne depuis l'extérieur | voir ci-dessous |
 
-Le <span class="term" data-term="vpn">VPN</span> classique met l'ordinateur « dans » le réseau de l'entreprise : une fois connecté, il voit souvent bien plus que l'application dont il a besoin. Le <span class="term" data-term="ztna">ZTNA</span> (*Zero Trust Network Access*) publie chaque application séparément derrière un point d'accès qui vérifie la personne et l'appareil à chaque requête, dans l'esprit de [BeyondCorp](#confiance-de-lappareil-et-acces-conditionnel).
+Le <span class="term" data-term="vpn">VPN</span> classique met l'ordinateur « dans » le réseau de l'entreprise : une fois connecté, il voit souvent bien plus que l'application dont il a besoin. Le <span class="term" data-term="ztna">ZTNA</span> (*Zero Trust Network Access*) publie chaque application séparément derrière un point d'accès qui vérifie la personne et l'appareil à chaque requête, dans l'esprit de [BeyondCorp](#confiance-de-lappareil-et-acces-conditionnel). Exemples d'offres : Cloudflare Access avec le client WARP installé sur les postes, Zscaler Private Access, Tailscale (liste à vérifier).
+
+*Cloudflare WARP : concurrent de Zscaler Client Connector, Tailscale ; complémentaire de Okta, CrowdStrike Falcon*
+{ .tool-rel }
 
 ```mermaid
 flowchart LR
@@ -1104,7 +1500,8 @@ Côté RGPD, les données des salariés sont des données personnelles comme les
 | Besoin | Outils courants | Ce qui oriente le choix | Fiabilité de la source |
 |---|---|---|---|
 | fournisseur d'identité des salariés | Okta, Microsoft Entra ID, Google Cloud Identity, JumpCloud | la suite bureautique déjà en place, le nombre d'applications à brancher, le besoin d'un annuaire pour Windows | documentation des éditeurs |
-| gestion des Mac | Jamf, Kandji (Iru), Intune, Mosyle | la part de Mac dans le parc, la gestion déclarative supportée | documentation des éditeurs |
+| parc mixte macOS, Windows et Linux dans une seule console | JumpCloud, Intune (Linux plus limité, à vérifier) | la suite bureautique en place, la part de Linux, le besoin d'un annuaire et d'un SSO dans le même outil | documentation des éditeurs |
+| gestion des Mac | Jamf, Kandji (Iru), Intune, Mosyle, JumpCloud | la part de Mac dans le parc, la gestion déclarative supportée | documentation des éditeurs |
 | gestion des PC Windows | Intune avec Autopilot | souvent imposé par Microsoft 365 et Entra ID | documentation de l'éditeur |
 | inventaire et conformité multi-plateforme | osquery avec Fleet | parc mixte avec Linux, besoin de requêtes SQL et de configuration en Git | documentation du projet open source |
 | détection sur les postes (EDR) | Microsoft Defender for Endpoint, CrowdStrike Falcon, SentinelOne | l'équipe sécurité qui lit les alertes, l'intégration au SIEM | documentation des éditeurs, comparatifs souvent payés par eux |
@@ -1124,6 +1521,10 @@ Côté RGPD, les données des salariés sont des données personnelles comme les
 | que tout changement de groupe ou de règle soit relu avant d'être appliqué | la configuration en Terraform, revue en merge request |
 | essayer un nouveau profil de sécurité sans risquer de bloquer tout le monde | le déploiement par anneaux, pilote d'abord |
 | que les salariés obtiennent seuls une licence courante sans attendre le support | un portail en libre-service ou une commande dans le chat, avec validation du propriétaire |
+| savoir combien de comptes Google Workspace n'ont toujours pas de validation en deux étapes, sans cliquer dans la console | un script d'audit sur l'API Directory, ou GAM |
+| empêcher qu'un faux mail de la direction financière parte au nom de l'entreprise | SPF, DKIM et DMARC, durci par étapes jusqu'au rejet |
+| garder les mails de trois personnes visées par un contentieux, même si leurs comptes changent | une conservation légale dans Vault |
+| accorder une licence après validation du manager, sans geste du support | un workflow no-code (n8n) avec un compte de service limité |
 | prouver à un auditeur que les accès sont retirés au départ | les journaux d'audit exportés et les revues d'accès datées |
 
 :material-book-open-variant: Doc de référence : [Fleet, configuration en YAML](https://fleetdm.com/docs/configuration/yaml-files) (consultée en novembre 2026)
@@ -1143,6 +1544,9 @@ Je sais que mon travail sert quand les salariés perdent moins de temps et que l
 | support | délai de première réponse, et délai de résolution des demandes standard | première réponse sous 4 h ouvrées pour 90 % des tickets | si le support de premier niveau est confié à un prestataire : par exemple 90 % des tickets pris en charge en moins de 4 h ouvrées, avec pénalité |
 | libre-service | part des demandes standard résolues sans geste du support | 60 % | sans objet : pas de contrat externe |
 | revues d'accès | part des accès sensibles revus dans le trimestre | 100 % | sans objet : pas de contrat externe |
+| durcissement du tenant Google Workspace | comptes actifs sans validation en deux étapes, fichiers partagés publiquement dans les UO sensibles | zéro compte sans validation, zéro lien public dans les UO sensibles | sans objet : pas de contrat externe |
+| DMARC | part des mails envoyés au nom du domaine qui passent DMARC, lue dans les rapports agrégés | 99 % avant le passage en rejet | sans objet : pas de contrat externe |
+| support de niveau 3 | part des cas N3 qui produisent une procédure N1 ou un article N0 | au moins 80 % | sans objet : pas de contrat externe |
 
 [À prendre avec précaution : ordres de grandeur d'exemple, à fixer avec la sécurité, la RH et le métier]
 
@@ -1159,6 +1563,9 @@ Je sais que mon travail sert quand les salariés perdent moins de temps et que l
 | **MFA par SMS pour les administrateurs** : je protège les comptes les plus puissants avec la MFA la plus faible. | Un faux site ou un échange de carte SIM donne les clés de toute l'entreprise. | MFA résistante au phishing, deux méthodes par administrateur ([MFA](#mfa-resistante-au-phishing)). |
 | **Profil poussé à tout le parc** : j'applique un nouveau profil à tous les postes d'un coup. | Un certificat Wi-Fi faux coupe le réseau à 300 personnes le même matin. | Le déploiement par anneaux avec critères d'arrêt ([Anneaux](#deploiement-par-anneaux)). |
 | **Confiance par le réseau** : je fais confiance à tout ce qui vient du bureau ou du VPN. | Un portable infecté au bureau a les droits d'un poste sain. | L'accès conditionnel sur la personne et l'appareil ([Accès conditionnel](#confiance-de-lappareil-et-acces-conditionnel)). |
+| **UO calquées sur l'organigramme** : je crée une UO par équipe dans Google Workspace. | Chaque réorganisation déplace des comptes et change leurs réglages sans que personne ne l'ait voulu. | Des UO par besoin de réglages, des groupes pour le partage ([Console d'administration](#console-dadministration-unites-organisationnelles-et-groupes)). |
+| **DMARC en rejet du premier coup** : je publie `p=reject` sans lire les rapports. | Les mails de paie et de marketing envoyés par des outils tiers sont rejetés. | Observation, inventaire des expéditeurs, puis durcissement par étapes ([Gmail](#gmail-authentifier-le-domaine-et-bloquer-lhameconnage)). |
+| **Supprimer le compte d'un ancien salarié** : je supprime le compte pour libérer la licence. | Ses données disparaissent, y compris celles qu'un contentieux impose de garder. | Compte suspendu avec licence d'archivage, règles Vault validées ([Vault](#vault-conservation-et-conservation-legale)). |
 | **Aucun compte de secours** : tous les administrateurs sont soumis aux mêmes règles d'accès conditionnel. | Une règle fausse ou une panne de MFA enferme tout le monde dehors. | Deux comptes de secours exclus, testés chaque trimestre et alertés ([Comptes de secours](#comptes-de-secours-break-glass)). |
 | **Surveillance sans cadre** : je collecte toute l'activité des postes « pour la sécurité ». | Un problème de RGPD et une perte de confiance des salariés. | Je documente ce qui est collecté, pourquoi et combien de temps ([Conformité et preuves](#conformite-et-preuves)). |
 
@@ -1178,6 +1585,12 @@ Les questions typiques :
 - « Les développeurs veulent être administrateurs de leur poste, que réponds-tu ? » Pour répondre : droits temporaires journalisés, EDR, catalogue en libre-service, exceptions écrites, et un pilote avec des développeurs avant de serrer ([Référentiels CIS et droits administrateur](#referentiels-cis-et-droits-administrateur)).
 - « Une application refuse la connexion SSO depuis ce matin, les autres marchent. Comment cherches-tu ? » Pour répondre : je lis l'assertion SAML et je compare horloge, audience, adresse de retour, signature et identifiant ; je cite le renouvellement du certificat ([Déboguer une connexion SAML](#deboguer-une-connexion-saml)).
 - « Le compte d'une salariée est compromis, que fais-tu dans la première heure ? » Pour répondre : suspendre, révoquer sessions et jetons, retirer MFA récentes, consentements OAuth et règles de transfert, exporter les journaux, mesurer l'étendue, puis rétablir avec la sécurité ([Compte compromis](#compte-compromis-contenir-puis-enqueter)).
+- « Comment organises-tu les unités organisationnelles d'un tenant Google Workspace ? UO ou groupe ? » Pour répondre : une UO par besoin de réglages, des groupes pour le partage et les populations transverses, peu de super-administrateurs ([Console d'administration](#console-dadministration-unites-organisationnelles-et-groupes)).
+- « Que fais-tu en premier pour durcir un tenant Google Workspace ? », « Qu'est-ce que SPF, DKIM et DMARC ? » Pour répondre : super-administrateurs, validation en deux étapes, SPF, DKIM et DMARC par étapes, transfert automatique interdit, applications tierces classées, partage externe, Vault, alertes ; je mesure par un script d'audit ([Durcir un tenant](#durcir-un-tenant-la-liste-de-controle), [Gmail](#gmail-authentifier-le-domaine-et-bloquer-lhameconnage)).
+- « Comment gères-tu la conservation des données et une demande de conservation légale ? » Pour répondre : règles de conservation validées par le juridique, conservation légale qui passe avant, comptes des anciens salariés gardés suspendus ([Vault](#vault-conservation-et-conservation-legale)).
+- « Comment suis-tu les nouveautés de Google Workspace ? » Pour répondre : canaux Rapid et Scheduled Release par UO, lecture du blog Workspace Updates, tri de chaque nouveauté, article ou désactivation avant que les questions arrivent ([Suivre les nouveautés](#suivre-les-nouveautes-canaux-de-publication)).
+- « Qu'attends-tu d'un support de niveau 3 ? », « Comment fais-tu vivre la documentation du helpdesk ? » Pour répondre : le N3 règle ce qui touche à la configuration et fait descendre chaque cas en procédure N1 ou article N0, avec propriétaire et date de relecture ([Niveaux de support](#niveaux-de-support-et-escalade), [Documenter](#documenter-pour-le-helpdesk-et-pour-les-salaries)).
+- « Script ou outil no-code pour automatiser ? » Pour répondre : no-code pour enchaîner des API autour d'une validation humaine, Terraform pour un état voulu, script versionné avec simulation pour les actions sensibles ([Workflows no-code](#workflows-no-code-et-low-code), [PowerShell, Microsoft Graph et GAM](#powershell-microsoft-graph-et-gam)).
 - « Comment prépares-tu un audit ISO 27001 ou SOC 2 ? » Pour répondre : preuves produites en continu, journaux d'audit exportés, revues d'accès datées, rapports de conformité des postes ([Conformité et preuves](#conformite-et-preuves)).
 
 Ce qui fait une bonne réponse : partir de la personne (ada qui arrive, grace qui part), dérouler la chaîne de bout en bout, dire comment je la mesure et ce qui se passe quand une étape échoue.
@@ -1188,6 +1601,11 @@ Les questions par métier, avec des réponses plus détaillées et des exercices
 
 - [OASIS, Security Assertion Markup Language (SAML) V2.0 (mars 2005)](https://docs.oasis-open.org/security/saml/v2.0/saml-core-2.0-os.pdf)
 - [Rory Ward et Betsy Beyer, « BeyondCorp: A New Approach to Enterprise Security », ;login: (décembre 2014)](https://research.google/pubs/beyondcorp-a-new-approach-to-enterprise-security/)
+- [RFC 7489, Domain-based Message Authentication, Reporting, and Conformance (DMARC) (mars 2015)](https://datatracker.ietf.org/doc/html/rfc7489)
+- [Google Workspace, Security checklist for medium and large businesses (consultée en novembre 2026)](https://support.google.com/a/answer/7587183?hl=en)
+- [CIS, Google Workspace Benchmark (consultée en novembre 2026)](https://www.cisecurity.org/benchmark/google_workspace)
+- [Google Workspace Updates, blog (mis à jour en continu)](https://workspaceupdates.googleblog.com/)
+- [Daniele Procida, Diátaxis (consultée en novembre 2026)](https://diataxis.fr/)
 - [OpenID Connect Core 1.0 (2014, errata 2023)](https://openid.net/specs/openid-connect-core-1_0.html)
 - [Facebook Engineering, « Introducing osquery » (octobre 2014)](https://engineering.fb.com/2014/10/29/security/introducing-osquery/)
 - [RFC 7643, SCIM Core Schema (septembre 2015)](https://www.rfc-editor.org/rfc/rfc7643)

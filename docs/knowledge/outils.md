@@ -2071,7 +2071,7 @@ flowchart LR
 
 | Outils | Relation | En pratique |
 |---|---|---|
-| n8n, Zapier | <span class="pill pill-rel pill-rel-compete">concurrents</span> | automatisation entre outils par blocs visuels ; n8n peut s'héberger soi-même, Zapier non |
+| n8n, Zapier, Make, Okta Workflows | <span class="pill pill-rel pill-rel-compete">concurrents</span> | automatisation entre outils par blocs visuels ; n8n peut s'héberger soi-même, Zapier non ; Okta Workflows est intégré au fournisseur d'identité ([Workflows no-code](workplace.md#workflows-no-code-et-low-code)) |
 | Airflow, Dagster, Prefect | <span class="pill pill-rel pill-rel-compete">concurrents</span> | trois ordonnanceurs de pipelines de données : on en garde un |
 | Airflow, Temporal, Argo Workflows | <span class="pill pill-rel pill-rel-overlap">chevauchement</span> | tous enchaînent des étapes, mais Airflow vise les lots de données planifiés, Temporal les processus métier longs et fiables, Argo Workflows des étapes en conteneurs dans Kubernetes |
 | Airflow + dbt + Spark | <span class="pill pill-rel pill-rel-complement">complémentaires</span> | Airflow décide **quand** lancer, dbt écrit les transformations SQL, Spark calcule sur de gros volumes |
@@ -2193,6 +2193,9 @@ Les outils du [workplace engineering](workplace.md) : identité des salariés, g
 |---|---|---|
 | Okta, Microsoft Entra ID, Google Cloud Identity | <span class="pill pill-rel pill-rel-compete">concurrents</span> | trois fournisseurs d'identité des salariés ; Entra ID va souvent de pair avec Microsoft 365, Cloud Identity avec Google Workspace ([Fournisseur d'identité et SSO](workplace.md#fournisseur-didentite-et-sso)) |
 | Okta / Microsoft Entra ID + Jamf / Microsoft Intune | <span class="pill pill-rel pill-rel-complement">complémentaires</span> | le fournisseur d'identité dit qui est la personne, le MDM dit si l'appareil est géré et conforme ; l'accès conditionnel combine les deux ([Accès conditionnel](workplace.md#confiance-de-lappareil-et-acces-conditionnel)) |
+| JumpCloud, Okta + Jamf / Microsoft Intune | <span class="pill pill-rel pill-rel-overlap">chevauchement</span> | JumpCloud réunit annuaire, SSO et MDM pour macOS, Windows et Linux ; il remplace en partie un fournisseur d'identité et un MDM séparés, souvent avec une gestion Apple moins poussée ([MDM et profils de configuration](workplace.md#mdm-et-profils-de-configuration)) |
+| Cloudflare WARP, Zscaler Client Connector, Tailscale | <span class="pill pill-rel pill-rel-compete">concurrents</span> | clients installés sur les postes pour un accès zero trust (ZTNA) aux applications internes, à la place d'un VPN ([Réseau du bureau](workplace.md#reseau-du-bureau)) |
+| Slack, Microsoft Teams, Google Chat | <span class="pill pill-rel pill-rel-compete">concurrents</span> | trois outils de discussion d'entreprise ; Teams va de pair avec Microsoft 365, Google Chat avec Google Workspace ([Administrer Slack](workplace.md#administrer-slack)) |
 | Jamf, Microsoft Intune, Kandji | <span class="pill pill-rel pill-rel-compete">concurrents</span> | trois MDM : Jamf et Kandji (devenu Iru, à vérifier) viennent du monde Apple, Intune gère Windows et aussi les Mac ; un seul MDM par plateforme |
 | Microsoft Intune + Microsoft Entra ID + Windows Autopilot | <span class="pill pill-rel pill-rel-complement">complémentaires</span> | Autopilot inscrit le PC neuf, Intune le configure, Entra ID fournit l'identité et lit la conformité ([Enrôlement zero-touch](workplace.md#enrolement-zero-touch)) |
 | osquery + Fleet | <span class="pill pill-rel pill-rel-complement">complémentaires</span> | osquery expose l'état du poste en SQL, Fleet envoie la même requête à tout le parc et garde sa configuration en YAML ([EDR et osquery](workplace.md#edr-et-osquery)) |

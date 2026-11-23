@@ -213,9 +213,9 @@ hide:
 
     ---
 
-    Identité et SSO, SCIM, MFA résistante au phishing, arrivées et départs pilotés par le SIRH, MDM et enrôlement zero-touch, sécurité des postes, workplace as code, SaaS et shadow IT, ITSM, conformité.
+    Identité et SSO, SCIM, MFA résistante au phishing, arrivées et départs pilotés par le SIRH, MDM et enrôlement zero-touch, sécurité des postes, Google Workspace en profondeur (UO, DMARC, Vault, durcissement), workplace as code, workflows no-code, SaaS et shadow IT, ITSM, conformité.
 
-    *:material-calendar-check: Mis à jour le 19/11/2026*
+    *:material-calendar-check: Mis à jour le 23/11/2026*
 
     [:octicons-arrow-right-24: Ouvrir](knowledge/workplace.md)
 
@@ -251,7 +251,7 @@ hide:
 
     RabbitMQ, Kafka, Pub/Sub, Redis, PostgreSQL, BigQuery, Kubernetes, Argo CD, CI, observabilité, Playwright, k6, Checkly : mini benchmarks et pourquoi l'un ou l'autre, et les tech radars (Thoughtworks, CNCF, Zalando, BYOR).
 
-    *:material-calendar-check: Mis à jour le 19/11/2026*
+    *:material-calendar-check: Mis à jour le 23/11/2026*
 
     [:octicons-arrow-right-24: Ouvrir](knowledge/outils.md)
 
@@ -449,9 +449,9 @@ Pour chaque métier, les questions posées avec une piste de réponse et des lie
 
     ---
 
-    Identité et SSO, SCIM, arrivées et départs, MDM et zero-touch, sécurité des postes, workplace as code, SaaS, ITSM, compte compromis.
+    Identité et SSO, SCIM, arrivées et départs, MDM et zero-touch, sécurité des postes, workplace as code, Google Workspace et durcissement du tenant, SaaS et Slack, ITSM et support N3, compte compromis.
 
-    *:material-calendar-check: Mis à jour le 19/11/2026*
+    *:material-calendar-check: Mis à jour le 23/11/2026*
 
     [:octicons-arrow-right-24: Questions](entretiens/workplace-engineer/questions.md) · [:octicons-arrow-right-24: Exercices](entretiens/workplace-engineer/exercices.md)
 

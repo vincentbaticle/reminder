@@ -129,6 +129,15 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 
 **Read next**: [Linux and personal devices (BYOD)](../../knowledge/workplace.md#linux-and-personal-devices-byod), [Device trust and conditional access](../../knowledge/workplace.md#device-trust-and-conditional-access)
 
+### "Which MDM would you choose for a mixed macOS, Windows and Linux fleet?"
+
+- I start from the suite in place: with Microsoft 365 and Entra ID, Intune is the natural choice for Windows; on Google Workspace without Microsoft, an all-in-one tool like JumpCloud brings directory, SSO and MDM together for all three systems.
+- An Apple-specialist tool (Jamf, Kandji) goes further on Macs; I pick it when Macs are the majority.
+- I check declarative management for Macs, zero-touch enrollment and what is really managed on Linux (often inventory and a few settings).
+- One MDM per platform, and device compliance reported to the identity provider for conditional access.
+
+**Read next**: [MDM and configuration profiles](../../knowledge/workplace.md#mdm-and-configuration-profiles), [Choosing tools](../../knowledge/workplace.md#choosing-tools)
+
 ## Endpoint security and compliance
 
 ### "How do you know every disk is encrypted?"
@@ -220,6 +229,24 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 
 **Read next**: [Configuration in Git](../../knowledge/workplace.md#configuration-in-git), [Device trust and conditional access](../../knowledge/workplace.md#device-trust-and-conditional-access)
 
+### "Script, Terraform or no-code tool: how do you choose?"
+
+- A no-code <span class="term" data-term="workflow-automation">workflow</span> tool (n8n, Okta Workflows) to chain a few APIs around a human approval: a licence request approved in chat.
+- Terraform for a desired state reviewed in a merge request: groups and access rules.
+- A versioned script, with a dry run, for a sequence of sensitive actions in a precise order: a departure.
+- In every case: a service account with limited rights, a log, an owner.
+
+**Read next**: [No-code and low-code workflows](../../knowledge/workplace.md#no-code-and-low-code-workflows), [Configuration in Git](../../knowledge/workplace.md#configuration-in-git), [Scripts against admin APIs](../../knowledge/workplace.md#scripts-against-admin-apis)
+
+### "Do you write PowerShell? How do you make an admin script safe?"
+
+- On Windows and Microsoft 365, <span class="term" data-term="powershell">PowerShell</span> with the Microsoft Graph module; on Google Workspace, the Admin SDK in Python or the GAM tool.
+- `-WhatIf` (or a dry-run mode) before any real run, reviewed by a colleague.
+- The narrowest permission scope that is enough, a service identity in production, and every action logged.
+- Every step can be replayed without side effects, and a failure opens a ticket instead of leaving a half-done state.
+
+**Read next**: [PowerShell, Microsoft Graph and GAM](../../knowledge/workplace.md#powershell-microsoft-graph-and-gam), [Scripts against admin APIs](../../knowledge/workplace.md#scripts-against-admin-apis)
+
 ## SaaS and collaboration tools
 
 ### "Teams buy SaaS without going through IT, what do you do?"
@@ -251,6 +278,15 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 
 **Read next**: [Departure: retaining and transferring data](../../knowledge/workplace.md#departure-retaining-and-transferring-data), [Exercise 8: SaaS offboarding](exercices.md#exercise-8-designing-saas-offboarding-with-data-transfer)
 
+### "How do you administer Slack?"
+
+- Mandatory SSO and SCIM provisioning, so Slack follows the identity provider when people join and leave.
+- A message retention period approved by legal.
+- Channels shared with other companies (<span class="term" data-term="slack-connect">Slack Connect</span>) approved by an admin and reviewed every quarter; guest accounts for contractors.
+- App installation subject to approval, because an app can read every channel it is added to.
+
+**Read next**: [Administering Slack](../../knowledge/workplace.md#administering-slack)
+
 ### "Which settings do you check first in Google Workspace or Microsoft 365?"
 
 - External sharing of documents: forbidden by default, open to some groups with a warning.
@@ -259,7 +295,62 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 - Retention periods, and a <span class="term" data-term="dlp">DLP</span> in audit mode first to measure false positives.
 - I close what is dangerous and offer an approved path for the real need, like a space shared with a partner.
 
-**Read next**: [Administering Google Workspace or Microsoft 365](../../knowledge/workplace.md#administering-google-workspace-or-microsoft-365), [Data loss prevention (DLP)](../../knowledge/workplace.md#data-loss-prevention-dlp)
+**Read next**: [Administering Google Workspace or Microsoft 365](../../knowledge/workplace.md#administering-google-workspace-or-microsoft-365), [Data loss prevention (DLP)](../../knowledge/workplace.md#data-loss-prevention-dlp), [Hardening a tenant: the checklist](../../knowledge/workplace.md#hardening-a-tenant-the-checklist)
+
+## Google Workspace
+
+### "How do you organize the organizational units and groups of a tenant?"
+
+- A person belongs to exactly one <span class="term" data-term="organizational-unit">organizational unit</span>; settings flow down the tree, and a child OU can override them.
+- I create one OU per **settings need** (contractors, finance, service accounts, former employees), not per team: otherwise every reorganization changes settings nobody meant to change.
+- Teams become groups, fed from the identity provider or the HRIS, for sharing, mailing lists and some cross-cutting settings.
+- Few super admins (at least two), with a security key; delegated roles for support.
+
+**Read next**: [Admin console, organizational units and groups](../../knowledge/workplace.md#admin-console-organizational-units-and-groups)
+
+### "You take over a Google Workspace tenant, what do you harden first?"
+
+- I measure first with a script on the Directory API, not by clicking: super admins, accounts without 2-step verification, third-party apps, public links.
+- Then the order "risk reduced over disruption caused": super admins, 2-step verification, SPF, DKIM and DMARC, automatic forwarding blocked, third-party apps classified, external sharing, Vault, alerts.
+- Each change goes to a pilot OU first, with an article and a procedure for the helpdesk.
+- I rely on Google's security checklist and the CIS benchmark, and I rerun the audit every quarter.
+
+**Read next**: [Hardening a tenant: the checklist](../../knowledge/workplace.md#hardening-a-tenant-the-checklist), [Exercise 10: hardening a tenant](exercices.md#exercise-10-hardening-an-inherited-google-workspace-tenant)
+
+### "What are SPF, DKIM and DMARC? How do you move DMARC to reject?"
+
+- <span class="term" data-term="spf">SPF</span> lists the servers allowed to send for the domain; <span class="term" data-term="dkim">DKIM</span> signs every mail; <span class="term" data-term="dmarc">DMARC</span> says what to do with a mail that fails and where to send reports.
+- I publish DMARC with `p=none` and reports, I inventory the tools that send on behalf of the domain (payroll, marketing, support), and I add them to SPF or have them sign with DKIM.
+- Then `p=quarantine` on a share of mail, then `p=reject`, with a criterion to move on written beforehand.
+- I mention the Gmail and Yahoo requirements for bulk senders since February 2024.
+
+**Read next**: [Gmail: authenticating the domain and blocking phishing](../../knowledge/workplace.md#gmail-authenticating-the-domain-and-blocking-phishing)
+
+### "How do you handle data retention and a legal hold request?"
+
+- Vault retention rules per service, approved in writing by legal, because a rule that deletes cannot be undone.
+- A <span class="term" data-term="legal-hold">legal hold</span> on the people covered by a dispute: it takes precedence over every rule.
+- I do not delete a former employee's account while a rule requires it: I keep it suspended, with an archive licence.
+- Meet recordings and files in shared drives fall under the same rules.
+
+**Read next**: [Vault: retention and legal holds](../../knowledge/workplace.md#vault-retention-and-legal-holds), [Departure: retaining and transferring data](../../knowledge/workplace.md#departure-retaining-and-transferring-data)
+
+### "How do you control third-party apps and access from unmanaged devices?"
+
+- In the API access controls, I classify apps: trusted, limited, blocked, and I decide what happens to the ones nobody has classified yet.
+- I start from the list of connected apps and their number of users, classify the most used, then block the rest with a way to request them.
+- <span class="term" data-term="context-aware-access">Context-Aware Access</span> makes Drive or Gmail depend on the device state, like the identity provider's conditional access.
+- Alert center alerts go to the security team's tool, not to a console nobody opens.
+
+**Read next**: [Third-party apps, Context-Aware Access and the alert center](../../knowledge/workplace.md#third-party-apps-context-aware-access-and-the-alert-center), [Device trust and conditional access](../../knowledge/workplace.md#device-trust-and-conditional-access)
+
+### "How do you follow Google Workspace new features, and what do you do when a feature lands?"
+
+- The IT team and volunteers on Rapid Release, everyone else on Scheduled Release: IT sees new features before the questions arrive.
+- I read the Google Workspace Updates blog every week and sort each new feature: no impact, to announce, to turn off, to study.
+- For a feature that changes habits, an article and a short message to employees; for a risky feature (a new kind of sharing), I turn it off while I study it.
+
+**Read next**: [Tracking new features: release tracks](../../knowledge/workplace.md#tracking-new-features-release-tracks)
 
 ## Support and ITSM
 
@@ -292,6 +383,15 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 - I measure searches with no result and articles never read, and I delete what is wrong.
 
 **Read next**: [Shift left and ChatOps](../../knowledge/workplace.md#shift-left-and-chatops), [Ticket queues](../../knowledge/workplace.md#ticket-queues-self-service-portal-and-knowledge-base)
+
+### "What do you expect from level 3 support?", "How do you write a procedure for the helpdesk?"
+
+- Level 3 handles what touches the system configuration and root causes; it goes through the ticket, not directly with employees.
+- Every case solved at level 3 **moves down**: a procedure for level 1, an article for level 0, or a problem to remove.
+- A helpdesk procedure has its goal in the title, the required role, the identity check, numbered steps, a check of the result and the escalation criterion.
+- Every article has an owner and a review date; a new feature that changes a screen triggers a review.
+
+**Read next**: [Support tiers and escalation](../../knowledge/workplace.md#support-tiers-and-escalation), [Documenting for the helpdesk and for employees](../../knowledge/workplace.md#documenting-for-the-helpdesk-and-for-employees)
 
 ### "Which SLAs or SLOs would you set for support?"
 
@@ -364,6 +464,15 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 
 **Read next**: [Telling an experience with the STAR method](../../knowledge/culture-entreprise.md#telling-an-experience-with-the-star-method), [The blameless postmortem](../../knowledge/incidents.md#the-blameless-postmortem)
 
+### "How do you present a company-wide change to a technical committee?"
+
+- A short document rather than slides: the problem, the options studied, my choice and why.
+- What it breaks and for whom, and what I offer those people.
+- The rollout plan in rings and the rollback for each step.
+- What I ask the committee for, in one sentence.
+
+**Read next**: [Presenting to a technical committee or an architecture review](../../knowledge/workplace.md#presenting-to-a-technical-committee-or-an-architecture-review), [ADR](../../knowledge/architecture.md#adr)
+
 ## Elimination criteria
 
 Three questions where a single wrong answer is enough to rule out a workplace engineer candidate.
@@ -417,4 +526,5 @@ I am almost always asked "how do you know it worked?". My answer follows the sam
 | **Pushing everything at once**: I describe a change applied to the whole fleet. | The interviewer pictures 300 laptops without Wi-Fi on a Monday morning. | Rings, stop criteria, tested rollback ([Automation](#automation-and-workplace-as-code)). |
 | **Security against employees**: I answer "we forbid it" to every request. | I push people towards shadow IT and workarounds. | I close what is dangerous and offer an approved path ([SaaS and collaboration tools](#saas-and-collaboration-tools)). |
 | **Monitoring without a frame**: I agree to collect all device activity "for security". | A GDPR problem and a loss of trust. | I document what is collected, why and for how long ([Endpoint security and compliance](#endpoint-security-and-compliance)). |
+| **Hardening without measuring**: I change tenant settings one by one in the console, with no baseline. | I can neither show progress nor see what I broke. | An audit script before and after, a pilot OU per change ([Google Workspace](#google-workspace)). |
 | **Answering in the conditional**: I say "I would" with no lived story. | The answer sounds like a memorized page, with no proof of experience. | One STAR story per theme, with my numbers ([Behavioural questions](#behavioural-questions)). |

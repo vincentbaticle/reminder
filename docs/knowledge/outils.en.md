@@ -2071,7 +2071,7 @@ flowchart LR
 
 | Tools | Relation | In practice |
 |---|---|---|
-| n8n, Zapier | <span class="pill pill-rel pill-rel-compete">competing</span> | tool-to-tool automation with visual blocks; n8n can be self-hosted, Zapier cannot |
+| n8n, Zapier, Make, Okta Workflows | <span class="pill pill-rel pill-rel-compete">competing</span> | tool-to-tool automation with visual blocks; n8n can be self-hosted, Zapier cannot; Okta Workflows is built into the identity provider ([No-code workflows](workplace.md#no-code-and-low-code-workflows)) |
 | Airflow, Dagster, Prefect | <span class="pill pill-rel pill-rel-compete">competing</span> | three data pipeline schedulers: keep one |
 | Airflow, Temporal, Argo Workflows | <span class="pill pill-rel pill-rel-overlap">overlapping</span> | all of them chain steps, but Airflow targets scheduled data batches, Temporal long and reliable business processes, Argo Workflows container steps inside Kubernetes |
 | Airflow + dbt + Spark | <span class="pill pill-rel pill-rel-complement">complementary</span> | Airflow decides **when** to run, dbt writes the SQL transformations, Spark computes over large volumes |
@@ -2193,6 +2193,9 @@ The tools of [workplace engineering](workplace.md): employee identity, device ma
 |---|---|---|
 | Okta, Microsoft Entra ID, Google Cloud Identity | <span class="pill pill-rel pill-rel-compete">competing</span> | three employee identity providers; Entra ID often goes with Microsoft 365, Cloud Identity with Google Workspace ([Identity provider and SSO](workplace.md#identity-provider-and-sso)) |
 | Okta / Microsoft Entra ID + Jamf / Microsoft Intune | <span class="pill pill-rel pill-rel-complement">complementary</span> | the identity provider says who the person is, the MDM says whether the device is managed and compliant; conditional access combines both ([Conditional access](workplace.md#device-trust-and-conditional-access)) |
+| JumpCloud, Okta + Jamf / Microsoft Intune | <span class="pill pill-rel pill-rel-overlap">overlapping</span> | JumpCloud brings directory, SSO and MDM for macOS, Windows and Linux together; it partly replaces a separate identity provider and MDM, often with less advanced Apple management ([MDM and configuration profiles](workplace.md#mdm-and-configuration-profiles)) |
+| Cloudflare WARP, Zscaler Client Connector, Tailscale | <span class="pill pill-rel pill-rel-compete">competing</span> | clients installed on laptops for zero trust access (ZTNA) to internal applications, instead of a VPN ([Office network](workplace.md#office-network)) |
+| Slack, Microsoft Teams, Google Chat | <span class="pill pill-rel pill-rel-compete">competing</span> | three business chat tools; Teams goes with Microsoft 365, Google Chat with Google Workspace ([Administering Slack](workplace.md#administering-slack)) |
 | Jamf, Microsoft Intune, Kandji | <span class="pill pill-rel pill-rel-compete">competing</span> | three MDMs: Jamf and Kandji (renamed Iru, to check) come from the Apple world, Intune manages Windows and Macs too; one MDM per platform |
 | Microsoft Intune + Microsoft Entra ID + Windows Autopilot | <span class="pill pill-rel pill-rel-complement">complementary</span> | Autopilot enrolls the new PC, Intune configures it, Entra ID provides the identity and reads compliance ([Zero-touch enrollment](workplace.md#zero-touch-enrollment)) |
 | osquery + Fleet | <span class="pill pill-rel pill-rel-complement">complementary</span> | osquery exposes the device's state as SQL, Fleet sends the same query to the whole fleet and keeps its configuration in YAML ([EDR and osquery](workplace.md#edr-and-osquery)) |

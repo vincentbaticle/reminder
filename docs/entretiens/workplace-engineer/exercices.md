@@ -1399,6 +1399,86 @@ Un renommage de clé dans `local.teams` apparaît dans le plan comme une destruc
 
 **À relire** : [La configuration dans Git](../../knowledge/workplace.md#la-configuration-dans-git), [Groupes, rôles et revues d'accès](../../knowledge/workplace.md#groupes-roles-et-revues-dacces), [Gestionnaires de secrets](../../knowledge/securite.md#gestionnaires-de-secrets-pour-les-machines-et-pour-les-humains), [Modéliser les droits : RBAC](../../knowledge/securite.md#modeliser-les-droits-rbac-abac-rebac)
 
+## Exercice 10. Durcir un tenant Google Workspace hérité
+
+### Énoncé
+
+J'arrive chez `acme.example`, 400 salariés, tout sur Google Workspace. Le tenant a été monté vite il y a six ans : 9 super-administrateurs, validation en deux étapes « recommandée » mais pas imposée, une UO par équipe (31 UO), partage externe ouvert à tous, aucune règle sur les applications tierces, SPF publié mais ni DKIM ni DMARC, pas de règle Vault. Le responsable me demande un plan sur trois mois, sans bloquer le travail des équipes.
+
+### Questions que je pose d'abord
+
+- « Quels outils envoient des mails au nom du domaine ? » (l'outil d'emailing du marketing, la paie, le support client : personne n'a la liste).
+- « Avec quels partenaires partage-t-on des documents ? » (un cabinet comptable, deux agences).
+- « Le juridique a-t-il fixé des durées de conservation, et y a-t-il un contentieux en cours ? » (une durée de 5 ans pour les mails, pas de contentieux).
+- « Quelle édition de Google Workspace ? » (elle décide si Vault, l'accès contextuel et l'outil d'enquête sont inclus).
+
+### Corrigé attendu
+
+#### 1. Mesurer avant de changer
+
+Je ne commence pas par cliquer : j'écris le script d'audit de [Durcir un tenant](../../knowledge/workplace.md#durcir-un-tenant-la-liste-de-controle) et je relève la base.
+
+``` { .text .ex-illus title="Illustration · base relevée la première semaine" }
+super-administrateurs                               9
+comptes actifs sans validation en deux étapes      143 / 400
+applications tierces connectées                     212, dont 38 avec accès à Gmail
+fichiers partagés « toute personne avec le lien »  6 400, dont 310 dans Finance et RH
+règles de transfert automatique vers l'extérieur     17
+expéditeurs vus dans les rapports DMARC              à mesurer (DMARC absent)
+```
+
+#### 2. Le plan sur trois mois
+
+| Semaine | Action | Pourquoi dans cet ordre |
+|---|---|---|
+| 1 | super-administrateurs ramenés de 9 à 3, rôles délégués (assistance, appareils) pour les autres, clés de sécurité pour les 3 | c'est le risque le plus grand pour le plus petit nombre de personnes gênées |
+| 1 | DKIM activé, DMARC publié en `p=none` avec rapports | ne casse rien, et lance la collecte des expéditeurs |
+| 2 à 4 | validation en deux étapes imposée par vagues d'UO, avec une période d'inscription de deux semaines et un article | 143 personnes à accompagner, le support doit absorber |
+| 2 | transfert automatique vers l'extérieur interdit ; les 17 règles existantes revues une par une avec leur propriétaire | technique classique d'exfiltration ; certaines règles peuvent être légitimes |
+| 3 à 6 | applications tierces : les plus utilisées classées « approuvées », puis les autres bloquées avec une voie de demande | bloquer d'un coup casserait des outils dont les équipes dépendent |
+| 4 à 8 | partage externe en avertissement par défaut, interdit pour Finance et RH, domaines de confiance pour les trois partenaires ; les 310 liens publics sensibles revus avec leurs propriétaires | ouvrir une voie validée avant de fermer |
+| 6 à 10 | DMARC : chaque expéditeur légitime ajouté à SPF ou signé DKIM, puis `p=quarantine` à 25 %, 100 %, puis `p=reject` | les rapports disent qui casserait |
+| 8 | règle Vault de 5 ans sur les mails, validée par écrit par le juridique ; comptes des anciens salariés suspendus avec licence d'archivage | une règle qui supprime est irréversible |
+| 10 à 12 | UO réorganisées par besoin de réglages (Salariés, Finance et RH, Prestataires, Comptes de service, Anciens salariés), les équipes deviennent des groupes | le plus risqué pour les réglages hérités : à faire quand tout le reste est stable |
+
+Chaque changement passe d'abord sur une UO pilote (l'équipe IT et des volontaires), comme un profil MDM ([Déploiement par anneaux](../../knowledge/workplace.md#deploiement-par-anneaux)), et est annoncé avant, avec un article.
+
+#### 3. DMARC sans casser l'envoi
+
+À éviter : publier `p=reject` la première semaine. Les bulletins de paie, envoyés par la plateforme de paie au nom de `paie@acme.example`, seraient rejetés le jour de la paie.
+
+``` { .text .ex-bad title="À éviter" }
+; À éviter : rejet immédiat sans avoir lu un seul rapport
+_dmarc.acme.example.  TXT  "v=DMARC1; p=reject"
+```
+
+``` { .text .ex-good title="Recommandé · étapes successives de l'enregistrement" }
+; Bien : semaines 1 à 6, observation et rapports agrégés
+_dmarc.acme.example.  TXT  "v=DMARC1; p=none; rua=mailto:dmarc-reports@acme.example"
+; Bien : semaine 7, une part des mails en échec mise en indésirables
+_dmarc.acme.example.  TXT  "v=DMARC1; p=quarantine; pct=25; rua=mailto:dmarc-reports@acme.example"
+; Bien : semaine 10, quand 99 % des mails légitimes passent DMARC depuis deux semaines
+_dmarc.acme.example.  TXT  "v=DMARC1; p=reject; rua=mailto:dmarc-reports@acme.example"
+```
+
+Le critère de passage à l'étape suivante est écrit avant : au moins 99 % des mails légitimes passent DMARC dans les rapports, sur deux semaines [À prendre avec précaution : seuil d'exemple].
+
+#### 4. Mesurer après
+
+Je refais l'audit chaque mois avec le même script, et je présente les mêmes lignes que la base. Garde-fou : le nombre de tickets liés aux changements, et les plaintes de partenaires ; s'ils explosent, je ralentis la vague suivante.
+
+#### Ce qu'un Workplace Engineer ajoute
+
+- Un document court pour le comité technique au début, avec le plan, ce qui gênera qui, et le retour arrière de chaque étape ([Présenter en comité technique](../../knowledge/workplace.md#presenter-en-comite-technique-ou-en-revue-darchitecture)).
+- Une procédure N1 pour chaque changement (« un partenaire ne reçoit plus nos documents », « je ne peux pas me connecter sans validation en deux étapes ») avant le lancement, pas après.
+- Les canaux de publication : l'équipe IT en Rapid Release, pour voir les nouveautés avant les salariés.
+
+#### Réponse orale possible
+
+> « Je commence par mesurer avec un script sur l'API Directory : super-administrateurs, comptes sans validation en deux étapes, applications tierces, liens publics. Puis j'ordonne par risque réduit sur gêne causée : les super-administrateurs et DKIM la première semaine, DMARC en observation pour découvrir les expéditeurs, la validation en deux étapes par vagues, le transfert automatique interdit. Ensuite les applications tierces et le partage externe, en ouvrant une voie validée avant de fermer. DMARC passe en rejet par étapes, sur un critère écrit. Vault avec la validation du juridique, et je garde la réorganisation des UO pour la fin, parce que c'est elle qui change le plus de réglages d'un coup. Tout passe par une UO pilote, et je remesure chaque mois. »
+
+**À relire** : [Google Workspace en profondeur](../../knowledge/workplace.md#google-workspace-en-profondeur), [Gmail : authentifier le domaine](../../knowledge/workplace.md#gmail-authentifier-le-domaine-et-bloquer-lhameconnage), [Vault](../../knowledge/workplace.md#vault-conservation-et-conservation-legale), [Applications tierces, accès contextuel et centre d'alertes](../../knowledge/workplace.md#applications-tierces-acces-contextuel-et-centre-dalertes)
+
 ## Grille de préparation pour un exercice en direct
 
 Avant de conclure une réponse, je vérifie que j'ai abordé :
@@ -1430,6 +1510,7 @@ C'est préférable à une réponse précipitée. Pour un workplace engineer, l'o
 6. Postes non conformes avec osquery ([exercice 3](#exercice-3-trouver-les-postes-non-conformes-avec-osquery)).
 7. Groupes en Terraform ([exercice 9](#exercice-9-gerer-les-groupes-du-fournisseur-didentite-en-terraform)).
 8. Export de tickets et départ côté SaaS ([exercices 7](#exercice-7-choisir-quoi-automatiser-a-partir-dun-export-de-tickets) et [8](#exercice-8-concevoir-le-depart-cote-saas-avec-transfert-des-donnees)).
+9. Durcir un tenant Google Workspace ([exercice 10](#exercice-10-durcir-un-tenant-google-workspace-herite)) : à remonter en tête si le poste est centré sur Google Workspace.
 
 Je ne récite pas ces réponses mot pour mot. Je les utilise comme structures, puis je les relie à mes propres expériences : un départ que j'ai automatisé, un incident de compte que j'ai traité, une mise à jour que j'ai déployée, avec mes chiffres.
 
@@ -1456,4 +1537,5 @@ Je sais que mon entraînement marche quand je résous un exercice en temps limit
 | **Mot de passe initial par mail** : j'envoie le premier secret sur l'adresse personnelle. | Quiconque lit la boîte peut inscrire sa MFA avant la recrue. | Visio avec pièce d'identité et code temporaire d'une heure ([Exercice 4](#exercice-4-concevoir-larrivee-zero-touch-dune-recrue-a-distance)). |
 | **Changer seulement le mot de passe** : je traite un compte compromis par une réinitialisation. | Sessions, jetons OAuth et règle de transfert continuent de servir l'attaquant. | Contenir dans l'ordre, puis préserver les preuves ([Exercice 6](#exercice-6-repondre-a-un-compte-compromis)). |
 | **Classer les tickets par nombre** : j'automatise la catégorie la plus fréquente. | Je gagne peu d'heures et je rate les arrivées, rares mais chères. | Je classe par temps passé et taux de réouverture ([Exercice 7](#exercice-7-choisir-quoi-automatiser-a-partir-dun-export-de-tickets)). |
+| **DMARC en rejet la première semaine** : je publie `p=reject` sans lire les rapports. | Les bulletins de paie envoyés par la plateforme de paie sont rejetés le jour de la paie. | Observation, inventaire des expéditeurs, puis durcissement par étapes ([Exercice 10](#exercice-10-durcir-un-tenant-google-workspace-herite)). |
 | **Désactiver la seule administratrice** : je coupe tous les comptes d'un coup. | Un outil payé reste sans administrateur, avec les données dedans. | Je transfère la propriété avant de désactiver ([Exercice 8](#exercice-8-concevoir-le-depart-cote-saas-avec-transfert-des-donnees)). |

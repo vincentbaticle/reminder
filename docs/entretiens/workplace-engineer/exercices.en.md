@@ -1399,6 +1399,86 @@ Renaming a key in `local.teams` shows in the plan as a destruction followed by a
 
 **Read next**: [Configuration in Git](../../knowledge/workplace.md#configuration-in-git), [Groups, roles and access reviews](../../knowledge/workplace.md#groups-roles-and-access-reviews), [Secret managers](../../knowledge/securite.md#secret-managers-for-machines-and-for-humans), [Modeling permissions: RBAC](../../knowledge/securite.md#modeling-permissions-rbac-abac-rebac)
 
+## Exercise 10. Hardening an inherited Google Workspace tenant
+
+### Statement
+
+I join `acme.example`, 400 employees, everything on Google Workspace. The tenant was set up quickly six years ago: 9 super admins, 2-step verification "recommended" but not enforced, one OU per team (31 OUs), external sharing open to everyone, no rule on third-party apps, SPF published but neither DKIM nor DMARC, no Vault rule. My manager asks for a three-month plan that does not block the teams' work.
+
+### Questions I ask first
+
+- "Which tools send mail on behalf of the domain?" (the marketing email tool, payroll, customer support: nobody has the list).
+- "Which partners do we share documents with?" (an accounting firm, two agencies).
+- "Has legal set retention periods, and is there a dispute in progress?" (5 years for mail, no dispute).
+- "Which Google Workspace edition?" (it decides whether Vault, Context-Aware Access and the investigation tool are included).
+
+### Expected answer
+
+#### 1. Measure before changing
+
+I do not start by clicking: I write the audit script from [Hardening a tenant](../../knowledge/workplace.md#hardening-a-tenant-the-checklist) and record the baseline.
+
+``` { .text .ex-illus title="Illustration · baseline recorded in the first week" }
+super admins                                         9
+active accounts without 2-step verification        143 / 400
+connected third-party apps                          212, of which 38 with Gmail access
+files shared "anyone with the link"                6,400, of which 310 in Finance and HR
+automatic forwarding rules to outside addresses      17
+senders seen in DMARC reports                        to measure (no DMARC yet)
+```
+
+#### 2. The three-month plan
+
+| Week | Action | Why in this order |
+|---|---|---|
+| 1 | super admins cut from 9 to 3, delegated roles (help desk, devices) for the others, security keys for the 3 | it is the biggest risk for the fewest people disrupted |
+| 1 | DKIM turned on, DMARC published with `p=none` and reports | breaks nothing, and starts collecting the senders |
+| 2 to 4 | 2-step verification enforced in waves of OUs, with a two-week enrollment period and an article | 143 people to support, the helpdesk has to absorb it |
+| 2 | automatic forwarding to outside addresses blocked; the 17 existing rules reviewed one by one with their owner | classic exfiltration technique; some rules may be legitimate |
+| 3 to 6 | third-party apps: the most used classified "trusted", then the others blocked with a way to request them | blocking everything at once would break tools the teams depend on |
+| 4 to 8 | external sharing set to warn by default, forbidden for Finance and HR, trusted domains for the three partners; the 310 sensitive public links reviewed with their owners | open an approved path before closing |
+| 6 to 10 | DMARC: each legitimate sender added to SPF or signed with DKIM, then `p=quarantine` at 25 %, 100 %, then `p=reject` | the reports tell who would break |
+| 8 | 5-year Vault rule on mail, approved in writing by legal; former employees' accounts suspended with an archive licence | a rule that deletes cannot be undone |
+| 10 to 12 | OUs reorganized by settings need (Employees, Finance and HR, Contractors, Service accounts, Former employees), teams become groups | the riskiest for inherited settings: done once everything else is stable |
+
+Every change goes to a pilot OU first (the IT team and volunteers), like an MDM profile ([Rollout rings](../../knowledge/workplace.md#rollout-rings)), and is announced beforehand, with an article.
+
+#### 3. DMARC without breaking sending
+
+Avoid: publishing `p=reject` in the first week. Payslips, sent by the payroll platform on behalf of `paie@acme.example`, would be rejected on payday.
+
+``` { .text .ex-bad title="Avoid" }
+; Avoid: immediate reject without reading a single report
+_dmarc.acme.example.  TXT  "v=DMARC1; p=reject"
+```
+
+``` { .text .ex-good title="Recommended · successive versions of the record" }
+; Good: weeks 1 to 6, monitoring and aggregate reports
+_dmarc.acme.example.  TXT  "v=DMARC1; p=none; rua=mailto:dmarc-reports@acme.example"
+; Good: week 7, a share of failing mail sent to spam
+_dmarc.acme.example.  TXT  "v=DMARC1; p=quarantine; pct=25; rua=mailto:dmarc-reports@acme.example"
+; Good: week 10, once 99 % of legitimate mail has passed DMARC for two weeks
+_dmarc.acme.example.  TXT  "v=DMARC1; p=reject; rua=mailto:dmarc-reports@acme.example"
+```
+
+The criterion for moving to the next step is written beforehand: at least 99 % of legitimate mail passes DMARC in the reports, over two weeks [Take with caution: example threshold].
+
+#### 4. Measure afterwards
+
+I rerun the audit every month with the same script, and I present the same lines as the baseline. Guardrail: the number of tickets caused by the changes, and partner complaints; if they spike, I slow down the next wave.
+
+#### What a Workplace Engineer adds
+
+- A short document for the technical committee at the start, with the plan, who will be disrupted, and the rollback for each step ([Presenting to a technical committee](../../knowledge/workplace.md#presenting-to-a-technical-committee-or-an-architecture-review)).
+- A level 1 procedure for each change ("a partner no longer receives our documents", "I cannot sign in without 2-step verification") before the launch, not after.
+- Release tracks: the IT team on Rapid Release, to see new features before employees do.
+
+#### Possible oral answer
+
+> "I start by measuring with a script on the Directory API: super admins, accounts without 2-step verification, third-party apps, public links. Then I order by risk reduced over disruption caused: super admins and DKIM in the first week, DMARC in monitoring mode to discover the senders, 2-step verification in waves, automatic forwarding blocked. Then third-party apps and external sharing, opening an approved path before closing. DMARC moves to reject in steps, on a written criterion. Vault with legal's approval, and I keep the OU reorganization for the end, because it changes the most settings at once. Everything goes through a pilot OU, and I measure again every month."
+
+**Read next**: [Google Workspace in depth](../../knowledge/workplace.md#google-workspace-in-depth), [Gmail: authenticating the domain](../../knowledge/workplace.md#gmail-authenticating-the-domain-and-blocking-phishing), [Vault](../../knowledge/workplace.md#vault-retention-and-legal-holds), [Third-party apps, Context-Aware Access and the alert center](../../knowledge/workplace.md#third-party-apps-context-aware-access-and-the-alert-center)
+
 ## Preparation checklist for a live exercise
 
 Before wrapping up an answer, I check that I covered:
@@ -1430,6 +1510,7 @@ That beats a rushed answer. For a workplace engineer, the order of the steps and
 6. Non-compliant devices with osquery ([exercise 3](#exercise-3-finding-non-compliant-devices-with-osquery)).
 7. Groups in Terraform ([exercise 9](#exercise-9-managing-identity-provider-groups-in-terraform)).
 8. Ticket export and SaaS offboarding ([exercises 7](#exercise-7-choosing-what-to-automate-from-a-ticket-export) and [8](#exercise-8-designing-saas-offboarding-with-data-transfer)).
+9. Hardening a Google Workspace tenant ([exercise 10](#exercise-10-hardening-an-inherited-google-workspace-tenant)): move it to the top if the role centres on Google Workspace.
 
 I do not recite these answers word for word. I use them as structures, then link them to my own experiences: a departure I automated, an account incident I handled, an update I rolled out, with my numbers.
 
@@ -1456,4 +1537,5 @@ I know my practice works when I solve an exercise in limited time without forget
 | **Initial password by email**: I send the first secret to the personal address. | Anyone who reads the mailbox can register their MFA before the new hire. | Video call with ID and a one-hour temporary code ([Exercise 4](#exercise-4-designing-zero-touch-onboarding-for-a-remote-hire)). |
 | **Only changing the password**: I handle a compromised account with a reset. | Sessions, OAuth tokens and the forwarding rule keep serving the attacker. | Contain in order, then preserve evidence ([Exercise 6](#exercise-6-responding-to-a-compromised-account)). |
 | **Ranking tickets by count**: I automate the most frequent category. | I save few hours and miss onboardings, rare but expensive. | I rank by time spent and reopen rate ([Exercise 7](#exercise-7-choosing-what-to-automate-from-a-ticket-export)). |
+| **DMARC to reject in the first week**: I publish `p=reject` without reading the reports. | Payslips sent by the payroll platform are rejected on payday. | Monitoring, sender inventory, then step-by-step tightening ([Exercise 10](#exercise-10-hardening-an-inherited-google-workspace-tenant)). |
 | **Deactivating the only administrator**: I cut every account at once. | A paid tool is left with no administrator, data inside. | I transfer ownership before deactivating ([Exercise 8](#exercise-8-designing-saas-offboarding-with-data-transfer)). |

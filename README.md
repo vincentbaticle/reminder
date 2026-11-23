@@ -28,7 +28,7 @@ Mes pense-bêtes, à lire en ligne sur **[vincentbaticle.github.io/reminder](htt
 - [Kubernetes à l'échelle](docs/knowledge/kubernetes-echelle.md) : autoscaling (HPA, KEDA, Knative, Karpenter), opérateurs (Strimzi)
 - [Observabilité](docs/knowledge/observabilite.md) : logs, métriques, traces, OpenTelemetry, collecteur, sampling, SLO, SLA, ITA et alertes
 - [Incidents et incidentologie](docs/knowledge/incidents.md) : cycle de vie, sévérités, rôles, postmortem sans recherche de coupable, MTTR et ses limites, astreinte, game days
-- [Workplace engineering et IT d'entreprise](docs/knowledge/workplace.md) : identité et SSO, SCIM, MFA, arrivées et départs, MDM et enrôlement zero-touch, sécurité des postes, workplace as code, SaaS et shadow IT, ITSM, conformité
+- [Workplace engineering et IT d'entreprise](docs/knowledge/workplace.md) : identité et SSO, SCIM, MFA, arrivées et départs, MDM et enrôlement zero-touch, sécurité des postes, Google Workspace en profondeur (UO, SPF, DKIM, DMARC, Vault, durcissement), workplace as code, workflows no-code et PowerShell, SaaS, Slack et shadow IT, ITSM, support N3 et documentation, conformité
 - [Livraison et pratiques d'ingénierie](docs/knowledge/livraison.md) : conception technique, ADR, trunk-based, livraison et déploiement continus, déploiement progressif, tests en production, DORA, SPACE, DevEx
 
 ### Qualité et outils

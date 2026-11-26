@@ -44,6 +44,19 @@ function getUser(PDO $db, $id) {
 « Identifie les problèmes, propose une version corrigée et explique ce que
 tu vérifierais dans les tests. »
 
+La table `users` contient aussi `password_hash` et des colonnes
+internes ; l'appelant n'a besoin que de `id`, `email` et `display_name`.
+Aucun contrat n'est documenté : c'est à moi de proposer ce que la
+fonction renvoie quand l'utilisateur n'existe pas.
+
+**Ce qu'on me demande**, en 20 minutes, en PHP (ou en Python si je
+préfère) :
+
+1. La liste des problèmes, du plus grave au moins grave.
+2. Une version corrigée de la fonction.
+3. Les tests que j'écrirais, et ce que je ferais au-delà de cette
+   fonction.
+
 ### Corrigé attendu
 
 #### Problèmes à relever
@@ -199,6 +212,24 @@ total, débite le stock et demande un paiement. Les équipes se plaignent
 que la suite de tests est lente et fragile. « Propose une stratégie de
 tests. »
 
+L'API est écrite en PHP et testée avec PHPUnit.
+
+**Ce qu'on me demande**, en 30 minutes, à l'oral avec un tableau blanc :
+
+1. Les scénarios critiques et le niveau de test de chacun.
+2. Un exemple de test unitaire en PHP sur une règle de calcul.
+3. Ce que je fais contre la fragilité, et comment je mesure le succès.
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Lente et fragile, c'est combien ? » (La suite dure 40 minutes, et environ 1 exécution sur 5 échoue sans changement de code.)
+- « À quoi ressemblent les tests aujourd'hui ? » (Presque tous passent par l'API complète, avec une base partagée entre les tests et le vrai prestataire de paiement en mode test. Il y a peu de tests unitaires.)
+- « Le stock et le paiement sont-ils dans le même service ? » (Le stock est dans la base de l'API ; le paiement passe par un prestataire externe.)
+- « Le client peut-il renvoyer la même requête ? » (Oui, et l'API accepte déjà une clé d'idempotence.)
+- « Y a-t-il une cible de durée ? » (Non, c'est à moi d'en proposer une.)
+
 ### Corrigé attendu
 
 #### 1. Chiffrer le problème
@@ -340,6 +371,27 @@ ligne exécutée ne garantit pas une assertion pertinente.
 Le pipeline GitLab dure 25 minutes. Les développeurs attendent souvent
 le résultat pour fusionner une <span class="term" data-term="merge-request">MR</span>. « Propose une évolution progressive. »
 
+Le dépôt est une application PHP (Composer, PHPUnit) découpée en
+plusieurs modules, et l'image Docker est construite à la fin du
+pipeline.
+
+**Ce qu'on me demande**, en 30 minutes, à l'oral :
+
+1. Ce que je mesure avant de toucher au pipeline.
+2. Un plan d'évolution par étapes, avec un exemple de `.gitlab-ci.yml`.
+3. Ce que je refuse de faire, et comment je juge qu'une amélioration
+   est réussie.
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Où passent les 25 minutes ? » (Personne n'a mesuré job par job. À vue d'œil, chaque job réinstalle les dépendances, et les tests d'intégration sont les plus longs.)
+- « Comment le pipeline est-il organisé ? » (Avec des stages seulement, sans `needs` ni cache. Un nouveau commit sur la MR n'annule pas le pipeline précédent.)
+- « Toutes les MR lancent-elles tout ? » (Oui : une MR qui ne touche que la documentation lance aussi les tests d'intégration de tous les modules.)
+- « Y a-t-il des tests instables ? » (Oui, les développeurs relancent souvent un job rouge jusqu'au vert.)
+- « Peut-on retirer des contrôles ? » (Non : l'équipe sécurité veut garder tous les contrôles actuels avant la mise en production.)
+
 ### Corrigé attendu
 
 #### Étape 1 : mesurer avant de réorganiser
@@ -475,6 +527,23 @@ correspondre au dépôt réel.
 Un client mobile peut réessayer une requête `POST /orders` après un
 <span class="term" data-term="timeout">timeout</span>. Parfois, deux commandes sont créées. Comment corriger le
 problème ?
+
+**Ce qu'on me demande**, en 45 minutes :
+
+1. Le contrat de l'API : en-têtes et code de réponse dans chaque cas.
+2. Le modèle de données et le traitement, en pseudo-code ou en code
+   (PHP ou Python).
+3. Les tests indispensables.
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Le client est-il authentifié ? » (Oui, chaque requête porte l'identifiant du client, `customer_id`.)
+- « Peut-on changer l'appli mobile ? » (Oui, la prochaine version peut envoyer un nouvel en-tête et garder sa valeur entre deux essais.)
+- « Deux requêtes identiques peuvent-elles arriver en même temps ? » (Oui : plusieurs instances de l'API tournent derrière un répartiteur, et l'appli réessaie parfois avant la fin de la première requête.)
+- « Où vivent la commande et le paiement ? » (La commande est dans une base relationnelle ; le paiement passe par un prestataire externe.)
+- « Combien de temps l'appli réessaie-t-elle ? » (Quelques minutes au plus, puis elle affiche une erreur.)
 
 ### Corrigé attendu
 
@@ -738,6 +807,20 @@ livraisons. Elle veut transférer les activités de qualité aux équipes de
 développement et supprimer le contrôle central. « Comment abordes-tu le
 problème comme Staff Engineer ? »
 
+**Ce qu'on me demande**, en 30 minutes, à l'oral : ma démarche, les
+données que je demande, l'expérimentation que je propose et la façon
+dont je mesure le résultat.
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Sur quoi la direction s'appuie-t-elle ? » (Sur les plaintes des équipes produit ; aucun chiffre n'a été produit.)
+- « Comment marche le contrôle aujourd'hui ? » (Une équipe QA centrale teste chaque ticket avant la mise en production ; le ticket attend dans une colonne « À tester » du tableau de tickets.)
+- « Quelles données existent ? » (L'historique des tickets avec la date de chaque changement de colonne, les déploiements, les incidents et les défauts trouvés en production.)
+- « Les équipes de développement écrivent-elles des tests automatisés ? » (C'est inégal : certaines ont une bonne suite, d'autres presque rien.)
+- « La décision est-elle déjà prise ? » (Non, la direction attend une recommandation et accepte un essai limité.)
+
 ### Corrigé attendu
 
 #### 1. Ne pas défendre une organisation par principe
@@ -844,6 +927,19 @@ Un manager demande un tableau de bord pour comparer les équipes. Il
 propose de classer les équipes par nombre de déploiements et couverture
 de tests. « Que réponds-tu ? »
 
+**Ce qu'on me demande**, en 20 minutes, à l'oral : ma réponse au
+manager, puis le tableau de bord que je propose à la place (indicateurs,
+définitions, qui voit quoi).
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Que veut-il faire de ce classement ? » (Le présenter chaque mois au comité de direction, et peut-être s'en servir dans les entretiens annuels.)
+- « Les équipes travaillent-elles sur des produits comparables ? » (Non : l'une publie une appli mobile toutes les deux semaines, une autre déploie une API plusieurs fois par jour, une troisième a des contraintes réglementaires.)
+- « Quelles données sont disponibles ? » (Les déploiements dans l'outil de CI/CD, les incidents dans l'outil d'incident, la couverture dans le pipeline.)
+- « Les équipes comptent-elles les échecs de déploiement de la même façon ? » (Non, il n'existe aucune définition commune.)
+
 ### Corrigé attendu
 
 #### Pourquoi le classement est risqué
@@ -944,6 +1040,19 @@ Après un déploiement, le taux d'erreur de l'API augmente fortement. Les
 équipes cherchent immédiatement le commit fautif et plusieurs personnes
 proposent de corriger en production. « Décris ta conduite. »
 
+**Ce qu'on me demande**, en 20 minutes, à l'oral : ce que je fais
+pendant l'incident, dans l'ordre, puis après.
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Quel est l'impact pour les utilisateurs ? » (Le taux d'erreur est passé de 0,1 % à 15 % en dix minutes ; on ne sait pas encore quels parcours sont touchés.)
+- « Qui dirige l'incident ? » (Personne : une quinzaine de personnes discutent dans le même canal, et deux d'entre elles préparent déjà un correctif.)
+- « Que contenait le déploiement ? » (Plusieurs changements, dont une migration de base de données ; personne n'a encore vérifié ce qu'elle fait.)
+- « Existe-t-il un runbook et des feature flags ? » (Un runbook décrit le retour arrière, et la nouvelle fonctionnalité du déploiement est derrière un feature flag.)
+- « Quel est mon rôle ? » (Je suis disponible, et on me demande de prendre la situation en main.)
+
 ### Corrigé attendu
 
 #### Priorité 1 : limiter l'impact
@@ -1017,6 +1126,20 @@ proposent de corriger en production. « Décris ta conduite. »
 Je propose un <span class="term" data-term="quality-gate">quality gate</span> commun sur les <span class="term" data-term="merge-request">merge requests</span>. Deux équipes
 refusent : l'une craint de ralentir ses livraisons, l'autre considère
 que son contexte est différent. « Comment avances-tu ? »
+
+**Ce qu'on me demande**, en 30 minutes, à l'oral : comment j'avance
+avec ces deux équipes, ce que contient le socle commun et qui fait
+évoluer les règles.
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Que contient le gate proposé ? » (Build, tests rapides, règles de sécurité et un seuil de couverture.)
+- « Quel problème doit-il régler ? » (Plusieurs incidents de l'an dernier venaient de MR fusionnées sans tests ou avec une faille connue.)
+- « Ai-je une autorité sur ces équipes ? » (Non, je ne manage personne ; la direction soutient l'idée mais ne veut pas l'imposer.)
+- « Que veut dire un contexte différent pour la seconde équipe ? » (Elle maintient un ancien module peu testé : un seuil de couverture global bloquerait chacune de ses MR.)
+- « D'autres équipes sont-elles intéressées ? » (Oui, team-core est volontaire pour essayer.)
 
 ### Corrigé attendu
 
@@ -1096,6 +1219,20 @@ LIMIT 50;
 
 « Quelle est ta démarche ? »
 
+**Ce qu'on me demande**, en 30 minutes : ma démarche de diagnostic à
+l'oral, puis le SQL que je propose (index, pagination), en expliquant
+comment je vérifie son effet.
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Quel moteur ? » (MySQL 8, avec InnoDB.)
+- « Quels index existent sur `orders` ? » (La clé primaire `id` et un index sur `customer_id` seul.)
+- « Quel volume ? » (Environ 20 millions de commandes ; quelques clients professionnels en ont plus de 100 000.)
+- « Lente, c'est combien, et pour qui ? » (2 à 3 secondes pour les gros clients, qui descendent loin dans l'historique : la page pagine avec `LIMIT 50 OFFSET n`.)
+- « La table reçoit-elle beaucoup d'écritures ? » (Oui, quelques centaines de nouvelles commandes par minute.)
+
 ### Corrigé attendu
 
 #### 1. Mesurer et comprendre
@@ -1153,7 +1290,7 @@ Ce que coûte un `OFFSET` profond, comparé à la pagination par clé
 
 ``` { .sql .ex-bad title="À éviter · OFFSET profond" }
 -- À éviter : la base lit 100 050 entrées d'index pour en garder 50
-SELECT id, created_at, total FROM orders
+SELECT id, customer_id, created_at, status FROM orders
 WHERE customer_id = 123
 ORDER BY created_at DESC, id DESC
 LIMIT 50 OFFSET 100000;
@@ -1161,7 +1298,7 @@ LIMIT 50 OFFSET 100000;
 
 ``` { .sql .ex-good title="Recommandé · pagination par clé (keyset)" }
 -- Bien : la base repart de la dernière ligne vue et lit 50 entrées
-SELECT id, created_at, total FROM orders
+SELECT id, customer_id, created_at, status FROM orders
 WHERE customer_id = 123
   AND (created_at, id) < ('2026-03-14 10:22:05', 98431)
 ORDER BY created_at DESC, id DESC
@@ -1202,6 +1339,20 @@ Sous MySQL, l'usage de l'index par la comparaison de tuples
 Un scanner signale une vulnérabilité dans une dépendance. Le correctif
 est disponible, mais la mise à jour majeure risque de casser
 l'application. « Comment décides-tu ? »
+
+**Ce qu'on me demande**, en 20 minutes, à l'oral : comment je qualifie
+le risque, le plan que je choisis et ce que je mets en place pour les
+prochaines alertes.
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « La dépendance est-elle directe ? » (Non, transitive : elle vient d'une bibliothèque directe dont seule la prochaine version majeure embarque le correctif.)
+- « Quelle gravité ? » (CVSS 8,1 ; personne n'a regardé l'EPSS ni cherché d'exploit public.)
+- « Notre code appelle-t-il la fonction vulnérable ? » (On ne sait pas encore. Le service est exposé sur Internet.)
+- « Combien coûte la mise à jour majeure ? » (L'équipe l'estime à une ou deux semaines, car l'API de la bibliothèque a changé.)
+- « Existe-t-il une politique de correction ? » (Oui : une faille haute doit être corrigée en 30 jours, ou faire l'objet d'une exception écrite.)
 
 ### Corrigé attendu
 
@@ -1274,22 +1425,31 @@ Une équipe propose d'extraire le calcul des tarifs dans un <span class="term" d
 parce que le module est complexe et change souvent. « Quels éléments
 examines-tu avant de décider ? »
 
+Le produit est un monolithe Python : les modules `app.orders` et
+`app.billing` appellent le calcul des tarifs, `app.pricing`.
+
+**Ce qu'on me demande**, en 30 minutes, à l'oral : les éléments que
+j'examine, ma position de départ et les étapes jusqu'à une éventuelle
+extraction. Les questions que je pose sont au début du corrigé.
+
 ### Corrigé attendu
 
 #### Questions à poser
 
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
 -   Le module a-t-il un besoin indépendant de déploiement ou de mise à
-    l'échelle ?
+    l'échelle ? (Non : la charge du calcul suit celle des commandes.)
 -   A-t-il une frontière métier claire et des données dont il est
-    propriétaire ?
+    propriétaire ? (Plutôt oui : les grilles de tarifs ne servent qu'au calcul, mais `app.orders` et `app.billing` importent des fonctions internes du module.)
 -   Les changements fréquents sont-ils bloqués par le monolithe ou
-    simplement difficiles à tester ?
--   Quel est le besoin de disponibilité et de latence ?
+    simplement difficiles à tester ? (Difficiles à tester : un changement de tarif casse souvent un test ailleurs, alors que le monolithe se déploie plusieurs fois par jour.)
+-   Quel est le besoin de disponibilité et de latence ? (Le calcul est appelé à chaque affichage du panier et doit répondre en quelques millisecondes.)
 -   Quelles nouvelles défaillances réseau, politiques de retry et
-    contraintes de cohérence apparaîtraient ?
+    contraintes de cohérence apparaîtraient ? (Aucune aujourd'hui : l'appel reste dans le même processus.)
 -   L'équipe peut-elle opérer le service : observabilité, alertes,
-    astreinte, déploiement, sécurité ?
--   Quel est le coût de migration et le plan de retour arrière ?
+    astreinte, déploiement, sécurité ? (Pas encore : l'équipe n'a pas d'astreinte et n'opère aucun service seule.)
+-   Quel est le coût de migration et le plan de retour arrière ? (Pas chiffré ; l'équipe pensait à un trimestre, sans plan de retour arrière.)
 
 #### Position de départ
 
@@ -1358,6 +1518,22 @@ en être pleinement responsable.
 En revue de code, un développeur propose une abstraction générique
 complexe pour éviter quelques lignes dupliquées. La solution fonctionne,
 mais sera difficile à comprendre. « Comment réagis-tu ? »
+
+La MR remplace deux fonctions d'export CSV de six lignes (commandes et
+factures) par une classe `GenericExporter` à six paramètres.
+
+**Ce qu'on me demande**, en 20 minutes : le commentaire que j'écris dans
+la revue, l'alternative que je propose en Python, et comment j'en parle
+au développeur.
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « D'autres exports sont-ils prévus ? » (Aucun n'est planifié ; un export des remboursements est évoqué pour plus tard.)
+- « Les paramètres changent-ils d'un appelant à l'autre ? » (Seules la source et les colonnes changent ; `delimiter`, `header`, `date_format` et `encoding` ont la même valeur chez les deux.)
+- « La duplication a-t-elle déjà causé un bug ? » (Non.)
+- « Qui est le développeur ? » (Un développeur confirmé et motivé, qui a passé deux jours sur cette classe.)
 
 ### Corrigé attendu
 
@@ -1484,6 +1660,19 @@ jour où un export en aura réellement besoin.
 
 « Si tu es recruté comme Staff Engineer, que fais-tu pendant les trois
 premiers mois ? »
+
+**Ce qu'on me demande**, en 20 minutes, à l'oral : ce que je fais mois
+par mois, et ce que je livre à la fin de chaque mois.
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Combien d'équipes ? » (Huit équipes produit et une équipe plateforme.)
+- « Qu'attend mon manager ? » (Améliorer la livraison et la qualité entre les équipes, sans mandat plus précis.)
+- « Quels signaux existent déjà ? » (Les incidents, les pipelines GitLab et les tickets ; aucun tableau de bord commun.)
+- « Y a-t-il des irritants connus ? » (Toutes les équipes se plaignent des tests instables, mais personne ne les compte.)
+- « Des chantiers sont-ils en cours ? » (Oui, l'équipe plateforme migre la CI.)
 
 ### Corrigé attendu
 

@@ -34,18 +34,24 @@ A bike rental website has a form with a start date and an end date. Rules given 
 - the rental lasts from 1 to 14 days inclusive;
 - booking is at most 90 days in advance.
 
-I must list the test cases I would propose, and write the tests of the validation function.
+The rules live in the Python function `validate_booking(start, end, today)` of the `booking.rules` module. It returns the list of errors, empty when the period is valid, with these codes: `start_in_past`, `too_far_ahead`, `end_before_start`, `too_long`. Once validated and paid, the booking moves from draft to confirmed; it can then be cancelled before the start date, or end on the end date.
+
+**What I am asked for**, in 30 minutes:
+
+1. The list of test cases I would propose, with the technique that leads to each one.
+2. The pytest tests of `validate_booking`.
+3. What I would test on top of that, beyond the function.
 
 ### Worked answer
 
 #### 1. Questions to ask first
 
-- "1 to 14 days": does a rental from Monday to Monday last 7 or 8 days? Is the end date included?
-- "Not in the past": is today allowed? In which time zone is "today" computed?
-- What happens if the end date is before the start date?
-- Is the rule checked on the server side, and not only in the browser?
+The interviewer's answers are in parentheses: the worked answer relies on them.
 
-From here on, I assume the answer: the end date is included (from the 1st to the 1st = 1 day), today is allowed, the time zone is the agency's (Europe/Paris).
+- "1 to 14 days": does a rental from Monday to Monday last 7 or 8 days? Is the end date included? (The end date is included: from the 1st to the 1st is 1 day, and from Monday to the next Monday, 8 days.)
+- "Not in the past": is today allowed? In which time zone is "today" computed? (Today is allowed, and "today" is computed in the agency's time zone, Europe/Paris.)
+- What happens if the end date is before the start date? (The period is rejected with the `end_before_start` error.)
+- Is the rule checked on the server side, and not only in the browser? (The browser shows the errors, but the API also calls `validate_booking` before saving.)
 
 #### 2. Equivalence partitions
 
@@ -98,7 +104,7 @@ Forbidden transition: a cancelled booking that receives a payment must stay canc
 
 #### 6. The tests of the validation function
 
-I assume a function `validate_booking(start, end, today)` that returns an empty list of errors when the period is valid. The classic mistake is to let the function read the real date: the test passes today and breaks the day D+90 lands on another boundary.
+The function `validate_booking(start, end, today)` returns an empty list of errors when the period is valid. The classic mistake is to let the function read the real date: the test passes today and breaks the day D+90 lands on another boundary.
 
 ``` { .python .ex-bad title="Avoid" }
 from datetime import date, timedelta
@@ -180,7 +186,15 @@ Support forwards this message from a customer:
 
 > "Hello, I tried to pay for my order last night and it crashed. I tried again and now I have been charged twice! Your website is awful."
 
-Reproducing it on the test environment, I observe: on the payment page, clicking "Pay" twice quickly sends two `POST /payments` requests, and two payments are recorded for the same order. I must write the bug report.
+Reproducing it on the test environment, I observe: on the payment page, clicking "Pay" twice quickly sends two `POST /payments` requests, and two payments are recorded for the same order.
+
+My reproduction notes: integration environment, front 4.2.0, payments-service 2.7.1, Chrome 130 and Firefox 131. Account ada@example.test, test card 4242 4242 4242 4242, order 9812 for €40.00. 10 tries out of 10 give two payments when the two clicks are less than 300 ms apart. The two requests carry the X-Request-Ids a81f and a820. Two identical `POST /payments` requests sent with curl, without a browser, also create two payments, and reloading the page during the payment gives the same result.
+
+**What I am asked for**, in 20 minutes:
+
+1. The written bug report, ready to be created in the tracker.
+2. The severity I propose, and why.
+3. What I do on top of the report.
 
 ### Worked answer
 
@@ -257,7 +271,13 @@ The two axes do not always go together: a crash in an admin screen used once a y
 
 ### Statement
 
-This test fails about one time in five in CI, never locally. I must find the causes of flakiness and propose a fixed version.
+This test fails about one time in five in CI, never locally.
+
+**What I am asked for**, in 30 minutes, in TypeScript with Playwright:
+
+1. The causes of flakiness, line by line.
+2. A fixed version of the test.
+3. How I check that the fix holds.
 
 ``` { .typescript .ex-bad title="Avoid" }
 import { test, expect } from '@playwright/test';
@@ -275,6 +295,16 @@ test('search for a product and add it to the cart', async ({ page }) => {
   expect(count).toBe('1');
 });
 ```
+
+### Questions I ask first
+
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "Is the staging catalogue stable?" (No: it is shared with other teams who add and remove products every day, and results are sorted by popularity.)
+- "Can I create my own test data?" (Yes, the `POST /api/test/products` route creates a product, on every environment except production.)
+- "Does the Playwright config define a `baseURL`?" (Yes, one per environment, in `playwright.config.ts`.)
+- "Do the elements have roles or `data-testid`s?" (The search field has the label "Search", each result is an `<article>` with an "Add to cart" button, and the cart counter carries `data-testid="cart-count"`.)
+- "Do we have the trace of a CI failure?" (Yes, a single one, from the last failure, that nobody has opened yet.)
 
 ### Worked answer
 
@@ -348,11 +378,13 @@ If the 50 runs pass, the test can leave <span class="term" data-term="test-quara
 
 The `my-api` API exposes:
 
-- `POST /users`: creates a user. Body: `email` (required, unique), `name` (required, 1 to 50 characters). Response `201` with `id`, `email`, `name`.
+- `POST /users`: creates a user. Body: `email` (required, unique, email format), `name` (required, 1 to 50 characters). Response `201` with `id` (a UUID), `email`, `name`. An invalid body returns `422`, an email already taken `409`.
 - `GET /users/{id}`: returns the user, `404` if it does not exist.
-- Both routes require a token (`Authorization: Bearer ...`).
+- Both routes require a token (`Authorization: Bearer ...`) and return `401` without it. The token comes from `POST /auth/token` with a `client_id` and a `client_secret`.
 
-I must write a pytest suite: <span class="term" data-term="test-fixture">fixtures</span>, happy path, parametrized error cases, authentication.
+The base URL and the test client credentials are provided in the environment variables `API_BASE_URL`, `TEST_CLIENT_ID` and `TEST_CLIENT_SECRET`.
+
+**What I am asked for**, in 45 minutes, in Python with pytest and httpx: a test suite with its <span class="term" data-term="test-fixture">fixtures</span>, the happy path, parametrized error cases and authentication, then what I would add with more time.
 
 ### Worked answer
 
@@ -551,16 +583,22 @@ def test_routes_require_a_token(anonymous_api, method, path):
 
 ### Statement
 
-The team wants to know whether the catalogue API holds the expected Black Friday peak: 300 simultaneous users, who browse the product list, open a product page, and a third of them add a product to the cart. Target: 95% of requests under 400 ms, fewer than 1% errors. I must write the k6 script.
+The team wants to know whether the catalogue API holds the expected Black Friday peak: 300 simultaneous users, who browse the product list, open a product page, and a third of them add a product to the cart. Target: 95% of requests under 400 ms (600 ms for adding to the cart, which writes to the database), fewer than 1% errors.
+
+The useful routes, all protected by a `Bearer` token: `GET /products?page=1` (the list), `GET /products/{id}` (the product page, ids from 1 to 5,000), `POST /cart/items` (adding to the cart, response `201`).
+
+**What I am asked for**, in 30 minutes: the k6 script in JavaScript (load scenario and thresholds), the command that runs it, and what I look at in the result.
 
 ### Worked answer
 
 #### 1. Questions to ask first
 
-- On which environment? It must be sized like production, and the other teams must be warned.
-- Does the peak build up progressively or all at once at midnight?
-- Is one account per virtual user needed for the cart?
-- Who watches the server metrics during the test?
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- On which environment? It must be sized like production, and the other teams must be warned. (On `perf.my-api.example.test`, sized like production; I warn the other teams before starting.)
+- Does the peak build up progressively or all at once at midnight? (It builds up over a few minutes after midnight, then stays at its highest for about twenty minutes.)
+- Is one account per virtual user needed for the cart? (No, for this first test a single test token is enough, provided in the `TEST_TOKEN` variable.)
+- Who watches the server metrics during the test? (A developer from the catalogue team, on the API dashboard, for the whole test.)
 
 #### 2. The script
 
@@ -693,6 +731,17 @@ Here are eight test cases from a manual campaign. I have two weeks to automate. 
 7. The order confirmation email contains the right amount.
 8. The site displays correctly on an old browser used by 0.2% of visitors.
 
+**What I am asked for**, in 20 minutes, orally with a table: for each case, automate or not, at which level (unit, API, E2E) and why, then the order I tackle them in over the two weeks.
+
+### Questions I ask first
+
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "How often do we release?" (Once a week, and the manual campaign is replayed before each release.)
+- "Does the payment provider have a sandbox?" (Yes, with test cards that trigger the 3-D Secure window.)
+- "Will the dashboard keep changing?" (Yes, it is redone every sprint until the end of the quarter.)
+- "Am I alone on these two weeks?" (Yes for automation, but the developers already write unit tests and agree to add some.)
+
 ### Worked answer
 
 #### 1. The selection criteria
@@ -754,17 +803,22 @@ Duration     : 60 minutes, notes and screenshots as I go, 10-minute debrief
 
 ### Statement
 
-The team will build "the monthly subscription": a customer picks a coffee box delivered every month, paid automatically by card. They can pause, change box or cancel. The charge happens on the 1st of each month. I have 30 minutes to propose a test strategy.
+The team will build "the monthly subscription": a customer picks a coffee box delivered every month, paid automatically by card. They can pause, change box or cancel. The charge happens on the 1st of each month.
+
+**What I am asked for**, in 30 minutes, orally with a whiteboard: a test strategy, meaning the ranked risks, the tests at each level, the exit criteria and what I do not test.
 
 ### Worked answer
 
 #### 1. Questions (5 minutes)
 
-- What happens if the charge fails (expired card, insufficient funds)? How many retries?
-- Does a box change on the 30th apply to the next month?
-- Is a pause limited in time?
-- Which payment provider, and does it have a sandbox?
-- How many subscribers are expected at launch, and are they all charged at the same time on the 1st?
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- What happens if the charge fails (expired card, insufficient funds)? How many retries? (The subscription moves to "payment failed", three retries happen over six days, and no box ships until the month is paid.)
+- Does a box change on the 30th apply to the next month? (Yes, any change after the 25th applies to the next month; before the 25th, the price difference is prorated.)
+- Is a pause limited in time? (Yes, three months at most, with no charge during the pause.)
+- Which payment provider, and does it have a sandbox? (An external provider, with a sandbox that simulates card declines and delays.)
+- How many subscribers are expected at launch, and are they all charged at the same time on the 1st? (About 5,000, all charged by the same nightly job on the 1st.)
+- Are the subscription emails in scope? (Marketing emails are handled by another team, out of scope.)
 
 #### 2. The risks (10 minutes)
 
@@ -827,7 +881,9 @@ orders   (id, customer_id, total_cents, status, created_at)
 payments (id, order_id, amount_cents, status, created_at)
 ```
 
-I write the queries that find:
+Amounts are in cents. `orders.status` is `pending`, `paid` or `cancelled`; `payments.status` is `succeeded`, `failed` or `refunded`.
+
+**What I am asked for**, in 30 minutes: three SQL queries (PostgreSQL), then the precautions I take before running them in production. The queries find:
 
 1. orders with more than one successful payment;
 2. paid orders whose total of successful payments does not match the order amount;
@@ -919,7 +975,9 @@ If the database has a <span class="term" data-term="foreign-key">foreign key</sp
 
 ### Statement
 
-A colleague proposes this MR that adds tests for the function `apply_coupon(cart_total_cents, coupon)`. I must review it.
+A colleague proposes this MR that adds tests for the function `apply_coupon(cart_total_cents, coupon)`. The `shop.coupons` module also defines the `Coupon(code, percent_off, min_total_cents)` class, and `apply_coupon` raises `ValueError` for a negative total. The MR does not say what the rules of the `SUMMER` coupon are.
+
+**What I am asked for**, in 20 minutes: the problems ranked from most to least serious, a fixed version of the tests in Python, and two review comments written as I would post them.
 
 ``` { .python .ex-bad title="Avoid" }
 import time
@@ -1025,9 +1083,19 @@ It is 3 pm, the release of version 5.0 is planned for 6 pm. The situation:
 - critical E2E suite: 47 tests out of 48 pass; the failure is on "download a PDF invoice", flaky for two weeks;
 - two open bugs: a major one (sort by price is reversed in search, workaround: sort by relevance) and a minor one (typo in an email);
 - the new "pay in three instalments" feature was tested on the sandbox, but not the failures of the second or third charge;
-- rollback has not been tested since this version's database migration, which drops a column.
+- rollback has not been tested since this version's database migration, which drops the `orders.legacy_ref` column.
 
-What to recommend?
+**What I am asked for**, in 20 minutes: a go or no-go recommendation, written as the opinion I send to the PO, with the conditions that would allow a go.
+
+### Questions I ask first
+
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "Does the old version still read the dropped column?" (Yes, 4.x reads `orders.legacy_ref` every time an order is displayed.)
+- "Is pay in three instalments behind a flag?" (Yes, the `split-payment` flag, which can ship turned off.)
+- "When can the failures of the second and third charge be tested?" (Thursday at the earliest.)
+- "Do we have the trace of the last failure of the PDF invoice E2E?" (Yes, but nobody has looked at it yet.)
+- "Who decides, and when?" (The PO and the tech lead, at 4 pm; they expect my written opinion before that. The sort bug has a fix planned in 5.0.1.)
 
 ### Worked answer
 
@@ -1086,7 +1154,8 @@ The `split-payment` flag is only turned on once its exit criteria are ticked (pe
 
 ``` { .markdown .ex-illus title="Illustration" }
 - [ ] 2nd charge fails: the customer gets an email, the order
-      moves to "to settle", no box is sent for free.
+      moves to "to settle" and the customer can no longer pay in
+      three instalments until it is settled.
 - [ ] 3rd charge fails: same behaviour, tested separately.
 - [ ] Flag turned off in pre-production: one-off payment stays
       available and payments in progress are not lost.

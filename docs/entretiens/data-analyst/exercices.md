@@ -30,6 +30,11 @@ Les requêtes sont en SQL (PostgreSQL), les scripts en Python avec pandas, les d
 
 Deux tables. `source_trades` contient les transactions de `trade-store` éligibles au reporting EMIR ; `reported_trades` contient les déclarations envoyées au référentiel central, avec leur statut de retour (`ACK` ou `NACK`). Pour la journée du 2 juin 2026, je dois produire : les transactions absentes du rapport, les déclarations sans transaction source, les écarts de notionnel et de LEI de contrepartie, puis un total par catégorie.
 
+**Ce qu'on me demande**, en 30 minutes, en SQL (PostgreSQL) :
+
+1. La requête qui donne un statut par transaction (manquante, en trop, écart de notionnel, écart de LEI, ok), puis le total par statut.
+2. À l'oral, ce que je regarde ensuite pour chaque statut.
+
 ``` { .sql .ex-illus title="Illustration · les deux tables" }
 -- Exemple : la source de vérité, une ligne par transaction
 CREATE TABLE source_trades (
@@ -57,9 +62,11 @@ CREATE TABLE reported_trades (
 
 #### Questions que je pose d'abord
 
-- `trade_id` est-il unique dans `reported_trades` ? Une transaction peut-elle avoir été déclarée deux fois (une déclaration rejetée puis renvoyée) ?
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- `trade_id` est-il unique dans `reported_trades` ? Une transaction peut-elle avoir été déclarée deux fois (une déclaration rejetée puis renvoyée) ? (Non, il n'est pas unique : une déclaration rejetée en `NACK` puis renvoyée laisse deux lignes pour le même `trade_id`.)
 - Une déclaration en `NACK` compte-t-elle comme déclarée ? (Non : pour le régulateur, elle n'existe pas.)
-- Quelle tolérance sur le notionnel ? Les deux tables sont-elles dans la même devise ?
+- Quelle tolérance sur le notionnel ? Les deux tables sont-elles dans la même devise ? (Un centime. Les deux tables sont dans la devise de la transaction, la même des deux côtés.)
 
 #### 1. Vérifier la clé avant de joindre
 
@@ -163,6 +170,8 @@ en trop                3
 
 La table `trade_events` contient chaque événement de la vie d'un contrat : conclusion, modification, fin. Une transaction a donc plusieurs lignes. Je dois (a) obtenir l'état actuel de chaque transaction, (b) trouver les UTI utilisés par plus d'une transaction, une cause de rejet fréquente.
 
+**Ce qu'on me demande**, en 20 minutes, en SQL (PostgreSQL) : les deux requêtes, et le nombre de lignes que j'attends sur l'extrait, annoncé avant de les exécuter.
+
 ``` { .text .ex-illus title="Illustration · extrait de trade_events" }
 trade_id  version  event_ts             event   notional     uti
 T-1001    1        2026-06-01 10:02:11  NEWT    10 000 000   UTI-AAA-1001
@@ -176,8 +185,10 @@ T-1002    2        2026-06-04 08:00:00  TERM     5 000 000   UTI-AAA-1002
 
 #### Questions que je pose d'abord
 
-- La version est-elle toujours croissante, ou faut-il trier par horodatage ? Deux événements peuvent-ils avoir le même horodatage ?
-- Une transaction terminée (`TERM`) fait-elle partie de « l'état actuel » ?
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- La version est-elle toujours croissante, ou faut-il trier par horodatage ? Deux événements peuvent-ils avoir le même horodatage ? (La version croît toujours pour une transaction donnée ; deux événements peuvent partager un horodatage.)
+- Une transaction terminée (`TERM`) fait-elle partie de « l'état actuel » ? (Non : l'état actuel, c'est l'encours, une transaction terminée en sort.)
 
 #### 1. Ce qu'il ne faut pas faire
 
@@ -246,13 +257,22 @@ UTI-AAA-1002   2       T-1002, T-1003
 
 Le référentiel central rejette chaque jour une vingtaine de déclarations pour des champs mal remplis. On me donne un export CSV des déclarations du jour (`trade_id`, `counterparty_lei`, `currency`, `notional`, `trade_date`, `maturity_date`) et on me demande un script qui signale, avant l'envoi, chaque ligne en écart avec la règle qu'elle viole.
 
-Règles : LEI présent et valide ; devise dans une liste ISO autorisée ; notionnel strictement positif ; date d'échéance postérieure à la date de transaction.
+Règles : LEI présent et valide ; devise dans la liste autorisée (`EUR`, `USD`, `GBP`, `JPY`, `CHF`) ; notionnel strictement positif ; date d'échéance postérieure à la date de transaction. Les dates sont au format `AAAA-MM-JJ`, le fichier s'appelle `declarations.csv`.
+
+**Ce qu'on me demande**, en 30 minutes, en Python avec pandas :
+
+1. Le script qui produit une ligne par couple transaction et règle violée, dans `breaks.csv`.
+2. Un test qui prouve que chaque règle attrape son cas et laisse passer une ligne propre.
+3. À l'oral, ce qu'il faudrait ajouter pour la production.
 
 ### Corrigé attendu
 
 #### Questions que je pose d'abord
 
-- Le script bloque-t-il l'envoi, ou produit-il seulement une liste ? Qui reçoit la liste ?
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- Le script bloque-t-il l'envoi, ou produit-il seulement une liste ? Qui reçoit la liste ? (Seulement une liste, envoyée à l'équipe propriétaire de la donnée.)
+- « Valide », pour le LEI, c'est le format seul ou aussi la clé de contrôle ? (Le format et la clé de contrôle ; le statut actif ou expiré n'est pas demandé ici.)
 - Combien de lignes par jour ? (Quelques dizaines de milliers : pandas suffit.)
 - Une ligne peut-elle violer plusieurs règles ? (Oui : je veux toutes les règles violées, pas la première.)
 
@@ -380,11 +400,15 @@ def test_each_rule_catches_its_case() -> None:
 
 Lundi matin, le contrôle d'exactitude du notionnel EMIR (déclaré contre source) est rouge : 3 412 écarts, contre 0 à 5 d'habitude. Le recruteur me demande de raconter, à voix haute, ce que je fais dans la première heure, puis jusqu'à la clôture. Il répond à mes questions au fur et à mesure.
 
+**Ce qu'on me demande**, en 30 minutes, à l'oral : la première heure (qualifier, délimiter, trouver la cause et la vérifier), puis les actions jusqu'à la clôture. Je peux écrire des requêtes sur les tables `source_trades` et `reported_trades` de l'exercice 1 : le recruteur me donne leur résultat, la valeur d'une transaction à chaque étape de la chaîne (`trade-store`, enrichissement, mapping de `report-builder`, fichier envoyé) et l'historique des changements de la table de mapping quand je le demande.
+
 ### Corrigé attendu
 
 #### Questions que je pose d'abord
 
-- Depuis quand le contrôle est-il rouge ? (Réponse : depuis le 3 juin, il est passé de 4 à 180 écarts, puis environ 200 de plus chaque jour ; personne n'a regardé.)
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- Depuis quand le contrôle est-il rouge ? (Réponse : depuis le 3 juin, il est passé de 4 à environ 700 écarts, puis environ 700 de plus chaque jour ; personne n'a regardé.)
 - Les déclarations concernées ont-elles été acceptées par le référentiel ? (Oui, toutes en `ACK`.)
 - Y a-t-il eu des mises en production ou de nouveaux produits récemment ? (Je ne sais pas, à toi de chercher.)
 
@@ -395,7 +419,7 @@ quoi          notionnel déclaré différent de la source
 combien       3 412 déclarations
 depuis        le 2 juin (transactions), visible au contrôle du 3 juin
 déjà envoyé   oui, toutes acceptées (ACK)
-continue ?    oui, environ 200 de plus par jour
+continue ?    oui, environ 700 de plus par jour
 champ         clé pour le régulateur (taille de l'exposition)
 première      impact fort ; j'informe mon responsable maintenant, avant la cause
 ```
@@ -478,8 +502,11 @@ facteur    le contrôle était rouge depuis 5 jours et personne ne l'a lu : il n
 
 #### Questions que je pose d'abord
 
-- Quel outil reçoit la demande (un ticket, un document partagé) et y a-t-il un modèle imposé ?
-- Qui décide de la priorité côté IT ?
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- Quel outil reçoit la demande (un ticket, un document partagé) et y a-t-il un modèle imposé ? (Un ticket, sans modèle imposé ; je peux y joindre des fichiers.)
+- Qui décide de la priorité côté IT ? (grace, chaque semaine, entre toutes les demandes en attente, selon l'impact et l'échéance.)
+- L'anomalie a-t-elle déjà un numéro ? (Oui : A-1042 au registre des anomalies suivi par la conformité, qui est informée ; les 3 écarts `FXF-STD` sont ouverts à part sous A-1044.)
 
 #### 1. Ce qu'il ne faut pas faire
 
@@ -505,7 +532,7 @@ et liste complète jointes.
 
 ## Impact
 Le notionnel est un champ clé pour le régulateur. Les déclarations sont acceptées :
-l'historique devra être corrigé. Environ 200 déclarations fausses s'ajoutent chaque
+l'historique devra être corrigé. Environ 700 déclarations fausses s'ajoutent chaque
 jour. La conformité est informée (anomalie A-1042).
 
 ## Cause identifiée
@@ -532,7 +559,7 @@ Par l'équipe de contrôle, sur la journée du 3 juin complète, comparaison ava
 après ligne à ligne.
 
 ## Échéance souhaitée
-Point 1 avant le 12 juin (chaque jour ajoute environ 200 corrections).
+Point 1 avant le 12 juin (chaque jour ajoute environ 700 corrections).
 Point 2 avant le 30 juin.
 ```
 
@@ -554,12 +581,24 @@ Point 2 avant le 30 juin.
 
 Après l'exercice 4, le responsable demande un nouveau contrôle qui aurait détecté l'anomalie le premier jour, sans noyer l'équipe d'alertes. Je dois le concevoir (fiche), dire comment je le recette, et comment je décide de l'activer.
 
+Les déclarations du jour à envoyer sont dans la table `declarations_to_send` (`trade_id`, `action_type`, `notional`, `currency`) ; la source est `source_trades`, celle de l'exercice 1.
+
+**Ce qu'on me demande**, en 40 minutes :
+
+1. La fiche du contrôle.
+2. Sa requête, en SQL (PostgreSQL).
+3. Les cas de recette.
+4. Le critère qui décide de son activation.
+
 ### Corrigé attendu
 
 #### Questions que je pose d'abord
 
-- Combien de déclarations par jour, et quels écarts sont normaux (arrondis de change, valorisations) ?
-- Le contrôle peut-il bloquer l'envoi, ou seulement alerter ?
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- Combien de déclarations par jour, et quels écarts sont normaux (arrondis de change, valorisations) ? (Environ 12 500 par jour. Les deux montants sont dans la devise de la transaction, donc seul un arrondi d'un centime est normal ; les valorisations ne passent pas par ce contrôle.)
+- Quels types de déclaration partent chaque jour ? (Surtout `NEWT`, `MODI` et `CORR`, qui portent un notionnel ; les fins de contrat ne sont pas concernées ici.)
+- Le contrôle peut-il bloquer l'envoi, ou seulement alerter ? (Il peut retenir les lignes en écart, à condition de laisser partir les autres.)
 
 #### 1. La fiche du contrôle
 
@@ -623,7 +662,7 @@ La colonne `ratio` est dans la sortie parce qu'elle oriente tout de suite l'enqu
 
 ### Énoncé
 
-J'arrive dans l'équipe. Le stock contient 8 anomalies ouvertes, et le comité mensuel avec l'IT, le middle office et la conformité a lieu vendredi. Je dois classer les anomalies, dire ce que je présente au comité et comment je suivrai les actions.
+J'arrive dans l'équipe. Le stock contient 8 anomalies ouvertes, et le comité mensuel avec l'IT, le middle office et la conformité a lieu vendredi. Nous sommes le lundi 8 juin 2026, le comité se tient le vendredi 12 juin.
 
 | Id | Description | Lignes | Depuis | Déjà envoyé |
 |---|---|---|---|---|
@@ -636,12 +675,20 @@ J'arrive dans l'équipe. Le stock contient 8 anomalies ouvertes, et le comité m
 | A-7 | contrôle de complétude MMSR en échec le lundi seulement | 50 le lundi | 4 semaines | oui |
 | A-8 | faux positifs du contrôle des devises (code `CNH`) | 60 / jour | 2 mois | sans objet |
 
+**Ce qu'on me demande**, en 30 minutes :
+
+1. Le classement des 8 anomalies en trois niveaux de priorité, justifié.
+2. La page et le plan d'action que je présente au comité.
+3. Comment je suis les actions jusqu'à la clôture.
+
 ### Corrigé attendu
 
 #### Questions que je pose d'abord
 
-- La conformité a-t-elle déjà été informée pour certaines ? Y a-t-il des engagements pris auprès d'une autorité ?
-- Quelle capacité a l'IT ce mois-ci ?
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- La conformité a-t-elle déjà été informée pour certaines ? Y a-t-il des engagements pris auprès d'une autorité ? (Elle ne connaît que A-3 et A-6 ; aucun engagement n'est pris auprès d'une autorité.)
+- Quelle capacité a l'IT ce mois-ci ? (De quoi traiter deux gros sujets ; c'est au comité de choisir lesquels.)
 
 #### 1. Qualifier avec les six questions
 
@@ -671,7 +718,7 @@ Le volume ne décide pas : A-1 (8 000 lignes par jour) passe après A-2 (12 lign
 | Anomalie | Action | Propriétaire | Date | Clôture quand |
 |---|---|---|---|---|
 | A-5 | corriger la règle de sens dans le mapping, puis corriger 2 mois d'historique | IT `report-builder` | 20 juin | contrôle vert 5 jours, corrections en ACK |
-| A-5 | décider de la notification à l'autorité | conformité | 13 juin | décision écrite |
+| A-5 | décider de la notification à l'autorité | conformité | 15 juin | décision écrite |
 | A-2 | ajouter le nouveau système de prêt au sourcing SFTR, déclarer les 12 en rattrapage | IT et middle office | 16 juin | 12 déclarations en ACK, contrôle de complétude vert |
 | A-3 | relancer les 2 clients pour renouveler leur LEI | équipe des données client | 11 juin | NACK à zéro |
 

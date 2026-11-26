@@ -41,14 +41,26 @@ The <span class="term" data-term="hris">HRIS</span> of `acme.example` sends a <s
 }
 ```
 
-The HRIS signs the body with a shared key (header `X-Hris-Signature: sha256=...`) and resends the event until it gets a 2xx answer.
+A joiner has the same shape, with `"type": "joiner"` and, in `effective_at`, the first day at 9 a.m. The HRIS signs the body with a shared key (header `X-Hris-Signature: sha256=...`) and resends the event until it gets a 2xx answer.
+
+**What I am asked for**, in 45 minutes, in Python:
+
+1. The function that receives the raw body and the signature header, then creates, activates or deactivates the account through SCIM.
+2. The tests of the decision logic, with no network.
+3. What I answer the HRIS (HTTP code) in each case, and what I would add with more time.
+
+The web server around the function already exists: I only write the handler.
 
 ### Questions I ask first
 
-- "Can the HRIS send the same event twice, or out of order?" (almost always yes).
-- "Does a departure arrive in advance with a future date, or at the time of the departure?"
-- "What about groups: does the script manage them, or do identity provider rules compute them from the team?"
-- "Do contractors go through the HRIS?"
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "Can the HRIS send the same event twice, or out of order?" (Yes, it resends until it gets a 2xx, and a resend can arrive after the next event.)
+- "Does a departure arrive in advance with a future date, or at the time of the departure?" (Usually two to three weeks in advance, with the future date in `effective_at`. For a joiner, the account must be ready the evening before, not earlier.)
+- "Do we delete the account when someone leaves?" (No: security wants it kept deactivated for 90 days, for the history and the file transfer.)
+- "What about groups: does the script manage them, or do identity provider rules compute them from the team?" (Rules already exist in the identity provider, based on the `department` attribute.)
+- "Can the email address change?" (Yes, after a marriage or a corrected typo; only `employee_id` is stable.)
+- "Do contractors go through the HRIS?" (No, they are out of scope for this exercise.)
 
 ### Expected answer
 
@@ -407,13 +419,27 @@ def test_dry_run_changes_nothing() -> None:
 
 ### Statement
 
-Since Monday 9 a.m., nobody can log in to the expense tool `expenses.acme.example`: the page shows "SAML response invalid". All the other SSO applications work. I have the identity provider's console, the application's logs and ada's browser. I describe my approach, then handle two variants the interviewer adds afterwards.
+Since Monday 9 a.m., nobody can log in to the expense tool `expenses.acme.example`: the page shows "SAML response invalid". All the other SSO applications work. I have the identity provider's console, the application's logs and ada's browser. When I say where I look, the interviewer tells me what I read there.
+
+Then the interviewer adds two variants, each to be handled as a new incident:
+
+- **Variant A**: one login out of two fails, with the same message.
+- **Variant B**: everyone logs in, except ada.
+
+**What I am asked for**, in 30 minutes:
+
+1. My approach, out loud, from the first question to checking the fix.
+2. A small Python script that decodes the captured `SAMLResponse` value and prints the fields to compare.
+3. The cause and the fix for the starting case and for each variant, then what I put in place so it does not happen again.
 
 ### Questions I ask first
 
-- "Is everyone affected, or only some people? Since when exactly?"
-- "What changed this weekend: certificate, domain, application version, servers?"
-- "Does the application have several servers behind a load balancer?"
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "Is everyone affected, or only some people? Since when exactly?" (Everyone, from the first login on Monday at 9 a.m.; on Friday evening, everything worked.)
+- "What changed this weekend: certificate, domain, application version, servers?" (Nothing announced: no domain change, no new application version. For the identity provider, the console is available to me.)
+- "Does the application have several servers behind a load balancer?" (Yes, two servers, which receive logins in turn.)
+- "Which identifier does the identity provider send in `NameID`?" (The person's email address, as written in the directory.)
 
 ### Expected answer
 
@@ -546,13 +572,21 @@ The log says `User not found`. `NameID` is `Ada.Lovelace@acme.example` while the
 
 ### Statement
 
-An auditor asks for proof that every Mac at `acme.example` has an encrypted disk and an up-to-date macOS version. The same day, security asks how many devices still run a vulnerable version of Google Chrome, below 131 [example version]. The fleet has 420 Macs, with <span class="term" data-term="osquery">osquery</span> deployed through Fleet. I write the queries and the compliance policies.
+An auditor asks for proof that every Mac at `acme.example` has an encrypted disk and an up-to-date macOS version. The same day, security asks how many devices still run a vulnerable version of Google Chrome, below 131 [example version]. The fleet has 420 Macs, with <span class="term" data-term="osquery">osquery</span> deployed through Fleet. The Fleet configuration is already managed in Git.
+
+**What I am asked for**, in 30 minutes, in SQL for osquery:
+
+1. The queries that check disk encryption, the macOS version and the Chrome version.
+2. The Fleet compliance policies that carry these checks, in the repository's YAML file.
+3. The table I hand to the auditor, and what I do with non-compliant devices.
 
 ### Questions I ask first
 
-- "Is the whole fleet under osquery, and how do I know?" (I compare with the MDM and the purchase records).
-- "Which macOS version is the target, and from when is a device late?"
-- "Who reads the results, and what happens to a non-compliant device: alert, ticket, conditional access?"
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "Is the whole fleet under osquery, and how do I know?" (It should be, but nobody has checked; the MDM inventory and the purchase records are available for comparison.)
+- "Which macOS version is the target, and from when is a device late?" (macOS 15.6, the latest update validated by the team: a device below it is late. A device that has not answered for 7 days is counted separately.)
+- "Who reads the results, and what happens to a non-compliant device: alert, ticket, conditional access?" (The auditor wants a dated report, security wants the devices involved. The identity provider can already block access from a device that fails a critical Fleet policy.)
 
 ### Expected answer
 
@@ -662,13 +696,23 @@ Example figures. The four silent devices count as much as the non-compliant ones
 
 ### Statement
 
-ada joins `team-core` on Monday 7 December 2026. She lives 600 km from the office and will not come in for a month. I design everything that happens between her signature and the end of her first week, so that she is ready at 9 a.m. on day one, without anyone from support touching her laptop.
+ada joins `team-core` on Monday 7 December 2026. She lives 600 km from the office and will not come in for a month. I design everything that happens between her signature and the end of her first week, so that she is ready at 9 a.m. on day one, without anyone from support touching her laptop. Her laptop is a Mac, like the whole fleet, managed by the company's MDM.
+
+**What I am asked for**, in 30 minutes, orally with a whiteboard:
+
+1. The timeline, from the entry in the HRIS to the one-month review.
+2. The technical flow between the HRIS, the identity provider, the reseller, the MDM and the laptop.
+3. How ada logs in the first time without any secret travelling by email.
+4. The cases that break the promise, and how I measure that it is kept.
 
 ### Questions I ask first
 
-- "How many days before the start date does HR enter the hire in the HRIS?"
-- "Are laptops bought through a channel that ties them to the company automatically?"
-- "How does the person prove her identity the first time, without a password sent by email?"
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "How many days before the start date does HR enter the hire in the HRIS?" (Usually fifteen days before, but sometimes only three.)
+- "Are laptops bought through a channel that ties them to the company automatically?" (Yes: a reseller ties the serial numbers to `acme.example` in Apple Business Manager, linked to the MDM. A few laptops are still bought on consumer websites.)
+- "How does the person prove her identity the first time, without a password sent by email?" (Today, support sends an initial password to the personal address. The identity provider can issue a one-time temporary access code, and accepts passkeys.)
+- "Who is her manager, and how are her accesses decided?" (grace; ada will be a developer. Identity provider rules give the team's groups and applications from the `department` attribute.)
 
 ### Expected answer
 
@@ -756,13 +800,23 @@ Identity providers offer this kind of code (Entra ID's *Temporary Access Pass*, 
 
 ### Statement
 
-Apple releases a new major macOS version in mid-September. `acme.example` has 420 Macs managed by an MDM. Security wants the whole fleet on the new version before the end of the year; teams fear breaking their tools. I present the plan, the rings, and the success and stop criteria.
+Apple releases a new major macOS version in mid-September. `acme.example` has 420 Macs managed by an MDM. Security wants the whole fleet on the new version before the end of the year; teams fear breaking their tools.
+
+**What I am asked for**, in 30 minutes, orally with a document:
+
+1. The dated plan, from the release to the enforced deadline.
+2. The rings: who, how many devices, how long, and the stop criteria written beforehand.
+3. How I enforce the date on late devices, and what serves as my rollback.
+4. The success criteria I track.
 
 ### Questions I ask first
 
-- "Which tools are critical and depend on the system: EDR, ZTNA or VPN client, video tool, printer drivers, developer tools?"
-- "Can the MDM delay the update and enforce a date, and through which mechanism?"
-- "Are there periods to avoid (financial close, trade show)?"
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "Which tools are critical and depend on the system: EDR, ZTNA or VPN client, video tool, printer drivers, developer tools?" (An EDR, a ZTNA client, the video tool, the office printer driver, and Docker and compilers for developers.)
+- "Can the MDM delay the update and enforce a date, and through which mechanism?" (Yes: every Mac is supervised, and the MDM supports Apple's declarative management.)
+- "Are there periods to avoid (financial close, trade show)?" (Finance closes its books in the first days of each month: nothing must be forced on it during the close.)
+- "Who can try the new version first?" (The IT team, with its 10 Macs, and volunteers: each department can provide a few, 40 in total.)
 
 ### Expected answer
 
@@ -861,13 +915,22 @@ Example version number. The date falls on a weekday evening, never before a week
 
 ### Statement
 
-Tuesday, 2:10 a.m. The identity provider's alert reports a login to grace's account, an accountant, from another continent, 40 minutes after her last login from Lyon. The log shows twenty refused MFA notifications between 1:55 and 2:02, then one accepted. At 2:18, a rule in grace's mailbox forwards to an outside address every message containing "invoice". I am on call. I walk through the first hour, then what follows.
+Tuesday, 2:10 a.m. The identity provider's alert reports a login to grace's account, an accountant, from another continent, 40 minutes after her last login from Lyon. The log shows twenty refused MFA notifications between 1:55 and 2:02, then one accepted. At 2:18, a rule in grace's mailbox forwards to an outside address every message containing "invoice". I am on call. When I look at a log, the interviewer tells me what it shows.
+
+**What I am asked for**, in 45 minutes:
+
+1. The timeline of the first hour, out loud: what I do, and why in that order.
+2. A Python containment script, run on grace's account. An admin client `workplace` already exists: it wraps the APIs of the identity provider, the mail system, the audit logs and the ticketing tool.
+3. What I do not do, and what follows after the first hour.
 
 ### Questions I ask first
 
-- "Is there a runbook, and who is on call in security?"
-- "Do I have the rights to suspend the account and revoke sessions, or must I wake someone up?"
-- "How long are login and mail logs kept?"
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "Is there a runbook, and who is on call in security?" (A runbook exists, but nobody has ever rehearsed it. Security has an on-call person reachable by phone, who leads the investigation.)
+- "Do I have the rights to suspend the account and revoke sessions, or must I wake someone up?" (Yes, my admin role lets me suspend, revoke sessions, and remove MFA factors, OAuth consents and mailbox rules.)
+- "How long are login and mail logs kept?" (30 days for logins, 90 days for mail.)
+- "Which MFA does grace use, and how do I reach her?" (A notification to accept on her phone, like all of finance. Her phone number is in the directory.)
 
 ### Expected answer
 
@@ -983,13 +1046,28 @@ DELETE https://acme.okta.com/api/v1/users/00u5grace/sessions?oauthTokens=true
 
 ### Statement
 
-The IT team at `acme.example` (4 people, 380 employees) says it is overwhelmed. I have the CSV export of last quarter's tickets: identifier, date, category, handling minutes, reopened or not. I am asked which three automations to build first, and what they will bring.
+The IT team at `acme.example` (4 people, 380 employees) says it is overwhelmed. I have the CSV export of last quarter's tickets: identifier, date, category, handling minutes, reopened or not.
+
+``` { .text .ex-illus title="Illustration · first lines of the export" }
+ticket_id,created_at,category,handling_minutes,reopened
+T-10231,2026-07-01,application access,20,false
+T-10232,2026-07-01,employee onboarding,125,true
+T-10233,2026-07-02,MFA reset,,false
+```
+
+**What I am asked for**, in 45 minutes, in Python:
+
+1. A script that reads the export and ranks the categories. Once the script is written, the interviewer shows me the table it produces on the full export.
+2. The three automations I build first, with the reading of the table that justifies them.
+3. The estimated gain in hours per quarter, compared with the cost of each automation.
 
 ### Questions I ask first
 
-- "Are the categories reliable, or picked at random by employees?" (I reread a sample of 50 tickets).
-- "Is handling time entered, or computed between opening and closing?" (the second measures waiting, not work).
-- "What is already automated, and what costs the company outside support, like a person blocked for a day?"
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "Are the categories reliable, or picked at random by employees?" (Picked by the agent when closing the ticket: fairly reliable, but some overlap, and a few rows have none.)
+- "Is handling time entered, or computed between opening and closing?" (Entered by the agent when closing, in `handling_minutes`; it is missing on a few rows.)
+- "What is already automated, and what costs the company outside support, like a person blocked for a day?" (Nothing is automated: access, onboarding and hardware are done by hand. A person waiting for an access often stays blocked for half a day.)
 
 ### Expected answer
 
@@ -1119,11 +1197,20 @@ Over a 13-week quarter, the three automations give back about 194 hours per quar
 
 grace leaves `acme.example` on 30 November; her manager is ada. She uses about twenty applications: the office suite, the ticketing tool, the BI tool, and a survey tool bought with a card, without SSO, of which she is the only administrator. I design the departure process for all applications, not just for her, while keeping the data the team needs.
 
+**What I am asked for**, in 30 minutes:
+
+1. A classification of the applications by case, with what happens at departure for each.
+2. A Python function that builds the ordered offboarding plan from the inventory, and the plan it produces for grace.
+3. What happens to her files, her mailbox and her licences, and how I check that no active account remains.
+
 ### Questions I ask first
 
-- "Is there an inventory of applications, with SSO, SCIM and the owner for each?"
-- "What is the retention policy, and is a legal hold in progress?"
-- "Who receives the files and the mailbox: the manager, or a person designated by HR?"
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "Is there an inventory of applications, with SSO, SCIM and the owner for each?" (Yes, a spreadsheet kept by IT. The office suite and the ticketing tool have SSO and SCIM, the BI tool SSO only. The survey tool was added when it was found in the expenses.)
+- "What is the retention policy, and is a legal hold in progress?" (An account is kept 60 days after the departure, then archived and deleted. No legal hold covers grace, but the process must check it for every departure.)
+- "Who receives the files and the mailbox: the manager, or a person designated by HR?" (The manager, here ada. The policy limits mailbox access to a few weeks, because it may contain private or HR exchanges.)
+- "At what time must access be cut?" (On 30 November at 6 p.m., at the end of her last day.)
 
 ### Expected answer
 
@@ -1233,13 +1320,23 @@ D+60      archive then delete (grace@acme.example)
 
 ### Statement
 
-Okta groups and application assignments are created by hand in the console: nobody knows why `team-core` has access to the BI tool, and an administrator deleted a group by mistake last month. I propose moving team groups and their applications to Terraform, with a review that prevents an accidental deletion.
+Okta groups and application assignments are created by hand in the console: nobody knows why `team-core` has access to the BI tool, and an administrator deleted a group by mistake last month. I propose moving team groups and their applications to Terraform, with a review that prevents an accidental deletion. To start, two teams: `team-core` uses the expense tool (`expenses`) and the BI tool (`bi`); `team-data` uses the same, plus the data warehouse (`warehouse`).
+
+**What I am asked for**, in 45 minutes:
+
+1. The Terraform code: one group per team, its membership, and its applications.
+2. The CI pipeline that produces the plan in every merge request and applies it after review.
+3. The check that blocks an accidental deletion.
+4. How I take over the existing groups, and how I detect a change made by hand in the console.
 
 ### Questions I ask first
 
-- "Which HRIS attribute reaches the identity provider for the team?" (here `department`, fed by [exercise 1](#exercise-1-automating-joiners-and-leavers-from-the-hris)).
-- "Who must review an access change: the IT team alone, or the application owner too?"
-- "What about groups already created by hand: import them, or recreate them?"
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "Which HRIS attribute reaches the identity provider for the team?" (`department`, filled by the HRIS as in [exercise 1](#exercise-1-automating-joiners-and-leavers-from-the-hris).)
+- "Who must review an access change: the IT team alone, or the application owner too?" (The IT team reviews every change; the application owner must also review when their application changes.)
+- "What about groups already created by hand: import them, or recreate them?" (My call, but they carry the current access: no outage is acceptable during the takeover.)
+- "Where does the code live, and with which CI?" (In a GitLab project, with GitLab CI; Terraform 1.9 and the Okta provider.)
 
 ### Expected answer
 
@@ -1403,14 +1500,23 @@ Renaming a key in `local.teams` shows in the plan as a destruction followed by a
 
 ### Statement
 
-I join `acme.example`, 400 employees, everything on Google Workspace. The tenant was set up quickly six years ago: 9 super admins, 2-step verification "recommended" but not enforced, one OU per team (31 OUs), external sharing open to everyone, no rule on third-party apps, SPF published but neither DKIM nor DMARC, no Vault rule. My manager asks for a three-month plan that does not block the teams' work.
+I join `acme.example`, 400 employees, everything on Google Workspace. The tenant was set up quickly six years ago: 9 super admins, 2-step verification "recommended" but not enforced, one OU per team (31 OUs), external sharing open to everyone, no rule on third-party apps, SPF published but neither DKIM nor DMARC, no Vault rule. My manager asks for a three-month plan that does not block the teams' work. When I say what I measure, the interviewer gives me the figures.
+
+**What I am asked for**, in 30 minutes, orally with a document:
+
+1. What I measure before changing anything.
+2. The three-month plan, week by week, with the reason for the order.
+3. How I move DMARC to reject without blocking a legitimate sender.
+4. How I measure the result, and when I slow down.
 
 ### Questions I ask first
 
-- "Which tools send mail on behalf of the domain?" (the marketing email tool, payroll, customer support: nobody has the list).
-- "Which partners do we share documents with?" (an accounting firm, two agencies).
-- "Has legal set retention periods, and is there a dispute in progress?" (5 years for mail, no dispute).
-- "Which Google Workspace edition?" (it decides whether Vault, Context-Aware Access and the investigation tool are included).
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "Which tools send mail on behalf of the domain?" (The marketing email tool, the payroll platform, customer support; nobody has the full list.)
+- "Which partners do we share documents with?" (An accounting firm and two agencies.)
+- "Has legal set retention periods, and is there a dispute in progress?" (5 years for mail, and no dispute in progress.)
+- "Which Google Workspace edition?" (An edition that includes Vault.)
 
 ### Expected answer
 

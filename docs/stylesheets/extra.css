@@ -491,10 +491,15 @@
   font-weight: 600;
 }
 
-.md-typeset .grid.cards > ul > li > p:last-child a::after {
+.md-typeset .grid.cards > ul > li > p:last-child a:first-of-type::after {
   content: "";
   position: absolute;
   inset: 0;
+}
+
+.md-typeset .grid.cards > ul > li > p:last-child a:not(:first-of-type) {
+  position: relative;
+  z-index: 1;
 }
 
 .md-typeset .grid.cards > ul > li > p:last-child a .twemoji {

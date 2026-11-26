@@ -34,18 +34,24 @@ Un site de location de vélos propose un formulaire avec une date de début et u
 - la location dure de 1 à 14 jours inclus ;
 - la réservation se fait au plus 90 jours à l'avance.
 
-Je dois lister les cas de test que je proposerais, et écrire les tests de la fonction de validation.
+Les règles sont codées dans la fonction Python `validate_booking(start, end, today)` du module `booking.rules`. Elle renvoie la liste des erreurs, vide si la période est valide, avec ces codes : `start_in_past`, `too_far_ahead`, `end_before_start`, `too_long`. Une fois validée et payée, la réservation passe de brouillon à confirmée ; elle peut ensuite être annulée avant la date de début, ou se terminer à la date de fin.
+
+**Ce qu'on me demande**, en 30 minutes :
+
+1. La liste des cas de test que je proposerais, avec la technique qui mène à chacun.
+2. Les tests pytest de `validate_booking`.
+3. Ce que je testerais en plus, au-delà de la fonction.
 
 ### Corrigé attendu
 
 #### 1. Questions à poser d'abord
 
-- « 1 à 14 jours » : une location du lundi au lundi dure-t-elle 7 ou 8 jours ? La date de fin est-elle incluse ?
-- « Pas dans le passé » : aujourd'hui est-il autorisé ? Dans quel fuseau horaire est calculé « aujourd'hui » ?
-- Que se passe-t-il si la date de fin est avant la date de début ?
-- La règle est-elle vérifiée côté serveur, et pas seulement dans le navigateur ?
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
 
-Pour la suite, je suppose la réponse : la date de fin est incluse (du 1er au 1er = 1 jour), aujourd'hui est autorisé, le fuseau est celui de l'agence (Europe/Paris).
+- « 1 à 14 jours » : une location du lundi au lundi dure-t-elle 7 ou 8 jours ? La date de fin est-elle incluse ? (La date de fin est incluse : du 1er au 1er, c'est 1 jour, et du lundi au lundi suivant, 8 jours.)
+- « Pas dans le passé » : aujourd'hui est-il autorisé ? Dans quel fuseau horaire est calculé « aujourd'hui » ? (Aujourd'hui est autorisé, et « aujourd'hui » se calcule dans le fuseau de l'agence, Europe/Paris.)
+- Que se passe-t-il si la date de fin est avant la date de début ? (La période est refusée avec l'erreur `end_before_start`.)
+- La règle est-elle vérifiée côté serveur, et pas seulement dans le navigateur ? (Le navigateur affiche les erreurs, mais l'API appelle aussi `validate_booking` avant d'enregistrer.)
 
 #### 2. Partitions d'équivalence
 
@@ -98,7 +104,7 @@ Transition interdite : une réservation annulée qui reçoit un paiement doit re
 
 #### 6. Les tests de la fonction de validation
 
-Je suppose une fonction `validate_booking(start, end, today)` qui renvoie une liste d'erreurs vide si la période est valide. L'erreur classique est de laisser la fonction lire la date réelle : le test passe aujourd'hui et casse le jour où J+90 tombe sur une autre frontière.
+La fonction `validate_booking(start, end, today)` renvoie une liste d'erreurs vide si la période est valide. L'erreur classique est de laisser la fonction lire la date réelle : le test passe aujourd'hui et casse le jour où J+90 tombe sur une autre frontière.
 
 ``` { .python .ex-bad title="À éviter" }
 from datetime import date, timedelta
@@ -180,7 +186,15 @@ Le support transmet ce message d'un client :
 
 > « Bonjour, j'ai voulu payer ma commande hier soir et ça a planté. J'ai réessayé et maintenant j'ai été débité deux fois ! Votre site est nul. »
 
-En le reproduisant sur l'environnement de test, j'observe : sur la page de paiement, si on clique deux fois rapidement sur « Payer », deux requêtes `POST /payments` partent, et deux paiements sont enregistrés pour la même commande. Je dois rédiger le rapport de bug.
+En le reproduisant sur l'environnement de test, j'observe : sur la page de paiement, si on clique deux fois rapidement sur « Payer », deux requêtes `POST /payments` partent, et deux paiements sont enregistrés pour la même commande.
+
+Mes notes de reproduction : environnement d'intégration, front 4.2.0, payments-service 2.7.1, Chrome 130 et Firefox 131. Compte ada@example.test, carte de test 4242 4242 4242 4242, commande 9812 de 40,00 €. 10 essais sur 10 donnent deux paiements quand les deux clics ont moins de 300 ms d'écart. Les deux requêtes portent les X-Request-Id a81f et a820. Deux requêtes `POST /payments` identiques envoyées avec curl, sans navigateur, créent aussi deux paiements, et recharger la page pendant le paiement donne le même résultat.
+
+**Ce qu'on me demande**, en 20 minutes :
+
+1. Le rapport de bug écrit, prêt à être créé dans l'outil de suivi.
+2. La sévérité que je propose, et pourquoi.
+3. Ce que je fais en plus du rapport.
 
 ### Corrigé attendu
 
@@ -257,7 +271,13 @@ Les deux axes ne vont pas toujours ensemble : un plantage dans un écran d'admin
 
 ### Énoncé
 
-Ce test échoue environ une fois sur cinq en CI, jamais en local. Je dois trouver les causes d'instabilité et proposer une version corrigée.
+Ce test échoue environ une fois sur cinq en CI, jamais en local.
+
+**Ce qu'on me demande**, en 30 minutes, en TypeScript avec Playwright :
+
+1. Les causes d'instabilité, ligne par ligne.
+2. Une version corrigée du test.
+3. Comment je vérifie que la correction tient.
 
 ``` { .typescript .ex-bad title="À éviter" }
 import { test, expect } from '@playwright/test';
@@ -275,6 +295,16 @@ test('rechercher un produit et l\'ajouter au panier', async ({ page }) => {
   expect(count).toBe('1');
 });
 ```
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Le catalogue de staging est-il stable ? » (Non : il est partagé avec d'autres équipes qui ajoutent et retirent des produits chaque jour, et les résultats sont triés par popularité.)
+- « Puis-je créer mes propres données de test ? » (Oui, la route `POST /api/test/products` crée un produit, sur tous les environnements sauf la production.)
+- « La configuration Playwright définit-elle une `baseURL` ? » (Oui, une par environnement, dans `playwright.config.ts`.)
+- « Les éléments ont-ils des rôles ou des `data-testid` ? » (Le champ de recherche a le libellé « Rechercher », chaque résultat est un `<article>` avec un bouton « Ajouter au panier », et le compteur du panier porte `data-testid="cart-count"`.)
+- « A-t-on la trace d'un échec en CI ? » (Oui, une seule, celle du dernier échec, que personne n'a encore ouverte.)
 
 ### Corrigé attendu
 
@@ -348,11 +378,13 @@ Si les 50 exécutions passent, le test peut sortir de <span class="term" data-te
 
 L'API `my-api` expose :
 
-- `POST /users` : crée un utilisateur. Corps : `email` (obligatoire, unique), `name` (obligatoire, 1 à 50 caractères). Réponse `201` avec `id`, `email`, `name`.
+- `POST /users` : crée un utilisateur. Corps : `email` (obligatoire, unique, au format e-mail), `name` (obligatoire, 1 à 50 caractères). Réponse `201` avec `id` (un UUID), `email`, `name`. Un corps invalide renvoie `422`, un e-mail déjà pris `409`.
 - `GET /users/{id}` : renvoie l'utilisateur, `404` s'il n'existe pas.
-- Les deux routes demandent un jeton (`Authorization: Bearer ...`).
+- Les deux routes demandent un jeton (`Authorization: Bearer ...`) et renvoient `401` sans lui. Le jeton s'obtient par `POST /auth/token` avec un `client_id` et un `client_secret`.
 
-Je dois écrire une suite pytest : <span class="term" data-term="test-fixture">fixtures</span>, cas nominal, cas d'erreur paramétrés, authentification.
+L'URL de base et les identifiants du client de test sont fournis dans les variables d'environnement `API_BASE_URL`, `TEST_CLIENT_ID` et `TEST_CLIENT_SECRET`.
+
+**Ce qu'on me demande**, en 45 minutes, en Python avec pytest et httpx : une suite de tests avec ses <span class="term" data-term="test-fixture">fixtures</span>, le cas nominal, les cas d'erreur paramétrés et l'authentification, puis ce que j'ajouterais avec plus de temps.
 
 ### Corrigé attendu
 
@@ -551,16 +583,22 @@ def test_routes_require_a_token(anonymous_api, method, path):
 
 ### Énoncé
 
-L'équipe veut savoir si l'API de catalogue tient le pic attendu du Black Friday : 300 utilisateurs simultanés, qui consultent la liste des produits, ouvrent une fiche, et pour un tiers d'entre eux ajoutent un produit au panier. Objectif : 95 % des requêtes en moins de 400 ms, moins de 1 % d'erreurs. Je dois écrire le script k6.
+L'équipe veut savoir si l'API de catalogue tient le pic attendu du Black Friday : 300 utilisateurs simultanés, qui consultent la liste des produits, ouvrent une fiche, et pour un tiers d'entre eux ajoutent un produit au panier. Objectif : 95 % des requêtes en moins de 400 ms (600 ms pour l'ajout au panier, qui écrit en base), moins de 1 % d'erreurs.
+
+Les routes utiles, toutes protégées par un jeton `Bearer` : `GET /products?page=1` (la liste), `GET /products/{id}` (la fiche, identifiants de 1 à 5 000), `POST /cart/items` (l'ajout au panier, réponse `201`).
+
+**Ce qu'on me demande**, en 30 minutes : le script k6 en JavaScript (scénario de charge et seuils), la commande qui le lance, et ce que je regarde dans le résultat.
 
 ### Corrigé attendu
 
 #### 1. Questions à poser d'abord
 
-- Sur quel environnement ? Il doit être dimensionné comme la production, et les autres équipes doivent être prévenues.
-- Le pic arrive-t-il progressivement ou d'un coup à minuit ?
-- Faut-il un compte par utilisateur virtuel pour le panier ?
-- Qui regarde les métriques serveur pendant le test ?
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- Sur quel environnement ? Il doit être dimensionné comme la production, et les autres équipes doivent être prévenues. (Sur `perf.my-api.example.test`, dimensionné comme la production ; je préviens les autres équipes avant de lancer.)
+- Le pic arrive-t-il progressivement ou d'un coup à minuit ? (Il monte en quelques minutes après minuit, puis reste au plus haut une vingtaine de minutes.)
+- Faut-il un compte par utilisateur virtuel pour le panier ? (Non, pour ce premier test un seul jeton de test suffit, fourni dans la variable `TEST_TOKEN`.)
+- Qui regarde les métriques serveur pendant le test ? (Un développeur de l'équipe catalogue, sur le tableau de bord de l'API, pendant toute la durée du test.)
 
 #### 2. Le script
 
@@ -693,6 +731,17 @@ Voici huit cas de test d'une campagne manuelle. J'ai deux semaines pour automati
 7. L'e-mail de confirmation de commande contient le bon montant.
 8. Le site s'affiche correctement sur un vieux navigateur utilisé par 0,2 % des visiteurs.
 
+**Ce qu'on me demande**, en 20 minutes, à l'oral avec un tableau : pour chaque cas, automatiser ou non, à quel niveau (unitaire, API, E2E) et pourquoi, puis l'ordre dans lequel je m'y prends sur les deux semaines.
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Quel est le rythme des releases ? » (Une par semaine, et la campagne manuelle est rejouée avant chacune.)
+- « Le prestataire de paiement a-t-il un bac à sable ? » (Oui, avec des cartes de test qui déclenchent la fenêtre 3-D Secure.)
+- « Le tableau de bord va-t-il encore changer ? » (Oui, il est refait à chaque sprint jusqu'à la fin du trimestre.)
+- « Suis-je seul sur ces deux semaines ? » (Oui pour l'automatisation, mais les développeurs écrivent déjà des tests unitaires et acceptent d'en ajouter.)
+
 ### Corrigé attendu
 
 #### 1. Les critères de choix
@@ -754,17 +803,22 @@ Durée         : 60 minutes, notes et captures au fil de l'eau, bilan de 10 minu
 
 ### Énoncé
 
-L'équipe va développer « l'abonnement mensuel » : un client choisit une box de café livrée chaque mois, payée automatiquement par carte. Il peut mettre en pause, changer de box ou résilier. Le prélèvement a lieu le 1er de chaque mois. J'ai 30 minutes pour proposer une stratégie de test.
+L'équipe va développer « l'abonnement mensuel » : un client choisit une box de café livrée chaque mois, payée automatiquement par carte. Il peut mettre en pause, changer de box ou résilier. Le prélèvement a lieu le 1er de chaque mois.
+
+**Ce qu'on me demande**, en 30 minutes, à l'oral avec un tableau blanc : une stratégie de test, c'est-à-dire les risques classés, les tests à chaque niveau, les critères de sortie et ce que je ne teste pas.
 
 ### Corrigé attendu
 
 #### 1. Questions (5 minutes)
 
-- Que se passe-t-il si le prélèvement échoue (carte expirée, fonds insuffisants) ? Combien de nouvelles tentatives ?
-- Un changement de box le 30 du mois s'applique-t-il au mois suivant ?
-- Une pause est-elle limitée dans le temps ?
-- Quel prestataire de paiement, et a-t-il un bac à sable ?
-- Combien d'abonnés prévus au lancement, et tous prélevés en même temps le 1er ?
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- Que se passe-t-il si le prélèvement échoue (carte expirée, fonds insuffisants) ? Combien de nouvelles tentatives ? (L'abonnement passe « en échec de paiement », trois nouvelles tentatives sont faites sur six jours, et aucune box ne part tant que le mois n'est pas payé.)
+- Un changement de box le 30 du mois s'applique-t-il au mois suivant ? (Oui, tout changement après le 25 s'applique au mois suivant ; avant le 25, la différence de prix est calculée au prorata.)
+- Une pause est-elle limitée dans le temps ? (Oui, trois mois au plus, sans prélèvement pendant la pause.)
+- Quel prestataire de paiement, et a-t-il un bac à sable ? (Un prestataire externe, avec un bac à sable qui simule les refus de carte et les délais.)
+- Combien d'abonnés prévus au lancement, et tous prélevés en même temps le 1er ? (Environ 5 000, tous prélevés par un même job de nuit le 1er.)
+- Les e-mails liés à l'abonnement sont-ils dans le périmètre ? (Les e-mails marketing sont gérés par une autre équipe, hors périmètre.)
 
 #### 2. Les risques (10 minutes)
 
@@ -827,7 +881,9 @@ orders   (id, customer_id, total_cents, status, created_at)
 payments (id, order_id, amount_cents, status, created_at)
 ```
 
-J'écris les requêtes qui trouvent :
+Les montants sont en centimes. `orders.status` vaut `pending`, `paid` ou `cancelled` ; `payments.status` vaut `succeeded`, `failed` ou `refunded`.
+
+**Ce qu'on me demande**, en 30 minutes : trois requêtes SQL (PostgreSQL), puis les précautions que je prends avant de les lancer en production. Les requêtes trouvent :
 
 1. les commandes avec plus d'un paiement réussi ;
 2. les commandes payées dont le total des paiements réussis ne correspond pas au montant de la commande ;
@@ -919,7 +975,9 @@ Si la base a une <span class="term" data-term="foreign-key">clé étrangère</sp
 
 ### Énoncé
 
-Un collègue propose cette MR qui ajoute des tests pour la fonction `apply_coupon(cart_total_cents, coupon)`. Je dois faire la revue.
+Un collègue propose cette MR qui ajoute des tests pour la fonction `apply_coupon(cart_total_cents, coupon)`. Le module `shop.coupons` définit aussi la classe `Coupon(code, percent_off, min_total_cents)`, et `apply_coupon` lève `ValueError` pour un total négatif. La MR ne dit pas quelles sont les règles du coupon `SUMMER`.
+
+**Ce qu'on me demande**, en 20 minutes : les problèmes classés du plus grave au moins grave, une version corrigée des tests en Python, et deux commentaires de revue rédigés comme je les posterais.
 
 ``` { .python .ex-bad title="À éviter" }
 import time
@@ -1025,9 +1083,19 @@ Il est 15 h, la mise en production de la version 5.0 est prévue à 18 h. La sit
 - suite E2E critique : 47 tests sur 48 passent ; l'échec porte sur « télécharger une facture PDF », instable depuis deux semaines ;
 - deux bugs ouverts : un majeur (le tri par prix est inversé dans la recherche, contournement : tri par pertinence) et un mineur (faute d'orthographe dans un e-mail) ;
 - la nouvelle fonctionnalité de « paiement en trois fois » a été testée sur le bac à sable, mais pas les échecs du deuxième ou du troisième prélèvement ;
-- le retour arrière n'a pas été testé depuis la migration de base de données de cette version, qui supprime une colonne.
+- le retour arrière n'a pas été testé depuis la migration de base de données de cette version, qui supprime la colonne `orders.legacy_ref`.
 
-Que recommander ?
+**Ce qu'on me demande**, en 20 minutes : une recommandation go ou no-go, rédigée comme l'avis écrit que j'envoie au PO, avec les conditions qui permettraient de passer au go.
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « L'ancienne version lit-elle encore la colonne supprimée ? » (Oui, la 4.x lit `orders.legacy_ref` à chaque affichage d'une commande.)
+- « Le paiement en trois fois est-il derrière un flag ? » (Oui, le flag `split-payment`, qu'on peut livrer désactivé.)
+- « Quand les échecs du deuxième et du troisième prélèvement peuvent-ils être testés ? » (Jeudi au plus tôt.)
+- « A-t-on la trace du dernier échec de l'E2E facture PDF ? » (Oui, mais personne ne l'a encore regardée.)
+- « Qui décide, et quand ? » (Le PO et le responsable technique, à 16 h ; ils attendent mon avis écrit avant. Le bug de tri a un correctif prévu en 5.0.1.)
 
 ### Corrigé attendu
 
@@ -1086,7 +1154,8 @@ Le flag `split-payment` ne s'active qu'une fois ses critères de sortie cochés 
 
 ``` { .markdown .ex-illus title="Illustration" }
 - [ ] Échec du 2e prélèvement : le client reçoit un e-mail, la commande
-      passe en « à régulariser », aucune box n'est envoyée gratuitement.
+      passe en « à régulariser » et le client ne peut plus payer en
+      trois fois tant qu'elle n'est pas réglée.
 - [ ] Échec du 3e prélèvement : même comportement, testé séparément.
 - [ ] Flag coupé en pré-production : le paiement comptant reste
       disponible et les paiements en cours ne sont pas perdus.

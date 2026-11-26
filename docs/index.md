@@ -401,7 +401,7 @@ Pour chaque métier, les questions posées avec une piste de réponse et des lie
 
     Décisions d'architecture, influence sans autorité, qualité à l'échelle de plusieurs équipes, incidents, mesure de l'ingénierie, coaching.
 
-    *:material-calendar-check: Mis à jour le 17/11/2026*
+    *:material-calendar-check: Mis à jour le 26/11/2026*
 
     [:octicons-arrow-right-24: Questions](entretiens/staff-engineer/questions.md) · [:octicons-arrow-right-24: Exercices](entretiens/staff-engineer/exercices.md)
 
@@ -411,7 +411,7 @@ Pour chaque métier, les questions posées avec une piste de réponse et des lie
 
     Plateforme comme produit, mesure de la productivité, boucles interne et externe, golden paths, portail, migrations, assistants de code IA.
 
-    *:material-calendar-check: Mis à jour le 17/11/2026*
+    *:material-calendar-check: Mis à jour le 26/11/2026*
 
     [:octicons-arrow-right-24: Questions](entretiens/devx-engineer/questions.md) · [:octicons-arrow-right-24: Exercices](entretiens/devx-engineer/exercices.md)
 
@@ -421,7 +421,7 @@ Pour chaque métier, les questions posées avec une piste de réponse et des lie
 
     Stratégie par les risques, conception de tests, exploratoire, automatisation, API, contrat et performance, CI, accessibilité, go/no-go.
 
-    *:material-calendar-check: Mis à jour le 19/11/2026*
+    *:material-calendar-check: Mis à jour le 26/11/2026*
 
     [:octicons-arrow-right-24: Questions](entretiens/qa-engineer/questions.md) · [:octicons-arrow-right-24: Exercices](entretiens/qa-engineer/exercices.md)
 
@@ -431,7 +431,7 @@ Pour chaque métier, les questions posées avec une piste de réponse et des lie
 
     Code lisible, tests, refactoring, revue et Git, API et bases, concurrence et cache, sécurité et production, conception de système.
 
-    *:material-calendar-check: Mis à jour le 19/11/2026*
+    *:material-calendar-check: Mis à jour le 26/11/2026*
 
     [:octicons-arrow-right-24: Questions](entretiens/software-engineer/questions.md) · [:octicons-arrow-right-24: Exercices](entretiens/software-engineer/exercices.md)
 
@@ -441,7 +441,7 @@ Pour chaque métier, les questions posées avec une piste de réponse et des lie
 
     Attributs de qualité, styles et découpage, systèmes distribués, intégration, fiabilité, sécurité, coûts, modernisation, ADR et C4.
 
-    *:material-calendar-check: Mis à jour le 17/11/2026*
+    *:material-calendar-check: Mis à jour le 26/11/2026*
 
     [:octicons-arrow-right-24: Questions](entretiens/software-architect/questions.md) · [:octicons-arrow-right-24: Exercices](entretiens/software-architect/exercices.md)
 
@@ -451,7 +451,7 @@ Pour chaque métier, les questions posées avec une piste de réponse et des lie
 
     Identité et SSO, SCIM, arrivées et départs, MDM et zero-touch, sécurité des postes, workplace as code, Google Workspace et durcissement du tenant, SaaS et Slack, ITSM et support N3, compte compromis.
 
-    *:material-calendar-check: Mis à jour le 23/11/2026*
+    *:material-calendar-check: Mis à jour le 26/11/2026*
 
     [:octicons-arrow-right-24: Questions](entretiens/workplace-engineer/questions.md) · [:octicons-arrow-right-24: Exercices](entretiens/workplace-engineer/exercices.md)
 
@@ -461,7 +461,7 @@ Pour chaque métier, les questions posées avec une piste de réponse et des lie
 
     Product sense, discovery, priorisation et feuille de route, métriques et A/B tests, exécution avec l'ingénierie, stratégie et estimation, parties prenantes.
 
-    *:material-calendar-check: Mis à jour le 19/11/2026*
+    *:material-calendar-check: Mis à jour le 26/11/2026*
 
     [:octicons-arrow-right-24: Questions](entretiens/product-manager/questions.md) · [:octicons-arrow-right-24: Exercices](entretiens/product-manager/exercices.md)
 
@@ -471,7 +471,7 @@ Pour chaque métier, les questions posées avec une piste de réponse et des lie
 
     SQL de réconciliation, dimensions de la qualité, conception de contrôles, investigation d'anomalies et cause racine, reporting réglementaire, pandas, expression de besoin et recette, parties prenantes.
 
-    *:material-calendar-check: Mis à jour le 23/11/2026*
+    *:material-calendar-check: Mis à jour le 26/11/2026*
 
     [:octicons-arrow-right-24: Questions](entretiens/data-analyst/questions.md) · [:octicons-arrow-right-24: Exercices](entretiens/data-analyst/exercices.md)
 

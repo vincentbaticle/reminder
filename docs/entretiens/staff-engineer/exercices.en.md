@@ -44,6 +44,18 @@ function getUser(PDO $db, $id) {
 "Identify the problems, propose a fixed version and explain what you
 would check in the tests."
 
+The `users` table also holds `password_hash` and internal columns;
+the caller only needs `id`, `email` and `display_name`. No contract is
+documented: it is up to me to propose what the function returns when
+the user does not exist.
+
+**What I am asked for**, in 20 minutes, in PHP (or in Python if I
+prefer):
+
+1. The list of problems, from the most to the least serious.
+2. A fixed version of the function.
+3. The tests I would write, and what I would do beyond this function.
+
 ### Expected answer
 
 #### Problems to point out
@@ -197,6 +209,24 @@ total, decrements the stock and requests a payment. The teams complain
 that the test suite is slow and flaky. "Propose a test
 strategy."
 
+The API is written in PHP and tested with PHPUnit.
+
+**What I am asked for**, in 30 minutes, spoken with a whiteboard:
+
+1. The critical scenarios and the test level of each one.
+2. An example unit test in PHP on a calculation rule.
+3. What I do about flakiness, and how I measure success.
+
+### Questions I ask first
+
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "Slow and flaky: how much?" (The suite takes 40 minutes, and about 1 run in 5 fails with no code change.)
+- "What do the tests look like today?" (Almost all go through the full API, with a database shared between tests and the real payment provider in test mode. There are few unit tests.)
+- "Are stock and payment in the same service?" (Stock is in the API's database; payment goes through an external provider.)
+- "Can the client resend the same request?" (Yes, and the API already accepts an idempotency key.)
+- "Is there a duration target?" (No, it is up to me to propose one.)
+
 ### Expected answer
 
 #### 1. Put numbers on the problem
@@ -333,6 +363,26 @@ executed line does not guarantee a meaningful assertion.
 The GitLab pipeline takes 25 minutes. Developers often wait for
 the result before merging an <span class="term" data-term="merge-request">MR</span>. "Propose a gradual evolution."
 
+The repository is a PHP application (Composer, PHPUnit) split into
+several modules, and the Docker image is built at the end of the
+pipeline.
+
+**What I am asked for**, in 30 minutes, spoken:
+
+1. What I measure before touching the pipeline.
+2. A step-by-step plan, with an example `.gitlab-ci.yml`.
+3. What I refuse to do, and how I judge that an improvement worked.
+
+### Questions I ask first
+
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "Where do the 25 minutes go?" (Nobody has measured job by job. At a glance, each job reinstalls the dependencies, and the integration tests are the longest.)
+- "How is the pipeline organized?" (With stages only, no `needs` and no cache. A new commit on the MR does not cancel the previous pipeline.)
+- "Does every MR run everything?" (Yes: an MR that only touches the documentation also runs the integration tests of every module.)
+- "Are there flaky tests?" (Yes, developers often rerun a red job until it turns green.)
+- "Can we remove checks?" (No: the security team wants to keep all current checks before production.)
+
 ### Expected answer
 
 #### Step 1: measure before reorganizing
@@ -467,6 +517,23 @@ the real repository.
 A mobile client can retry a `POST /orders` request after a
 <span class="term" data-term="timeout">timeout</span>. Sometimes two orders are created. "How do you fix the
 problem?"
+
+**What I am asked for**, in 45 minutes:
+
+1. The API contract: headers and response code in each case.
+2. The data model and the processing, in pseudo-code or code (PHP or
+   Python).
+3. The must-have tests.
+
+### Questions I ask first
+
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "Is the client authenticated?" (Yes, each request carries the customer's identifier, `customer_id`.)
+- "Can we change the mobile app?" (Yes, the next version can send a new header and keep its value between two attempts.)
+- "Can two identical requests arrive at the same time?" (Yes: several API instances run behind a load balancer, and the app sometimes retries before the first request has finished.)
+- "Where do the order and the payment live?" (The order is in a relational database; payment goes through an external provider.)
+- "How long does the app keep retrying?" (A few minutes at most, then it shows an error.)
 
 ### Expected answer
 
@@ -727,6 +794,19 @@ deliveries. It wants to transfer quality activities to the
 development teams and remove the central check. "How do you approach
 the problem as a Staff Engineer?"
 
+**What I am asked for**, in 30 minutes, spoken: my approach, the data
+I ask for, the experiment I propose and how I measure the result.
+
+### Questions I ask first
+
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "What is management basing this on?" (On complaints from the product teams; no figures have been produced.)
+- "How does the check work today?" (A central QA team tests each ticket before production; the ticket waits in a "To test" column of the ticket board.)
+- "What data exists?" (The ticket history with the date of each column change, the deployments, the incidents and the defects found in production.)
+- "Do the development teams write automated tests?" (It varies: some have a good suite, others almost nothing.)
+- "Is the decision already made?" (No, management is waiting for a recommendation and accepts a limited trial.)
+
 ### Expected answer
 
 #### 1. Do not defend an organization on principle
@@ -833,6 +913,19 @@ A manager asks for a dashboard to compare teams. They
 propose ranking teams by number of deployments and test
 coverage. "What do you answer?"
 
+**What I am asked for**, in 20 minutes, spoken: my answer to the
+manager, then the dashboard I propose instead (indicators, definitions,
+who sees what).
+
+### Questions I ask first
+
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "What does the manager want to do with the ranking?" (Present it every month to the executive committee, and maybe use it in annual reviews.)
+- "Do the teams work on comparable products?" (No: one ships a mobile app every two weeks, another deploys an API several times a day, a third has regulatory constraints.)
+- "What data is available?" (Deployments in the CI/CD tool, incidents in the incident tool, coverage in the pipeline.)
+- "Do the teams count failed deployments the same way?" (No, there is no shared definition.)
+
 ### Expected answer
 
 #### Why ranking is risky
@@ -931,6 +1024,19 @@ After a deployment, the API error rate rises sharply. The
 teams immediately look for the faulty commit and several people
 suggest fixing it in production. "Describe what you do."
 
+**What I am asked for**, in 20 minutes, spoken: what I do during the
+incident, in order, then after it.
+
+### Questions I ask first
+
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "What is the impact on users?" (The error rate went from 0.1% to 15% in ten minutes; we do not know yet which journeys are affected.)
+- "Who is leading the incident?" (Nobody: about fifteen people are talking in the same channel, and two of them are already preparing a fix.)
+- "What was in the deployment?" (Several changes, including a database migration; nobody has checked yet what it does.)
+- "Is there a runbook and feature flags?" (A runbook describes the rollback, and the deployment's new feature is behind a feature flag.)
+- "What is my role?" (I am available, and I am asked to take charge.)
+
 ### Expected answer
 
 #### Priority 1: limit the impact
@@ -1002,6 +1108,20 @@ suggest fixing it in production. "Describe what you do."
 I propose a common <span class="term" data-term="quality-gate">quality gate</span> on <span class="term" data-term="merge-request">merge requests</span>. Two teams
 refuse: one fears it will slow down its deliveries, the other considers
 that its context is different. "How do you move forward?"
+
+**What I am asked for**, in 30 minutes, spoken: how I move forward with
+these two teams, what the common baseline contains and who evolves the
+rules.
+
+### Questions I ask first
+
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "What does the proposed gate contain?" (Build, fast tests, security rules and a coverage threshold.)
+- "What problem should it solve?" (Several incidents last year came from MRs merged without tests or with a known vulnerability.)
+- "Do I have authority over these teams?" (No, I manage nobody; management supports the idea but does not want to impose it.)
+- "What does a different context mean for the second team?" (It maintains an old, poorly tested module: a global coverage threshold would block every one of its MRs.)
+- "Are other teams interested?" (Yes, team-core volunteers to try it.)
 
 ### Expected answer
 
@@ -1080,6 +1200,20 @@ LIMIT 50;
 
 "What is your approach?"
 
+**What I am asked for**, in 30 minutes: my diagnosis approach, spoken,
+then the SQL I propose (index, pagination), explaining how I check its
+effect.
+
+### Questions I ask first
+
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "Which engine?" (MySQL 8, with InnoDB.)
+- "Which indexes exist on `orders`?" (The primary key `id` and an index on `customer_id` alone.)
+- "What volume?" (About 20 million orders; a few business customers have more than 100,000.)
+- "Slow: how slow, and for whom?" (2 to 3 seconds for large customers, who go far back in their history: the page paginates with `LIMIT 50 OFFSET n`.)
+- "Does the table receive many writes?" (Yes, a few hundred new orders per minute.)
+
 ### Expected answer
 
 #### 1. Measure and understand
@@ -1136,7 +1270,7 @@ common form of cursor pagination):
 
 ``` { .sql .ex-bad title="Avoid · deep OFFSET" }
 -- Avoid: the database reads 100,050 index entries to keep 50
-SELECT id, created_at, total FROM orders
+SELECT id, customer_id, created_at, status FROM orders
 WHERE customer_id = 123
 ORDER BY created_at DESC, id DESC
 LIMIT 50 OFFSET 100000;
@@ -1144,7 +1278,7 @@ LIMIT 50 OFFSET 100000;
 
 ``` { .sql .ex-good title="Recommended · keyset pagination" }
 -- Good: the database restarts from the last row seen and reads 50 entries
-SELECT id, created_at, total FROM orders
+SELECT id, customer_id, created_at, status FROM orders
 WHERE customer_id = 123
   AND (created_at, id) < ('2026-03-14 10:22:05', 98431)
 ORDER BY created_at DESC, id DESC
@@ -1185,6 +1319,19 @@ check with `EXPLAIN`); the expanded form
 A scanner reports a vulnerability in a dependency. The fix
 is available, but the major upgrade could break
 the application. "How do you decide?"
+
+**What I am asked for**, in 20 minutes, spoken: how I qualify the risk,
+the plan I choose and what I put in place for the next alerts.
+
+### Questions I ask first
+
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "Is the dependency direct?" (No, transitive: it comes from a direct library whose next major version is the only one that ships the fix.)
+- "How severe?" (CVSS 8.1; nobody has looked at the EPSS or searched for a public exploit.)
+- "Does our code call the vulnerable function?" (We do not know yet. The service is exposed to the Internet.)
+- "How much does the major upgrade cost?" (The team estimates one to two weeks, because the library's API changed.)
+- "Is there a remediation policy?" (Yes: a high vulnerability must be fixed within 30 days, or get a written exception.)
 
 ### Expected answer
 
@@ -1256,22 +1403,31 @@ A team proposes extracting price calculation into a <span class="term" data-term
 because the module is complex and changes often. "What do you
 look at before deciding?"
 
+The product is a Python monolith: the `app.orders` and `app.billing`
+modules call the pricing calculation, `app.pricing`.
+
+**What I am asked for**, in 30 minutes, spoken: what I examine, my
+starting position and the steps up to a possible extraction. The
+questions I ask are at the start of the worked answer.
+
 ### Expected answer
 
 #### Questions to ask
 
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
 -   Does the module need to be deployed or scaled
-    independently?
+    independently? (No: the calculation load follows the order load.)
 -   Does it have a clear business boundary and data that it
-    owns?
+    owns? (Mostly yes: the price grids are only used by the calculation, but `app.orders` and `app.billing` import internal functions of the module.)
 -   Are the frequent changes blocked by the monolith or
-    just hard to test?
--   What are the availability and latency requirements?
+    just hard to test? (Hard to test: a price change often breaks a test elsewhere, while the monolith is deployed several times a day.)
+-   What are the availability and latency requirements? (The calculation is called every time the cart is displayed and must answer within a few milliseconds.)
 -   What new network failures, retry policies and
-    consistency constraints would appear?
+    consistency constraints would appear? (None today: the call stays in the same process.)
 -   Can the team run the service: observability, alerts,
-    on-call, deployment, security?
--   What is the migration cost and the <span class="term" data-term="rollback">rollback</span> plan?
+    on-call, deployment, security? (Not yet: the team has no on-call rotation and runs no service on its own.)
+-   What is the migration cost and the <span class="term" data-term="rollback">rollback</span> plan? (Not estimated; the team was thinking of one quarter, with no rollback plan.)
 
 #### Starting position
 
@@ -1338,6 +1494,22 @@ own it.
 During code review, a developer proposes a complex generic
 abstraction to avoid a few duplicated lines. The solution works,
 but will be hard to understand. "How do you react?"
+
+The MR replaces two six-line CSV export functions (orders and invoices)
+with a `GenericExporter` class that takes six parameters.
+
+**What I am asked for**, in 20 minutes: the comment I write in the
+review, the alternative I propose in Python, and how I talk about it
+with the developer.
+
+### Questions I ask first
+
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "Are other exports planned?" (None is planned; a refunds export is mentioned for later.)
+- "Do the parameters change from one caller to the other?" (Only the source and the columns change; `delimiter`, `header`, `date_format` and `encoding` have the same value in both.)
+- "Has the duplication already caused a bug?" (No.)
+- "Who is the developer?" (An experienced and motivated developer, who spent two days on this class.)
 
 ### Expected answer
 
@@ -1462,6 +1634,19 @@ day an export really needs it.
 
 "If you are hired as a Staff Engineer, what do you do during the first
 three months?"
+
+**What I am asked for**, in 20 minutes, spoken: what I do month by
+month, and what I deliver at the end of each month.
+
+### Questions I ask first
+
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "How many teams?" (Eight product teams and one platform team.)
+- "What does my manager expect?" (Improve delivery and quality across teams, with no more precise mandate.)
+- "What signals already exist?" (Incidents, GitLab pipelines and tickets; no shared dashboard.)
+- "Are there known pain points?" (Every team complains about flaky tests, but nobody counts them.)
+- "Is any initiative under way?" (Yes, the platform team is migrating the CI.)
 
 ### Expected answer
 

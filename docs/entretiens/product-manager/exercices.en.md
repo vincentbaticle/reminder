@@ -30,15 +30,24 @@ Queries are in SQL (PostgreSQL), the statistical calculation in Python with no e
 
 "A company wants to launch an app that helps students cook. Design the product. You have 25 minutes."
 
+**What I am asked for**, in 25 minutes, out loud:
+
+1. The student segment I serve, and its main need.
+2. Three solutions compared, the one I pick and its first scope.
+3. How I measure success, and the risks of my choice.
+
+The statement is open on purpose: my questions are part of the exercise.
+
 ### Expected answer
 
 #### Questions I ask first
 
-- What is the goal for the company: gaining users, revenue, or a public health aim? The choice of metric depends on it.
-- Are we starting from scratch, or does the company already have a recipe product (`recipe-app`)?
-- Is there a constraint: a country, a budget, a date like the start of the university year?
+The interviewer's answers are in parentheses: the worked answer relies on them.
 
-Assumed interviewer answer: a new offer of `recipe-app`, in France, engagement goal first, possible launch at the start of the university year.
+- What is the goal for the company: gaining users, revenue, or a public health aim? The choice of metric depends on it. (Engagement first: students getting into the habit of cooking with the app. Revenue comes later.)
+- Are we starting from scratch, or does the company already have a recipe product (`recipe-app`)? (It is a new offer of `recipe-app`, which already has a recipe catalogue that can be filtered by time and equipment.)
+- Is there a constraint: a country, a budget, a date like the start of the university year? (France, and a possible launch at the start of the university year. No set budget: a small first scope is better.)
+- Which students are we targeting? (My choice, as long as I justify it.)
 
 #### How I start
 
@@ -141,15 +150,23 @@ I pick the **first solution**: it answers the daily need, builds on the existing
 
 ### Statement
 
-On Monday 16 November, the `recipe-app` dashboard shows: Sunday's active users down 14%. I have an `events` table (`user_id`, `event_name`, `event_time`, `platform`, `app_version`). I say how I investigate, write the queries and propose an action.
+On Monday 16 November, the `recipe-app` dashboard shows: Sunday's active users down 14%. I have an `events` table (`user_id`, `event_name`, `event_time`, `platform`, `app_version`). `event_name` includes `app_opened`, `login_succeeded` and `recipe_opened`; `platform` is `android`, `ios` or `web`. The interviewer gives me the result of each query I write.
+
+**What I am asked for**, in 30 minutes:
+
+1. My investigation approach, in order.
+2. The SQL queries that check the drop and locate it.
+3. My hypothesis, the action I propose and what I tell stakeholders.
 
 ### Expected answer
 
 #### Questions I ask first
 
-- How is "active" defined: an app open, or an opened recipe?
-- Is the drop compared with the previous day or with the same weekday the week before?
-- What changed recently: a release, a campaign, a price, the tracking?
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- How is "active" defined: an app open, or an opened recipe? (A user who opens at least one recipe during the day: the `recipe_opened` event.)
+- Is the drop compared with the previous day or with the same weekday the week before? (With the previous Sunday, over a single week.)
+- What changed recently: a release, a campaign, a price, the tracking? (Version 5.0 of the Android app shipped on Thursday, in a staged rollout. No campaign, no price or tracking change, no school holidays or public holiday this weekend.)
 
 #### 1. Follow a diagnosis tree
 
@@ -297,15 +314,30 @@ Hypothesis: 5.0 logs users out on update, and the login link sent by email opens
 
 ### Statement
 
-The `recipe-app` quarterly goal: "the share of new sign-ups who cook 2 recipes in their first 14 days goes from 22% to 30%". The team has five developers, about 15 person-months over the quarter. Eight requests are on the table. I rank them with RICE, then critique the result and propose the quarter's plan.
+The `recipe-app` quarterly goal: "the share of new sign-ups who cook 2 recipes in their first 14 days goes from 22% to 30%". The team has five developers, about 15 person-months over the quarter. Eight requests are on the table, with the team's estimates (impact on the RICE scale, from 0.25 to 3):
+
+| Request | Reach (people per quarter) | Impact | Confidence | Effort (person-months) |
+|---|---|---|---|---|
+| "ready in 15 minutes" filter | 25,000 | 1 | 80% | 0.5 |
+| shopping list generated from a recipe | 30,000 | 2 | 80% | 3 |
+| dark mode | 60,000 | 0.25 | 100% | 1 |
+| "pick 3 tastes" onboarding for new sign-ups | 12,000 | 2 | 50% | 1 |
+| AI-generated recipes from the fridge | 20,000 | 3 | 50% | 6 |
+| new API format required by the ingredient delivery partner before 1 March | 5,000 | 1 | 100% | 2 |
+| offline mode | 15,000 | 1 | 80% | 5 |
+| import recipes from a website | 8,000 | 1 | 50% | 4 |
+
+**What I am asked for**, in 30 minutes: I rank them with RICE, then critique the result and propose the quarter's plan, within the team's capacity.
 
 ### Expected answer
 
 #### Questions I ask first
 
-- Does any of these requests have an imposed date (contract, law, partner)?
-- How many new sign-ups per quarter, and how many active users?
-- What are the estimated impacts based on: data, a test, or intuition?
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- Does any of these requests have an imposed date (contract, law, partner)? (Yes: without the new API format before 1 March, the partner stops ingredient delivery from the app.)
+- How many new sign-ups per quarter, and how many active users? (12,000 new sign-ups per quarter, 60,000 active users.)
+- What are the estimated impacts based on: data, a test, or intuition? (On the intuition of a single person on the team: no test has been run.)
 
 #### 1. The calculation
 
@@ -361,15 +393,19 @@ Not this quarter, and I write it down: dark mode, offline mode, recipe import. I
 
 ### Statement
 
-`recipe-app` is about to launch the **shopping list generated from a recipe**: a button on each recipe adds its ingredients to a list, sorted by aisle. I define how we will know whether it is a success: main metric, input metrics, guardrails, tracking plan, target and decision.
+`recipe-app` is about to launch, on 2 November, the **shopping list generated from a recipe**: a button on each recipe adds its ingredients to a list, sorted by aisle.
+
+**What I am asked for**, in 30 minutes: how we will know whether it is a success, with the main metric, input metrics, guardrails, tracking plan, target and decision, and the SQL query that computes the behaviour metric.
 
 ### Expected answer
 
 #### Questions I ask first
 
-- Which team outcome must the feature serve? Here, new sign-ups' second cooked dish.
-- Will the feature ship behind a feature flag, with a possible control group?
-- Which events are already tracked today?
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- Which team outcome must the feature serve? (New sign-ups' second cooked dish: today, 22% of them cook 2 recipes in their first 14 days.)
+- Will the feature ship behind a feature flag, with a possible control group? (Yes: it opens to 50% of users, and the other 50% are the control group.)
+- Which events are already tracked today? (Recipe session opening and duration, with a median of 4 min 10 s, and the "I cooked it" button, stored in the `recipe_cooked` table (`user_id`, `recipe_id`, `cooked_at`). Lists will be stored in `shopping_lists` (`user_id`, `recipe_id`, `created_at`), but no list event is tracked yet. Support gets no ticket about lists today.)
 
 #### 1. Start from the expected behaviour
 
@@ -474,13 +510,17 @@ For two weeks, `recipe-app` tested a new "tonight's idea" card on the home scree
 | cooked, week 2 | 4,020 | 4,191 |
 | switched off notifications | 600 | 665 |
 
+**What I am asked for**, in 25 minutes: my reading of the result, with the calculations behind it, and my recommendation to the manager.
+
 ### Expected answer
 
 #### Questions I ask first
 
-- Were the sample size and duration fixed beforehand? Was the test looked at and stopped midway?
-- Are the users regulars or new sign-ups? A <span class="term" data-term="novelty-effect">novelty effect</span> mostly affects regulars.
-- What minimum difference was worth the cost of the card?
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- Were the sample size and duration fixed beforehand? Was the test looked at and stopped midway? (Yes, two weeks and about 20,000 users per group, fixed beforehand; the test was not stopped. However, no decision was written down for the case of a decreasing effect.)
+- Are the users regulars or new sign-ups? A <span class="term" data-term="novelty-effect">novelty effect</span> mostly affects regulars. (Regulars: users signed up for more than a month.)
+- What minimum difference was worth the cost of the card? (+0.5 point of cooks per week: below that, the card is not worth its place on the home screen.)
 
 #### 1. What not to do
 
@@ -589,15 +629,22 @@ The tool's "+8% significant" is true for the average, but it hides what matters:
 
 `recipe-app` is free. Leadership is considering a "premium" subscription at 4 € a month in France (weekly menus, unlimited shopping lists, no ads). I answer two questions, out loud and without a computer: how much revenue can we expect within three years, and do the economics of one subscriber hold?
 
+**What I am asked for**, in 30 minutes:
+
+1. An estimate of revenue within three years, with a range and the weakest assumption.
+2. The economics of one subscriber: lifetime value, acquisition cost, payback period.
+3. My recommendation: build, test or give up.
+
 ### Expected answer
 
 #### Questions I ask first
 
-- How many monthly active users do we have in France today?
-- Do subscriptions go through the app stores (and their commission)?
-- What acquisition cost do we see today for a user?
+The interviewer's answers are in parentheses: the worked answer relies on them.
 
-Assumed answer: 1.2 million monthly active users, subscriptions through the stores, no acquisition cost yet for a paying subscriber.
+- How many monthly active users do we have in France today? (1.2 million.)
+- Do subscriptions go through the app stores (and their commission)? (Yes. After the store commission and service costs, about 70% of the price is left.)
+- What acquisition cost do we see today for a user? (None for a paying subscriber, since the offer does not exist. Marketing estimates a subscriber acquired through ads would cost about 20 €.)
+- Do we have any idea of subscription churn? (No: up to me to set an assumption and say it out loud.)
 
 #### 1. A Fermi warm-up
 
@@ -671,9 +718,11 @@ A <span class="term" data-term="customer-lifetime-value">customer lifetime value
 
 #### Questions I ask first
 
-- Which decision must leadership take: start six weeks of discovery, or fund development?
-- What do we already know: support requests, account sharing observed, age data?
-- Is there a legal constraint for minors (minimum age, parental consent)?
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- Which decision must leadership take: start six weeks of discovery, or fund development? (Whether to fund six weeks of discovery; leadership wants to decide by 15 January. Development will be a separate decision.)
+- What do we already know: support requests, account sharing observed, age data? (A few support requests, with no reliable count. The data shows 6% of accounts unlock two bikes within 5 minutes at the same station. No reliable age data. Alan estimates development at 3 to 5 person-months, a wide range.)
+- Is there a legal constraint for minors (minimum age, parental consent)? (We do not know yet: legal has not been consulted, and the minimum age depends on each city's rules.)
 
 #### The format
 
@@ -751,17 +800,20 @@ Decision by 15 January.
 
 ### Statement
 
-Katherine, `bike-app` sales director, announces in a meeting: "A big (fictitious) customer signs if we have **business accounts** on 1 March: the company pays its employees' rides. I need the date today." The team is committed to unlock reliability until the end of January, and alan estimates business accounts at 10 to 14 weeks. It is 1 December. I answer.
+Katherine, `bike-app` sales director, announces in a meeting: "A big (fictitious) customer signs if we have **business accounts** on 1 March: the company pays its employees' rides. I need the date today." The team is committed to unlock reliability until the end of January, and alan estimates business accounts at 10 to 14 weeks. It is 1 December.
+
+**What I am asked for**, in 20 minutes, out loud: what I answer katherine in the meeting, the options I compared, the scope I propose for 1 March and the schedule.
 
 ### Expected answer
 
-#### Questions I ask first, to katherine
+#### Questions I ask first, to katherine and alan
 
-- What does the customer really need on 1 March: employees riding without paying upfront, or a full management portal?
-- Is 1 March in the contract, or is it the desired signing date?
-- How much is the contract worth, and how many other prospects ask for the same thing?
+The interviewer's answers are in parentheses: the worked answer relies on them.
 
-Assumed answers: the customer wants 500 employees to ride without paying upfront; monthly billing and fine-grained management can wait; 1 March is the contract start date; two other prospects ask for it.
+- What does the customer really need on 1 March: employees riding without paying upfront, or a full management portal? (Their 500 employees riding without paying upfront. Monthly billing and fine-grained management can wait.)
+- Is 1 March in the contract, or is it the desired signing date? (It is the contract start date.)
+- How much is the contract worth, and how many other prospects ask for the same thing? (The amount is not disclosed; two other prospects ask for the same thing.)
+- To alan: within your 10 to 14 weeks, how long for just "link an employee and pay for their rides", without automatic billing or a portal? (About 4 weeks, to confirm after slicing. Billing is the most uncertain part.)
 
 #### Avoid, then recommended
 
@@ -833,15 +885,20 @@ gantt
 
 ### Statement
 
-The `recipe-app` "meal planner" <span class="term" data-term="epic">epic</span>: the user picks their dinners for the week, and the app prepares the shopping list. Alan estimates it at "three months, maybe more". I slice it into stories that can ship on their own, write the acceptance criteria of the first one, and explain the order.
+The `recipe-app` "meal planner" <span class="term" data-term="epic">epic</span>: the user picks their dinners for the week, and the app prepares the shopping list. Alan estimates it at "three months, maybe more".
+
+**What I am asked for**, in 30 minutes: I slice it into stories that can ship on their own, write the acceptance criteria of the first one, and explain the order.
 
 ### Expected answer
 
 #### Questions I ask first
 
-- Which outcome does the epic serve? Here: more evenings cooked per week among active users.
-- What already exists: is the shopping list generated from a recipe (exercise 4) in production?
-- What is the smallest version that tells us whether people plan?
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- Which outcome does the epic serve? (More evenings cooked per week among active users.)
+- What already exists: is the shopping list generated from a recipe (exercise 4) in production? (Yes, sorted by aisle. The app can also send notifications, and new features ship behind a feature flag.)
+- What is the smallest version that tells us whether people plan? (Up to me to propose it, and justify it; alan has the team estimate each story.)
+
 
 #### 1. The story map
 

@@ -30,15 +30,24 @@ Les requêtes sont en SQL (PostgreSQL), le calcul statistique en Python sans bib
 
 « Une entreprise veut lancer une application qui aide les étudiants à cuisiner. Conçois le produit. Tu as 25 minutes. »
 
+**Ce qu'on me demande**, en 25 minutes, à l'oral :
+
+1. Le segment d'étudiants que je sers, et son besoin principal.
+2. Trois solutions comparées, celle que je choisis et son premier périmètre.
+3. Comment je mesure le succès, et les risques de mon choix.
+
+L'énoncé est volontairement ouvert : mes questions font partie de l'exercice.
+
 ### Corrigé attendu
 
 #### Questions que je pose d'abord
 
-- Quel est le but pour l'entreprise : gagner des utilisateurs, du revenu, ou un objectif de santé publique ? Le choix de la métrique en dépend.
-- Partons-nous de zéro, ou l'entreprise a-t-elle déjà un produit de recettes (`recipe-app`) ?
-- Y a-t-il une contrainte : un pays, un budget, une date comme la rentrée universitaire ?
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
 
-Réponse supposée du recruteur : nouvelle offre de `recipe-app`, en France, but d'engagement d'abord, lancement possible à la rentrée.
+- Quel est le but pour l'entreprise : gagner des utilisateurs, du revenu, ou un objectif de santé publique ? Le choix de la métrique en dépend. (L'engagement d'abord : que les étudiants prennent l'habitude de cuisiner avec l'appli. Le revenu viendra plus tard.)
+- Partons-nous de zéro, ou l'entreprise a-t-elle déjà un produit de recettes (`recipe-app`) ? (C'est une nouvelle offre de `recipe-app`, qui a déjà un catalogue de recettes filtrable par temps et par équipement.)
+- Y a-t-il une contrainte : un pays, un budget, une date comme la rentrée universitaire ? (La France, et un lancement possible à la rentrée universitaire. Pas de budget chiffré : un premier périmètre petit est préférable.)
+- Quels étudiants vise-t-on ? (À moi de choisir, en le justifiant.)
 
 #### Comment je démarre
 
@@ -141,15 +150,23 @@ Je choisis la **première solution** : elle répond au besoin quotidien, elle s'
 
 ### Énoncé
 
-Lundi 16 novembre, le tableau de bord de `recipe-app` affiche : utilisateurs actifs de dimanche en baisse de 14 %. Je dispose d'une table `events` (`user_id`, `event_name`, `event_time`, `platform`, `app_version`). Je dis comment j'enquête, j'écris les requêtes et je propose une action.
+Lundi 16 novembre, le tableau de bord de `recipe-app` affiche : utilisateurs actifs de dimanche en baisse de 14 %. Je dispose d'une table `events` (`user_id`, `event_name`, `event_time`, `platform`, `app_version`). `event_name` vaut notamment `app_opened`, `login_succeeded` et `recipe_opened` ; `platform` vaut `android`, `ios` ou `web`. Le recruteur me donne le résultat de chaque requête que j'écris.
+
+**Ce qu'on me demande**, en 30 minutes :
+
+1. Ma démarche d'enquête, dans l'ordre.
+2. Les requêtes SQL qui vérifient la baisse et la situent.
+3. Mon hypothèse, l'action que je propose et ce que je dis aux parties prenantes.
 
 ### Corrigé attendu
 
 #### Questions que je pose d'abord
 
-- Comment « actif » est-il défini : une ouverture de l'appli, ou une recette ouverte ?
-- La baisse est-elle comparée à la veille ou au même jour de la semaine précédente ?
-- Qu'est-ce qui a changé récemment : une version, une campagne, un prix, le marquage ?
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- Comment « actif » est-il défini : une ouverture de l'appli, ou une recette ouverte ? (Un utilisateur qui ouvre au moins une recette dans la journée : l'événement `recipe_opened`.)
+- La baisse est-elle comparée à la veille ou au même jour de la semaine précédente ? (Au dimanche précédent, sur une seule semaine.)
+- Qu'est-ce qui a changé récemment : une version, une campagne, un prix, le marquage ? (La version 5.0 de l'appli Android est sortie jeudi, en déploiement progressif. Pas de campagne, pas de changement de prix ni de marquage, pas de vacances scolaires ni de jour férié ce week-end.)
 
 #### 1. Suivre un arbre de diagnostic
 
@@ -297,15 +314,30 @@ Le <span class="term" data-term="simpson-paradox">paradoxe de Simpson</span> rap
 
 ### Énoncé
 
-L'objectif du trimestre de `recipe-app` : « la part des nouveaux inscrits qui cuisinent 2 recettes dans leurs 14 premiers jours passe de 22 % à 30 % ». L'équipe a cinq développeurs, soit environ 15 personnes-mois sur le trimestre. Huit demandes sont sur la table. Je les classe avec RICE, puis je critique le résultat et je propose le plan du trimestre.
+L'objectif du trimestre de `recipe-app` : « la part des nouveaux inscrits qui cuisinent 2 recettes dans leurs 14 premiers jours passe de 22 % à 30 % ». L'équipe a cinq développeurs, soit environ 15 personnes-mois sur le trimestre. Huit demandes sont sur la table, avec les estimations de l'équipe (impact sur l'échelle RICE, de 0,25 à 3) :
+
+| Demande | Portée (personnes par trimestre) | Impact | Confiance | Effort (personnes-mois) |
+|---|---|---|---|---|
+| filtre « prêt en 15 minutes » | 25 000 | 1 | 80 % | 0,5 |
+| liste de courses générée depuis une recette | 30 000 | 2 | 80 % | 3 |
+| mode sombre | 60 000 | 0,25 | 100 % | 1 |
+| accueil « choisis 3 goûts » pour les nouveaux inscrits | 12 000 | 2 | 50 % | 1 |
+| recettes générées par IA à partir du frigo | 20 000 | 3 | 50 % | 6 |
+| nouveau format d'API exigé par le partenaire de livraison d'ingrédients avant le 1er mars | 5 000 | 1 | 100 % | 2 |
+| mode hors ligne | 15 000 | 1 | 80 % | 5 |
+| import de recettes depuis un site web | 8 000 | 1 | 50 % | 4 |
+
+**Ce qu'on me demande**, en 30 minutes : je les classe avec RICE, puis je critique le résultat et je propose le plan du trimestre, dans la capacité de l'équipe.
 
 ### Corrigé attendu
 
 #### Questions que je pose d'abord
 
-- Une de ces demandes a-t-elle une date imposée (contrat, loi, partenaire) ?
-- Combien de nouveaux inscrits par trimestre, et combien d'utilisateurs actifs ?
-- Sur quoi reposent les impacts estimés : des données, un test, ou une intuition ?
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- Une de ces demandes a-t-elle une date imposée (contrat, loi, partenaire) ? (Oui : sans le nouveau format d'API avant le 1er mars, le partenaire arrête la livraison d'ingrédients depuis l'appli.)
+- Combien de nouveaux inscrits par trimestre, et combien d'utilisateurs actifs ? (12 000 nouveaux inscrits par trimestre, 60 000 utilisateurs actifs.)
+- Sur quoi reposent les impacts estimés : des données, un test, ou une intuition ? (Sur l'intuition d'une seule personne de l'équipe : aucun test n'a été fait.)
 
 #### 1. Le calcul
 
@@ -361,15 +393,19 @@ Pas ce trimestre, et je l'écris : mode sombre, mode hors ligne, import de recet
 
 ### Énoncé
 
-`recipe-app` va lancer la **liste de courses générée depuis une recette** : un bouton sur chaque recette ajoute ses ingrédients à une liste, triés par rayon. Je définis comment on saura si c'est un succès : métrique principale, métriques d'entrée, garde-fous, plan de marquage, cible et décision.
+`recipe-app` va lancer, le 2 novembre, la **liste de courses générée depuis une recette** : un bouton sur chaque recette ajoute ses ingrédients à une liste, triés par rayon.
+
+**Ce qu'on me demande**, en 30 minutes : comment on saura si c'est un succès, avec la métrique principale, les métriques d'entrée, les garde-fous, le plan de marquage, la cible et la décision, et la requête SQL qui calcule la métrique de comportement.
 
 ### Corrigé attendu
 
 #### Questions que je pose d'abord
 
-- Quel résultat de l'équipe la fonction doit-elle servir ? Ici, le deuxième plat cuisiné des nouveaux inscrits.
-- La fonction sortira-t-elle derrière un feature flag, avec un groupe témoin possible ?
-- Quels événements sont déjà marqués aujourd'hui ?
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- Quel résultat de l'équipe la fonction doit-elle servir ? (Le deuxième plat cuisiné des nouveaux inscrits : aujourd'hui, 22 % d'entre eux cuisinent 2 recettes dans leurs 14 premiers jours.)
+- La fonction sortira-t-elle derrière un feature flag, avec un groupe témoin possible ? (Oui : elle ouvre à 50 % des utilisateurs, et les autres 50 % servent de groupe témoin.)
+- Quels événements sont déjà marqués aujourd'hui ? (L'ouverture et la durée de la session de recette, de médiane 4 min 10 s, et le bouton « j'ai cuisiné », enregistré dans la table `recipe_cooked` (`user_id`, `recipe_id`, `cooked_at`). Les listes seront enregistrées dans `shopping_lists` (`user_id`, `recipe_id`, `created_at`), mais aucun événement de liste n'est encore marqué. Le support ne reçoit aujourd'hui aucun ticket sur les listes.)
 
 #### 1. Partir du comportement attendu
 
@@ -474,13 +510,17 @@ Si               adoption sous 5 % : la fonction est retirée, la leçon notée
 | ont cuisiné, semaine 2 | 4 020 | 4 191 |
 | ont désactivé les notifications | 600 | 665 |
 
+**Ce qu'on me demande**, en 25 minutes : ma lecture du résultat, avec les calculs qui la justifient, et ma recommandation au manager.
+
 ### Corrigé attendu
 
 #### Questions que je pose d'abord
 
-- La taille d'échantillon et la durée étaient-elles fixées avant ? Le test a-t-il été regardé et arrêté en cours ?
-- Les utilisateurs sont-ils des habitués ou des nouveaux inscrits ? Un <span class="term" data-term="novelty-effect">effet de nouveauté</span> touche surtout les habitués.
-- Quel écart minimal valait le coût de la carte ?
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- La taille d'échantillon et la durée étaient-elles fixées avant ? Le test a-t-il été regardé et arrêté en cours ? (Oui, deux semaines et environ 20 000 utilisateurs par groupe, fixés avant ; le test n'a pas été arrêté. En revanche, aucune décision n'a été écrite pour le cas d'un effet qui décroît.)
+- Les utilisateurs sont-ils des habitués ou des nouveaux inscrits ? Un <span class="term" data-term="novelty-effect">effet de nouveauté</span> touche surtout les habitués. (Des habitués : des utilisateurs inscrits depuis plus d'un mois.)
+- Quel écart minimal valait le coût de la carte ? (+0,5 point de cuisiniers par semaine : en dessous, la carte ne vaut pas la place qu'elle prend sur l'accueil.)
 
 #### 1. Ce qu'il ne faut pas faire
 
@@ -589,15 +629,22 @@ Le « +8 % significatif » de l'outil est vrai pour la moyenne, mais il cache l'
 
 `recipe-app` est gratuite. La direction envisage un abonnement « premium » à 4 € par mois en France (menus de la semaine, listes de courses illimitées, pas de publicité). Je réponds à deux questions, à voix haute et sans ordinateur : combien de revenu peut-on espérer à trois ans, et l'économie d'un abonné tient-elle ?
 
+**Ce qu'on me demande**, en 30 minutes :
+
+1. Une estimation du revenu à trois ans, avec une fourchette et l'hypothèse la plus fragile.
+2. L'économie d'un abonné : valeur vie client, coût d'acquisition, délai de retour.
+3. Ma recommandation : construire, tester ou renoncer.
+
 ### Corrigé attendu
 
 #### Questions que je pose d'abord
 
-- Combien d'utilisateurs actifs mensuels avons-nous en France aujourd'hui ?
-- Les abonnements passent-ils par les magasins d'applications (et leur commission) ?
-- Quel coût d'acquisition observons-nous aujourd'hui pour un utilisateur ?
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
 
-Réponse supposée : 1,2 million d'actifs mensuels, abonnements via les magasins, pas encore de coût d'acquisition pour un abonné payant.
+- Combien d'utilisateurs actifs mensuels avons-nous en France aujourd'hui ? (1,2 million.)
+- Les abonnements passent-ils par les magasins d'applications (et leur commission) ? (Oui. Après la commission du magasin et les coûts de service, il reste environ 70 % du prix.)
+- Quel coût d'acquisition observons-nous aujourd'hui pour un utilisateur ? (Aucun pour un abonné payant, puisque l'offre n'existe pas. Le marketing estime qu'un abonné acquis par la publicité coûterait environ 20 €.)
+- Avons-nous une idée du churn d'un abonnement ? (Non : à moi de poser une hypothèse et de la dire à voix haute.)
 
 #### 1. Un échauffement de Fermi
 
@@ -671,9 +718,11 @@ La <span class="term" data-term="customer-lifetime-value">valeur vie client</spa
 
 #### Questions que je pose d'abord
 
-- Quelle décision la direction doit-elle prendre : lancer une discovery de six semaines, ou financer le développement ?
-- Que savons-nous déjà : demandes au support, partage de comptes observé, données d'âge ?
-- Y a-t-il une contrainte juridique pour les mineurs (âge minimal, accord parental) ?
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- Quelle décision la direction doit-elle prendre : lancer une discovery de six semaines, ou financer le développement ? (Financer, ou non, six semaines de discovery ; elle veut trancher d'ici le 15 janvier. Le développement fera l'objet d'une autre décision.)
+- Que savons-nous déjà : demandes au support, partage de comptes observé, données d'âge ? (Quelques demandes au support, sans chiffre fiable. Les données montrent que 6 % des comptes déverrouillent deux vélos en moins de 5 minutes à la même station. Aucune donnée d'âge fiable. Alan estime le développement entre 3 et 5 mois-personne, fourchette large.)
+- Y a-t-il une contrainte juridique pour les mineurs (âge minimal, accord parental) ? (On ne sait pas encore : le juridique n'a pas été consulté, et l'âge minimal dépend du règlement de chaque ville.)
 
 #### Le format
 
@@ -751,17 +800,20 @@ Décision d'ici le 15 janvier.
 
 ### Énoncé
 
-Katherine, directrice commerciale de `bike-app`, annonce en réunion : « Un grand client (fictif) signe si on a les **comptes entreprise** le 1er mars : l'entreprise paie les trajets de ses salariés. Il me faut la date aujourd'hui. » L'équipe est engagée sur la fiabilité du déverrouillage jusqu'à fin janvier, et alan estime les comptes entreprise à 10 à 14 semaines. Nous sommes le 1er décembre. Je réponds.
+Katherine, directrice commerciale de `bike-app`, annonce en réunion : « Un grand client (fictif) signe si on a les **comptes entreprise** le 1er mars : l'entreprise paie les trajets de ses salariés. Il me faut la date aujourd'hui. » L'équipe est engagée sur la fiabilité du déverrouillage jusqu'à fin janvier, et alan estime les comptes entreprise à 10 à 14 semaines. Nous sommes le 1er décembre.
+
+**Ce qu'on me demande**, en 20 minutes, à l'oral : ce que je réponds à katherine en réunion, les options que j'ai comparées, le périmètre que je propose pour le 1er mars et le calendrier.
 
 ### Corrigé attendu
 
-#### Questions que je pose d'abord, à katherine
+#### Questions que je pose d'abord, à katherine et à alan
 
-- Que veut vraiment le client le 1er mars : que ses salariés roulent sans avancer d'argent, ou un portail complet de gestion ?
-- La date du 1er mars est-elle dans le contrat, ou est-ce la date de signature souhaitée ?
-- Combien vaut le contrat, et combien d'autres prospects demandent la même chose ?
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
 
-Réponses supposées : le client veut que 500 salariés roulent sans avancer d'argent ; la facturation mensuelle et la gestion fine peuvent attendre ; le 1er mars est la date de début du contrat ; deux autres prospects le demandent.
+- Que veut vraiment le client le 1er mars : que ses salariés roulent sans avancer d'argent, ou un portail complet de gestion ? (Que ses 500 salariés roulent sans avancer d'argent. La facturation mensuelle et la gestion fine peuvent attendre.)
+- La date du 1er mars est-elle dans le contrat, ou est-ce la date de signature souhaitée ? (C'est la date de début du contrat.)
+- Combien vaut le contrat, et combien d'autres prospects demandent la même chose ? (Le montant n'est pas communiqué ; deux autres prospects demandent la même chose.)
+- À alan : dans tes 10 à 14 semaines, combien pour la seule partie « rattacher un salarié et payer ses trajets », sans facturation automatique ni portail ? (Environ 4 semaines, à confirmer après un découpage. La facturation est la partie la plus incertaine.)
 
 #### À éviter, puis recommandé
 
@@ -833,15 +885,20 @@ gantt
 
 ### Énoncé
 
-L'<span class="term" data-term="epic">epic</span> « planificateur de repas » de `recipe-app` : l'utilisateur choisit ses dîners de la semaine, et l'appli prépare la liste de courses. Alan l'estime à « trois mois, peut-être plus ». Je la découpe en stories qui peuvent sortir seules, j'écris les critères d'acceptation de la première, et j'explique l'ordre.
+L'<span class="term" data-term="epic">epic</span> « planificateur de repas » de `recipe-app` : l'utilisateur choisit ses dîners de la semaine, et l'appli prépare la liste de courses. Alan l'estime à « trois mois, peut-être plus ».
+
+**Ce qu'on me demande**, en 30 minutes : je la découpe en stories qui peuvent sortir seules, j'écris les critères d'acceptation de la première, et j'explique l'ordre.
 
 ### Corrigé attendu
 
 #### Questions que je pose d'abord
 
-- Quel résultat l'epic sert-elle ? Ici : plus de soirs cuisinés par semaine chez les utilisateurs actifs.
-- Qu'existe-t-il déjà : la liste de courses générée depuis une recette (exercice 4) est-elle en production ?
-- Quelle est la plus petite version qui permet d'apprendre si les gens planifient ?
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- Quel résultat l'epic sert-elle ? (Plus de soirs cuisinés par semaine chez les utilisateurs actifs.)
+- Qu'existe-t-il déjà : la liste de courses générée depuis une recette (exercice 4) est-elle en production ? (Oui, triée par rayon. L'appli sait aussi envoyer des notifications, et les nouvelles fonctions sortent derrière un feature flag.)
+- Quelle est la plus petite version qui permet d'apprendre si les gens planifient ? (À moi de la proposer, en le justifiant ; alan fait estimer chaque story par l'équipe.)
+
 
 #### 1. La carte des stories
 

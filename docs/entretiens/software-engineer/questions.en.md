@@ -464,6 +464,8 @@ The sources quoted in the outlines are dated: quoting them shows I know the stat
 
 ### "Design a rate limiter for an API open to partners."
 
+Context given by the interviewer: each partner has an API key, the API runs on several instances behind a load balancer, and a Redis is already available.
+
 - I compare fixed window, sliding window and token bucket.
 - With several instances, I share the counter in Redis (atomic `INCR` and expiry).
 - I return `429` with `Retry-After`, and I first check whether the API gateway already does it.

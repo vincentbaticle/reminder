@@ -115,6 +115,12 @@ Le recruteur me montre une fonction qui calcule le total d'une commande. Elle fo
     }
     ```
 
+**Ce qu'on me demande**, en 30 minutes, dans le langage de mon choix parmi PHP, Python et Java :
+
+1. Les tests qui prouvent que le comportement ne change pas.
+2. La fonction refactorée, qui donne le même résultat pour toutes les entrées.
+3. La liste des problèmes que je vois, et ce que je laisse pour une autre MR.
+
 ### Corrigé attendu
 
 #### Problèmes à relever
@@ -340,6 +346,12 @@ def test_split_keeps_the_total():
 FAILED test_split_keeps_the_total - assert 999 == 1000
 ```
 
+**Ce qu'on me demande**, en 20 minutes, en Python avec pytest (Hypothesis est déjà installé dans le projet) :
+
+1. La correction de `split_bill`, avec le test du collègue au vert.
+2. Les tests qui manquaient, cas limites compris.
+3. Les questions métier que je pose avant de choisir une règle.
+
 ### Corrigé attendu
 
 #### 1. Lire l'échec avant de coder
@@ -348,9 +360,11 @@ FAILED test_split_keeps_the_total - assert 999 == 1000
 
 #### 2. Poser les questions métier
 
-- Qui paie le centime en plus ? Par convention, les premières personnes de la liste.
-- Que faire avec `people = 0` ou un total négatif ? Refuser avec une erreur claire.
-- Les parts doivent-elles différer d'au plus un centime ? Oui, sinon le partage n'est pas équitable.
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Qui paie le centime en plus ? » (Les premières personnes de la liste, par convention.)
+- « Que faire avec `people = 0` ou un total négatif ? » (Refuser avec une erreur claire.)
+- « Les parts doivent-elles différer d'au plus un centime ? » (Oui, sinon le partage n'est pas équitable.)
 
 #### 3. Corriger avec le changement minimal
 
@@ -430,6 +444,11 @@ Une bibliothèque municipale veut calculer les pénalités de retard :
 - les abonnés premium ne paient jamais de pénalité.
 
 Le recruteur me demande d'écrire la fonction en TDD, en montrant les étapes.
+
+**Ce qu'on me demande**, en 30 minutes, dans le langage de mon choix parmi PHP, Python et Java :
+
+1. La fonction, qui reçoit le nombre de jours de retard (déjà calculé ailleurs) et l'information « abonné premium », et renvoie la pénalité.
+2. Ses tests, écrits avant le code, un cycle à la fois, en commentant chaque étape à voix haute.
 
 ### Corrigé attendu
 
@@ -595,7 +614,7 @@ Tour 1 : le test « 0 jour » échoue (la fonction n'existe pas), j'écris `retu
 
 #### Ce que j'ajoute en plus
 
-- Je demande les règles qui manquent : le plafond est-il par emprunt ou par abonné ? Les jours de fermeture comptent-ils ?
+- Je demande les règles qui manquent : existe-t-il aussi un plafond par abonné, tous emprunts confondus ? Les jours de fermeture comptent-ils ?
 - Je montre la liste des tests au Product Owner : elle se lit comme une spécification.
 
 #### Réponse orale possible
@@ -631,6 +650,23 @@ def orders_page(conn, limit: int = 50) -> list[dict]:
         )
     return result
 ```
+
+Les tests du projet ont déjà une fixture pytest `db` (une base jetable) et une fonction `create_orders(db, count, items_per_order)` qui remplit les tables.
+
+**Ce qu'on me demande**, en 30 minutes, en Python :
+
+1. Le nom du problème et le nombre de requêtes qu'il coûte.
+2. La fonction corrigée, qui renvoie le même résultat.
+3. Un test qui échoue si le problème revient.
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Quelle base, et le projet passe-t-il par un ORM ? » (PostgreSQL, avec du SQL écrit à la main, sans ORM.)
+- « Combien de commandes la page affiche-t-elle ? » (50, la valeur par défaut de `limit`.)
+- « Sait-on où passent les 3 secondes ? » (Non, personne n'a mesuré : les logs SQL peuvent être activés en développement.)
+- « Existe-t-il un index sur `order_items.order_id` ? » (Le recruteur ne sait pas : je le vérifierai avec le plan d'exécution.)
 
 ### Corrigé attendu
 
@@ -757,13 +793,24 @@ Le test échoue avec l'ancienne version (11 puis 101 requêtes) et reste vert ta
 
 L'application mobile doit afficher l'historique des commandes d'un client, du plus récent au plus ancien, avec un filtre optionnel par statut. Un client B2B peut avoir des dizaines de milliers de commandes. Le recruteur me demande de proposer le contrat de l'API, puis de coder l'endpoint.
 
+La base est PostgreSQL. Les statuts possibles sont `pending`, `paid`, `shipped` et `cancelled`. L'authentification existe déjà : une fonction `current_customer_id(request)` renvoie le client du jeton vérifié, et un `order_repository` exécute les requêtes SQL.
+
+**Ce qu'on me demande**, en 40 minutes :
+
+1. Le contrat : la requête, la réponse et les codes d'erreur.
+2. La requête SQL et l'index qu'il lui faut.
+3. Le code de l'endpoint, en Python avec FastAPI.
+4. La liste des tests que j'écrirais.
+
 ### Corrigé attendu
 
 #### 1. Questions à poser
 
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
 - Le client ne voit-il que ses propres commandes ? (Oui : <span class="term" data-term="authorization">autorisation</span> obligatoire.)
 - Le mobile a-t-il besoin d'aller à la page 37 directement, ou seulement de « charger plus » ? (Charger plus : la <span class="term" data-term="cursor-pagination">pagination par curseur</span> convient.)
-- Quels champs sont affichés dans la liste ? (Pour ne pas renvoyer toute la commande.)
+- Quels champs sont affichés dans la liste ? (L'identifiant, le statut, le total et la date de création : pas le détail des articles.)
 
 #### 2. Le contrat
 
@@ -913,13 +960,17 @@ def list_orders(
 
 Le recruteur me demande d'implémenter un cache de taille limitée qui, quand il est plein, supprime l'élément utilisé le moins récemment (LRU, Least Recently Used). `get` et `put` doivent être en temps constant.
 
+**Ce qu'on me demande**, en 30 minutes, dans le langage de mon choix parmi PHP, Python et Java : une classe avec `get(key)` et `put(key, value)` et une capacité fixée à la création, ses tests, et la complexité de chaque opération.
+
 ### Corrigé attendu
 
 #### 1. Clarifier avant de coder
 
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
 - Que renvoie `get` sur une clé absente ? (`null` ou `None`.)
 - Un `put` sur une clé existante compte-t-il comme une utilisation ? (Oui.)
-- Le cache est-il utilisé par plusieurs threads ? (Si oui, il faudra un verrou : à mentionner, pas forcément à coder.)
+- Le cache est-il utilisé par plusieurs threads ? (Non pour cet exercice : je mentionne le verrou sans le coder.)
 
 #### 2. L'idée
 
@@ -1154,6 +1205,24 @@ def pay_order(conn, gateway, order_id: int) -> None:
     conn.execute("UPDATE orders SET status = 'paid' WHERE id = %s", (order_id,))
 ```
 
+Le prestataire est appelé par `gateway.charge(card_token, amount_cents)` et lève `gateway.DeclinedError` quand la carte est refusée. Les tests du projet ont déjà une fabrique de connexions `db_factory` sur une base jetable, et une fixture `pending_order_id` qui crée une commande en attente.
+
+**Ce qu'on me demande**, en 40 minutes, en Python :
+
+1. Le scénario qui produit le double débit, étape par étape.
+2. La fonction corrigée.
+3. Un test qui échoue avec l'ancien code et passe avec le nouveau.
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « D'où viennent les deux requêtes ? » (Un double clic, ou l'application qui renvoie la requête après un délai dépassé.)
+- « Quelle base ? » (PostgreSQL.)
+- « Le prestataire accepte-t-il une clé d'idempotence ? » (Oui, un paramètre facultatif `idempotency_key` de `charge`.)
+- « Après un refus de carte, le client peut-il réessayer ? » (Oui, avec une autre carte.)
+- « Que fait-on des clients déjà débités deux fois ? » (Le support attend la liste pour les rembourser.)
+
 ### Corrigé attendu
 
 #### 1. Reconstituer le scénario
@@ -1288,13 +1357,19 @@ Le faux prestataire attend 50 ms pour élargir la fenêtre de concurrence. Avec 
 
 `my-api` est exposée à des partenaires, chacun avec une clé d'API. Un partenaire a saturé le service hier avec un script mal écrit. Le recruteur me demande de limiter chaque clé à 100 requêtes par minute. L'API tourne sur quatre instances derrière un répartiteur de charge.
 
+**Ce qu'on me demande**, en 40 minutes : le choix de l'algorithme et sa justification, un schéma de l'architecture, le code du limiteur en Python avec ses tests, et la réponse envoyée au client bloqué.
+
 ### Corrigé attendu
 
 #### 1. Questions à poser
 
-- La limite est-elle stricte (jamais 101 requêtes dans une minute glissante) ou approximative ? (Approximative suffit souvent.)
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- La limite est-elle stricte (jamais 101 requêtes dans une minute glissante) ou approximative ? (Approximative : un dépassement ponctuel autour du changement de minute est acceptable.)
 - Que faire au-delà : refuser (`429`) ou ralentir ? (Refuser, avec l'heure de la prochaine tentative possible.)
-- Si le stockage du compteur tombe, je laisse passer ou je bloque tout ? (C'est une décision produit, à poser.)
+- Si le stockage du compteur tombe, je laisse passer ou je bloque tout ? (Laisser passer, avec une alerte : couper l'API à tous les partenaires serait pire.)
+- Faut-il tolérer de petites rafales ? (Pas au début.)
+- Existe-t-il déjà un stockage partagé entre les instances ? (Oui, un Redis accessible depuis les quatre instances.)
 
 #### 2. Choisir l'algorithme
 
@@ -1446,6 +1521,10 @@ public function register(Request $request)
 }
 ```
 
+Dans le reste du projet, les contrôleurs reçoivent la connexion à la base par leur constructeur, configurée par variables d'environnement (comme `OrderController`), et les e-mails de confirmation de commande passent par une file de messages.
+
+**Ce qu'on me demande**, en 30 minutes : les problèmes classés par gravité, les commentaires de revue tels que je les écrirais dans la MR, une version corrigée en exemple, et la façon dont j'annonce la revue à la personne.
+
 ### Corrigé attendu
 
 #### 1. Classer les problèmes par gravité
@@ -1559,15 +1638,19 @@ La connexion `$this->db` et `$this->mailer` sont <span class="term" data-term="d
 
 Le Product Owner veut que les clients retrouvent leur panier sur tous leurs appareils (ordinateur, mobile) : « un panier synchronisé ». Il demande une estimation pour planifier le trimestre. Aujourd'hui, le panier est stocké dans le navigateur (`localStorage`) et n'existe pas côté serveur.
 
+**Ce qu'on me demande**, en 30 minutes, à l'oral avec un tableau blanc : les questions que je pose, un découpage en étapes livrables avec une fourchette d'estimation pour chacune, les critères d'acceptation de la première étape, et ce que je dis au PO.
+
 ### Corrigé attendu
 
 #### 1. Questions avant d'estimer
 
-- Seulement pour les clients connectés, ou aussi pour les visiteurs anonymes ? (Fusionner un panier anonyme avec un panier connecté est la partie la plus difficile.)
-- Que faire si le même produit est ajouté sur deux appareils en même temps ? (Additionner les quantités, ou garder la dernière modification ?)
-- Combien de temps garde-t-on un panier abandonné ?
-- Le prix d'un article dans le panier est-il figé ou recalculé ? (Recalculé à l'affichage, en général.)
-- Quelles applications sont concernées : web seulement, ou aussi l'application mobile, qui a son propre cycle de publication ?
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- Seulement pour les clients connectés, ou aussi pour les visiteurs anonymes ? (Les deux : un visiteur qui se connecte pour payer doit retrouver son panier. Les règles de fusion ne sont pas encore écrites.)
+- Que faire si le même produit est ajouté sur deux appareils en même temps : additionner les quantités, ou garder la dernière modification ? (Pas encore décidé, le PO veut en parler.)
+- Combien de temps garde-t-on un panier abandonné ? (Pas encore décidé.)
+- Le prix d'un article dans le panier est-il figé ou recalculé ? (Recalculé à l'affichage ; un produit retiré du catalogue reste affiché comme indisponible.)
+- Quelles applications sont concernées : web seulement, ou aussi l'application mobile ? (Les deux. L'application mobile sort selon son propre calendrier de publication.)
 
 #### 2. Découper en tranches verticales
 
@@ -1634,7 +1717,7 @@ Fonctionnalité : panier conservé côté serveur
 
 ### Énoncé
 
-Le recruteur me montre le module de commande d'une petite boutique en ligne. Il marche, mais chaque évolution casse quelque chose et personne n'arrive à le tester. Il me demande de lister les défauts de conception que je vois, en les nommant avec <span class="term" data-term="solid">SOLID</span> et <span class="term" data-term="stupid-code">STUPID</span>, de proposer un ordre de refactoring, puis de montrer le code obtenu, et de dire ce que je ne changerais pas.
+Le recruteur me montre le module de commande d'une petite boutique en ligne. Il marche, mais chaque évolution casse quelque chose et personne n'arrive à le tester. Il me demande de lister les défauts de conception que je vois, en les nommant avec <span class="term" data-term="solid">SOLID</span> et <span class="term" data-term="stupid-code">STUPID</span>, de proposer un ordre de refactoring, puis de montrer le code obtenu, et de dire ce que je ne changerais pas. J'ai 40 minutes, en Python.
 
 ``` { .python .ex-bad title="À éviter" }
 import smtplib
@@ -1715,10 +1798,12 @@ class OrderManager:
 
 #### 1. Questions avant de toucher au code
 
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
 - Existe-t-il des tests, même de bout en bout ? (Ici non : il faudra créer un point d'entrée pour en écrire.)
-- Le calcul du devis (`quote`) doit-il vraiment ignorer les remises, ou est-ce un oubli ? (Question métier : je ne change pas ce comportement sans réponse.)
-- D'autres modules utilisent-ils `Database.get()` ou `OrderManager` ? (Cela fixe ce que je peux renommer sans casser.)
-- Combien de types de remise sont prévus ? (Cela dit si un mécanisme d'extension vaut la peine, ou si deux classes suffisent.)
+- Le calcul du devis (`quote`) doit-il vraiment ignorer les remises, ou est-ce un oubli ? (Le recruteur ne sait pas : c'est au métier de trancher, donc je ne change pas ce comportement sans réponse.)
+- D'autres modules utilisent-ils `Database.get()` ou `OrderManager` ? (`Database.get()` est appelé dans d'autres modules ; `OrderManager` n'est appelé que par le contrôleur des commandes.)
+- Combien de types de remise sont prévus ? (Seulement ces deux-là, aucun autre n'est prévu.)
 
 #### 2. Nommer les défauts
 

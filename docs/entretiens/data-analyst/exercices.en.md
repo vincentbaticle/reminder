@@ -30,6 +30,11 @@ Queries are in SQL (PostgreSQL), scripts in Python with pandas, documents in Mar
 
 Two tables. `source_trades` holds the `trade-store` trades eligible for EMIR reporting; `reported_trades` holds the reports sent to the trade repository, with their return status (`ACK` or `NACK`). For June 2, 2026, I must produce: the trades missing from the report, the reports with no source trade, the notional and counterparty LEI breaks, then a total per category.
 
+**What I am asked for**, in 30 minutes, in SQL (PostgreSQL):
+
+1. The query that gives one status per trade (missing, extra, notional break, LEI break, ok), then the total per status.
+2. Orally, what I look at next for each status.
+
 ``` { .sql .ex-illus title="Illustration · the two tables" }
 -- Example: the source of truth, one row per trade
 CREATE TABLE source_trades (
@@ -57,9 +62,11 @@ CREATE TABLE reported_trades (
 
 #### Questions I ask first
 
-- Is `trade_id` unique in `reported_trades`? Can a trade have been reported twice (a rejected report, then the same one sent again)?
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- Is `trade_id` unique in `reported_trades`? Can a trade have been reported twice (a rejected report, then the same one sent again)? (No, it is not unique: a report rejected with `NACK` then sent again leaves two rows for the same `trade_id`.)
 - Does a `NACK` report count as reported? (No: for the regulator, it does not exist.)
-- What tolerance on the notional? Are both tables in the same currency?
+- What tolerance on the notional? Are both tables in the same currency? (One cent. Both tables are in the trade currency, the same on both sides.)
 
 #### 1. Check the key before joining
 
@@ -163,6 +170,8 @@ extra                  3
 
 The `trade_events` table holds every event in a contract's life: conclusion, modification, termination. A trade therefore has several rows. I must (a) get the current state of each trade, (b) find the UTIs used by more than one trade, a frequent cause of rejection.
 
+**What I am asked for**, in 20 minutes, in SQL (PostgreSQL): both queries, and the number of rows I expect on the extract, stated before running them.
+
 ``` { .text .ex-illus title="Illustration · extract of trade_events" }
 trade_id  version  event_ts             event   notional     uti
 T-1001    1        2026-06-01 10:02:11  NEWT    10,000,000   UTI-AAA-1001
@@ -176,8 +185,10 @@ T-1002    2        2026-06-04 08:00:00  TERM     5,000,000   UTI-AAA-1002
 
 #### Questions I ask first
 
-- Is the version always increasing, or should I sort by timestamp? Can two events share the same timestamp?
-- Is a terminated trade (`TERM`) part of the "current state"?
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- Is the version always increasing, or should I sort by timestamp? Can two events share the same timestamp? (The version always increases for a given trade; two events can share a timestamp.)
+- Is a terminated trade (`TERM`) part of the "current state"? (No: the current state means the outstanding trades, a terminated trade leaves it.)
 
 #### 1. What not to do
 
@@ -246,13 +257,22 @@ UTI-AAA-1002   2       T-1002, T-1003
 
 Every day the trade repository rejects about twenty reports for badly filled fields. I am given a CSV export of the day's reports (`trade_id`, `counterparty_lei`, `currency`, `notional`, `trade_date`, `maturity_date`) and asked for a script that flags, before submission, every row that breaks a rule, with the rule it breaks.
 
-Rules: LEI present and valid; currency in an allowed ISO list; notional strictly positive; maturity date after the trade date.
+Rules: LEI present and valid; currency in the allowed list (`EUR`, `USD`, `GBP`, `JPY`, `CHF`); notional strictly positive; maturity date after the trade date. Dates use the `YYYY-MM-DD` format, the file is named `declarations.csv`.
+
+**What I am asked for**, in 30 minutes, in Python with pandas:
+
+1. The script that outputs one row per pair of trade and broken rule, in `breaks.csv`.
+2. A test that proves each rule catches its case and lets a clean row through.
+3. Orally, what would need to be added for production.
 
 ### Expected answer
 
 #### Questions I ask first
 
-- Does the script block submission, or only produce a list? Who receives the list?
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- Does the script block submission, or only produce a list? Who receives the list? (Only a list, sent to the team that owns the data.)
+- For the LEI, does "valid" mean the format only, or the check digits too? (The format and the check digits; the issued or lapsed status is not asked here.)
 - How many rows per day? (A few tens of thousands: pandas is enough.)
 - Can a row break several rules? (Yes: I want every broken rule, not the first one.)
 
@@ -380,11 +400,15 @@ def test_each_rule_catches_its_case() -> None:
 
 Monday morning, the EMIR notional accuracy check (reported against source) is red: 3,412 breaks, against 0 to 5 usually. The interviewer asks me to tell, out loud, what I do in the first hour, then up to closure. They answer my questions as I go.
 
+**What I am asked for**, in 30 minutes, orally: the first hour (qualify, narrow down, find the cause and check it), then the actions up to closure. I can write queries on the `source_trades` and `reported_trades` tables of exercise 1: the interviewer gives me their result, the value of a trade at each step of the chain (`trade-store`, enrichment, `report-builder` mapping, file sent) and the change history of the mapping table when I ask for it.
+
 ### Expected answer
 
 #### Questions I ask first
 
-- Since when has the check been red? (Answer: since June 3, it went from 4 to 180 breaks, then about 200 more each day; nobody looked.)
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- Since when has the check been red? (Answer: since June 3, it went from 4 to about 700 breaks, then about 700 more each day; nobody looked.)
 - Were the affected reports accepted by the repository? (Yes, all in `ACK`.)
 - Were there recent releases or new products? (I don't know, your job to find out.)
 
@@ -395,7 +419,7 @@ what          reported notional differs from the source
 how many      3,412 reports
 since         June 2 (trades), visible in the June 3 check
 already sent  yes, all accepted (ACK)
-ongoing?      yes, about 200 more per day
+ongoing?      yes, about 700 more per day
 field         key for the regulator (size of the exposure)
 first call    high impact; I tell my manager now, before the cause
 ```
@@ -478,8 +502,11 @@ Following exercise 4, I must write, in 20 minutes, the fix request for the `repo
 
 #### Questions I ask first
 
-- Which tool receives the request (a ticket, a shared document), and is there a mandatory template?
-- Who decides the priority on the IT side?
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- Which tool receives the request (a ticket, a shared document), and is there a mandatory template? (A ticket, with no mandatory template; I can attach files to it.)
+- Who decides the priority on the IT side? (grace, every week, across all the waiting requests, based on impact and deadline.)
+- Does the issue already have a number? (Yes: A-1042 in the issue register followed by compliance, which is informed; the 3 `FXF-STD` breaks are opened separately as A-1044.)
 
 #### 1. What not to do
 
@@ -505,7 +532,7 @@ list attached.
 
 ## Impact
 The notional is a key field for the regulator. The reports were accepted:
-the history will have to be corrected. About 200 wrong reports are added every
+the history will have to be corrected. About 700 wrong reports are added every
 day. Compliance is informed (issue A-1042).
 
 ## Identified cause
@@ -531,7 +558,7 @@ By the control team, on the full June 3 data, comparing before and after row by
 row.
 
 ## Requested deadline
-Point 1 before June 12 (each day adds about 200 corrections).
+Point 1 before June 12 (each day adds about 700 corrections).
 Point 2 before June 30.
 ```
 
@@ -553,12 +580,24 @@ Point 2 before June 30.
 
 After exercise 4, the manager asks for a new check that would have caught the issue on day one, without flooding the team with alerts. I must design it (spec sheet), say how I acceptance test it, and how I decide to switch it on.
 
+The day's reports to send are in the `declarations_to_send` table (`trade_id`, `action_type`, `notional`, `currency`); the source is `source_trades`, the one from exercise 1.
+
+**What I am asked for**, in 40 minutes:
+
+1. The check's spec sheet.
+2. Its query, in SQL (PostgreSQL).
+3. The acceptance test cases.
+4. The criterion that decides when it is switched on.
+
 ### Expected answer
 
 #### Questions I ask first
 
-- How many reports per day, and which breaks are normal (FX rounding, valuations)?
-- Can the check block submission, or only alert?
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- How many reports per day, and which breaks are normal (FX rounding, valuations)? (About 12,500 a day. Both amounts are in the trade currency, so only a one-cent rounding is normal; valuations do not go through this check.)
+- Which report types go out every day? (Mostly `NEWT`, `MODI` and `CORR`, which carry a notional; contract terminations are out of scope here.)
+- Can the check block submission, or only alert? (It can hold back the breaking rows, as long as the others go out.)
 
 #### 1. The check's spec sheet
 
@@ -622,7 +661,7 @@ The `ratio` column is in the output because it steers the investigation straight
 
 ### Statement
 
-I join the team. The backlog holds 8 open issues, and the monthly committee with IT, middle office and compliance is on Friday. I must rank the issues, say what I present at the committee and how I will track the actions.
+I join the team. The backlog holds 8 open issues, and the monthly committee with IT, middle office and compliance is on Friday. Today is Monday, June 8, 2026, the committee meets on Friday, June 12.
 
 | Id | Description | Rows | Since | Already sent |
 |---|---|---|---|---|
@@ -635,12 +674,20 @@ I join the team. The backlog holds 8 open issues, and the monthly committee with
 | A-7 | MMSR completeness check failing on Mondays only | 50 on Mondays | 4 weeks | yes |
 | A-8 | false positives of the currency check (code `CNH`) | 60 / day | 2 months | not applicable |
 
+**What I am asked for**, in 30 minutes:
+
+1. The ranking of the 8 issues into three priority levels, with the reasons.
+2. The page and the action plan I present at the committee.
+3. How I track the actions until closure.
+
 ### Expected answer
 
 #### Questions I ask first
 
-- Has compliance already been informed about some of them? Are there commitments made to an authority?
-- How much capacity does IT have this month?
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- Has compliance already been informed about some of them? Are there commitments made to an authority? (It only knows about A-3 and A-6; no commitment has been made to an authority.)
+- How much capacity does IT have this month? (Enough for two large topics; the committee chooses which ones.)
 
 #### 1. Qualify with the six questions
 
@@ -670,7 +717,7 @@ Volume does not decide: A-1 (8,000 rows a day) comes after A-2 (12 rows), becaus
 | Issue | Action | Owner | Date | Closed when |
 |---|---|---|---|---|
 | A-5 | fix the direction rule in the mapping, then correct 2 months of history | `report-builder` IT | June 20 | check green 5 days, corrections in ACK |
-| A-5 | decide on notifying the authority | compliance | June 13 | written decision |
+| A-5 | decide on notifying the authority | compliance | June 15 | written decision |
 | A-2 | add the new lending system to SFTR sourcing, backload the 12 | IT and middle office | June 16 | 12 reports in ACK, completeness check green |
 | A-3 | chase the 2 clients to renew their LEI | client data team | June 11 | NACKs at zero |
 

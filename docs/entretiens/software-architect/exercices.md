@@ -32,7 +32,24 @@ Au total, je vise 45 minutes. Si le recruteur m'emmène sur un détail, je le su
 
 On me demande de concevoir un service qui transforme une URL longue en lien court (`https://sho.rt/aZ3k9Qx`) et qui redirige quiconque ouvre le lien court vers l’URL d’origine. Les liens sont créés par des utilisateurs connectés, ouverts par n’importe qui. Le produit veut aussi savoir combien de fois chaque lien est ouvert.
 
+**Ce qu'on me demande**, en 45 minutes, au tableau :
+
+1. Les exigences et les ordres de grandeur (requêtes par seconde, stockage).
+2. L'API de création et de redirection, et le modèle de données.
+3. La génération du code court, en quelques lignes de Python.
+4. Le schéma des composants qui tient la charge en lecture, et ce qui casse en premier si le trafic est multiplié par dix.
+
 **À relire** : [Estimer la capacité](../../knowledge/architecture.md#estimer-la-capacite), [Où placer un cache](../../knowledge/architecture.md#ou-placer-un-cache), [Les codes de réponse](../../knowledge/api-rest-async.md#les-codes-de-reponse), [Des réplicas en lecture](../../knowledge/sql.md#des-replicas-en-lecture), [Exemple : un raccourcisseur d'URL](../../knowledge/architecture.md#exemple-un-raccourcisseur-durl), [Énumération des comptes](../../knowledge/securite.md#enumeration-des-comptes)
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Quelles fonctions en plus du lien court : alias, expiration, suppression ? » (Un alias personnalisé optionnel, une date d'expiration optionnelle, et le propriétaire peut supprimer ses liens.)
+- « Quel volume ? » (Environ 100 millions de liens créés par mois, chacun ouvert en moyenne 100 fois. Les liens sont gardés 5 ans.)
+- « Quelle exigence pour la redirection ? » (C'est le parcours critique : moins de 50 ms côté serveur au p99, et elle doit marcher même si les statistiques sont en panne. Un lien doit fonctionner dès sa création.)
+- « Les statistiques doivent-elles être exactes et en temps réel ? » (Non : quelques minutes de retard et une légère approximation sont acceptées.)
+- « Les codes peuvent-ils se suivre ? » (Non : un tiers ne doit pas pouvoir parcourir tous les liens en essayant les codes un par un.)
 
 ### Corrigé attendu
 
@@ -191,7 +208,9 @@ flowchart LR
 
 ### Énoncé
 
-`catalog-service` doit stocker 200 000 produits (exemple). Chaque catégorie a ses propres attributs : un livre a un ISBN et un nombre de pages, un vêtement une taille et une couleur, un téléviseur une diagonale et une classe énergétique. Deux équipes s’opposent : l’une veut PostgreSQL, que l’entreprise exploite déjà pour les commandes, l’autre veut une base orientée documents « parce que le schéma est variable ». Je dois rédiger l’<span class="term" data-term="adr">ADR</span> qui tranche.
+`catalog-service` doit stocker 200 000 produits (exemple), répartis en 30 catégories. Chaque catégorie a ses propres attributs : un livre a un ISBN et un nombre de pages, un vêtement une taille et une couleur, un téléviseur une diagonale et une classe énergétique. Deux équipes s’opposent : l’une veut PostgreSQL, que l’entreprise exploite déjà pour les commandes, l’autre veut une base orientée documents « parce que le schéma est variable ». Je dois rédiger l’<span class="term" data-term="adr">ADR</span> qui tranche.
+
+**Ce qu'on me demande**, en 30 minutes : la grille de critères qui compare les options, l'ADR rempli en Markdown (contexte, décision, options écartées, conséquences), puis la table SQL ou le modèle de document qui en découle.
 
 **À relire** : [ADR](../../knowledge/architecture.md#adr), [Choisir le type de base](../../knowledge/architecture.md#choisir-le-type-de-base), [Concevoir avant de coder](../../knowledge/livraison.md#concevoir-avant-de-coder), [Remplacer un ADR dépassé](../../knowledge/architecture.md#remplacer-un-adr-depasse)
 
@@ -199,10 +218,12 @@ flowchart LR
 
 #### 1. Questions à poser avant d’écrire
 
-- Qui lit le catalogue et comment ? Pages produit (lecture par identifiant), listes filtrées par attributs, recherche plein texte.
-- La recherche à facettes (« taille M, couleur rouge, moins de 50 euros ») est-elle déjà confiée à un moteur de recherche ? Si oui, la base n’a pas à la servir.
-- Faut-il des mises à jour transactionnelles avec d’autres données (prix, stock) ?
-- Qui exploite la base la nuit ? Une nouvelle technologie, c’est une nouvelle astreinte.
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- Qui lit le catalogue et comment ? Pages produit (lecture par identifiant), listes filtrées par attributs, recherche plein texte. (Surtout les pages produit, par identifiant. Les listes filtrées et la recherche plein texte passent par le moteur de recherche ; l'administration filtre parfois par attribut.)
+- La recherche à facettes (« taille M, couleur rouge, moins de 50 euros ») est-elle déjà confiée à un moteur de recherche ? Si oui, la base n’a pas à la servir. (Oui : le moteur de recherche existant, alimenté par des événements, sert déjà les facettes.)
+- Faut-il des mises à jour transactionnelles avec d’autres données (prix, stock) ? (Oui : certains écrans d'administration modifient le produit, son prix et son stock d'un coup, et le prix et le stock sont déjà dans PostgreSQL.)
+- Qui exploite la base la nuit ? Une nouvelle technologie, c’est une nouvelle astreinte. (L'équipe plateforme, qui exploite déjà PostgreSQL avec sauvegardes, astreinte et supervision. Personne n'a encore exploité de base orientée documents en production.)
 
 #### 2. Les options
 
@@ -316,9 +337,19 @@ Les attributs `{"color": "red", "size": "XXL"}` sont refusés avant d’atteindr
 
 ### Énoncé
 
-`booking-platform` permet à des clients de réserver des créneaux chez des prestataires (coiffeurs, coachs, salles). Le client paie en ligne, reçoit une confirmation par e-mail ou SMS, et le prestataire voit ses réservations dans un agenda qu’il peut synchroniser avec un calendrier externe. Je dois dessiner les vues de contexte et de conteneurs, et expliquer à quoi sert chacune.
+`booking-platform` permet à des clients de réserver des créneaux chez des prestataires (coiffeurs, coachs, salles). Le client paie en ligne, reçoit une confirmation par e-mail ou SMS, et le prestataire voit ses réservations dans un agenda qu’il peut synchroniser avec un calendrier externe. **Ce qu'on me demande**, en 30 minutes, au tableau : les vues de contexte et de conteneurs (en Mermaid ou à main levée), une phrase sur le public de chacune, puis la façon dont j'empêche deux clients de réserver le même créneau.
 
 **À relire** : [Modèle C4](../../knowledge/architecture.md#modele-c4), [Webhook](../../knowledge/api-rest-async.md#webhook), [Écritures concurrentes](../../knowledge/sql.md#ecritures-concurrentes), [Contrainte d'exclusion : pas de créneaux qui se chevauchent](../../knowledge/sql.md#contrainte-dexclusion-pas-de-creneaux-qui-se-chevauchent)
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Qui utilise la plateforme, et par quels canaux ? » (Les clients, sur le site web et sur une application mobile iOS et Android ; les prestataires, sur le site web ; une équipe support, qui traite les litiges et les remboursements.)
+- « Comment les utilisateurs se connectent-ils ? » (Par un fournisseur d'identité externe, en OpenID Connect.)
+- « Qui encaisse le paiement ? » (Une plateforme de paiement externe. Elle confirme le résultat quelques secondes plus tard, par un appel HTTP vers nous.)
+- « Avec quelles technologies l'équipe travaille-t-elle ? » (Python côté serveur, TypeScript côté web, PostgreSQL et Redis ; un courtier de messages est déjà exploité.)
+- « Deux clients peuvent-ils obtenir le même créneau ? » (Jamais : c'est la première chose que je dois garantir.)
 
 ### Corrigé attendu
 
@@ -468,7 +499,7 @@ La <span class="term" data-term="exclusion-constraint">contrainte d’exclusion<
 
 ### Énoncé
 
-`shop-monolith` est une application unique avec une base partagée de 20 tables : `customers`, `addresses`, `products`, `categories`, `product_images`, `prices`, `promotions`, `stock_levels`, `warehouses`, `carts`, `cart_items`, `orders`, `order_lines`, `payments`, `refunds`, `invoices`, `shipments`, `carriers`, `reviews`, `newsletter_subscriptions`. Quatre équipes y travaillent et se bloquent à chaque livraison. Je dois proposer un découpage, une carte des relations et l’ordre d’extraction.
+`shop-monolith` est une application unique avec une base partagée de 20 tables : `customers`, `addresses`, `products`, `categories`, `product_images`, `prices`, `promotions`, `stock_levels`, `warehouses`, `carts`, `cart_items`, `orders`, `order_lines`, `payments`, `refunds`, `invoices`, `shipments`, `carriers`, `reviews`, `newsletter_subscriptions`. Quatre équipes y travaillent et se bloquent à chaque livraison. Je dois proposer, en 45 minutes au tableau, un découpage, une carte des relations et l’ordre d’extraction.
 
 **À relire** : [Découper le système](../../knowledge/architecture.md#decouper-le-systeme), [Event storming](../../knowledge/architecture.md#event-storming), [Carte de contextes](../../knowledge/architecture.md#carte-de-contextes), [Monolithe modulaire](../../knowledge/architecture.md#monolithe-modulaire), [Figuier étrangleur](../../knowledge/architecture.md#figuier-etrangleur)
 
@@ -476,9 +507,11 @@ La <span class="term" data-term="exclusion-constraint">contrainte d’exclusion<
 
 #### 1. Questions à poser
 
-- Quel problème veut-on résoudre : livraisons bloquées, charge inégale, fiabilité ? Le découpage ne se justifie que par un problème nommé.
-- Quelles parties changent le plus souvent ? (L’historique Git le dit.)
-- Quelles équipes existent, et pour quelles parties du métier ? D’après la <span class="term" data-term="conway-law">loi de Conway</span>, les frontières techniques suivront les frontières d’équipes.
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- Quel problème veut-on résoudre : livraisons bloquées, charge inégale, fiabilité ? Le découpage ne se justifie que par un problème nommé. (Les livraisons bloquées : un seul déploiement par semaine pour les quatre équipes, et le changement d'une équipe casse régulièrement le code d'une autre.)
+- Quelles parties changent le plus souvent ? L’historique Git le dit. (L'expédition, qui ajoute un transporteur presque chaque mois, et dont les appels aux API des transporteurs sont lents. La commande et le catalogue changent moins.)
+- Quelles équipes existent, et pour quelles parties du métier ? D’après la <span class="term" data-term="conway-law">loi de Conway</span>, les frontières techniques suivront les frontières d’équipes. (Quatre équipes : catalogue et tarification, panier et commande, paiement et facturation, logistique pour le stock et l'expédition.)
 
 #### 2. Résultat d’un atelier d’Event Storming
 
@@ -564,9 +597,24 @@ Je commencerais par l’Expédition : peu de dépendances entrantes, un déclenc
 
 ### Énoncé
 
-Une commande traverse trois services : `stock-service` réserve les articles, `payment-service` débite le client, `shipping-service` crée l’expédition. Chaque service a sa propre base : une transaction unique est impossible. Je dois concevoir l’enchaînement, ce qui se passe quand une étape échoue, et comment le système survit à un redémarrage au mauvais moment, puis coder l’orchestrateur.
+Une commande traverse trois services : `stock-service` réserve les articles, `payment-service` débite le client, `shipping-service` crée l’expédition. Chaque service a sa propre base : une transaction unique est impossible. **Ce qu'on me demande**, en 45 minutes, en Python :
+
+1. L'ordre des étapes, et ce qui se passe quand l'une d'elles échoue.
+2. Le code de l'orchestrateur, qui reprend là où il s'était arrêté après un redémarrage au mauvais moment.
+3. Les tests de ces deux cas, sans réseau.
+4. La façon dont l'état de la commande et l'événement de fin sont enregistrés sans perdre l'un des deux.
 
 **À relire** : [Saga orchestrée ou chorégraphiée](../../knowledge/architecture.md#saga-orchestree-ou-choregraphiee), [Outbox](../../knowledge/architecture.md#outbox), [Idempotence](../../knowledge/architecture.md#idempotence), [Garanties de livraison](../../knowledge/api-rest-async.md#garanties-de-livraison), [Autorisation et capture du paiement](../../knowledge/architecture.md#autorisation-et-capture-du-paiement)
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Les trois services acceptent-ils une clé d'idempotence ? » (Pas encore : je peux demander à leurs équipes de l'ajouter, elles sont d'accord.)
+- « Une réservation de stock peut-elle être annulée ? » (Oui, `stock-service` sait libérer une réservation, et une réservation non confirmée expire seule au bout de 15 minutes.)
+- « Un paiement peut-il être annulé ? » (Seulement par un remboursement : `payment-service` passe par un prestataire de paiement externe, qui ne participe à aucune transaction distribuée.)
+- « Une expédition créée peut-elle être annulée ? » (Non : c'est la dernière étape, le colis part.)
+- « Comment publie-t-on les événements ? » (Un courtier de messages existe déjà, et chaque service a sa base PostgreSQL. La fin de la saga doit publier `OrderConfirmed` ou `OrderCancelled`.)
 
 ### Corrigé attendu
 
@@ -821,9 +869,22 @@ def test_resume_after_crash_does_not_redo_finished_steps():
 
 ### Énoncé
 
-`orders-service` appelle `pricing-service` en HTTP à chaque commande. Hier, `pricing-service` a ralenti pendant dix minutes : les threads de `orders-service` ont tous attendu, puis `orders-service` est tombé à son tour, puis le site entier. Je dois écrire un client qui empêche que cela se reproduise, avec ses tests, et expliquer ce que sont les tempêtes de retries.
+`orders-service` appelle `pricing-service` en HTTP à chaque commande. Hier, `pricing-service` a ralenti pendant dix minutes : les threads de `orders-service` ont tous attendu, puis `orders-service` est tombé à son tour, puis le site entier. **Ce qu'on me demande**, en 45 minutes, en Python :
+
+1. Le client HTTP de `orders-service` vers `pricing-service`, qui empêche que cela se reproduise.
+2. Ses tests, sans réseau ni attente réelle.
+3. Une explication orale des tempêtes de retries, et de la façon de les éviter.
 
 **À relire** : [Timeout](../../knowledge/architecture.md#timeout), [Retry, backoff exponentiel et gigue](../../knowledge/architecture.md#retry-backoff-exponentiel-et-gigue), [Budget de retry](../../knowledge/architecture.md#budget-de-retry), [Disjoncteur](../../knowledge/architecture.md#disjoncteur), [Les méthodes HTTP](../../knowledge/api-rest-async.md#les-methodes-http), [Simuler un tiers en erreur ou lent](../../knowledge/qualite.md#simuler-un-tiers-en-erreur-ou-lent)
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Combien de temps répond `pricing-service` en temps normal ? » (Son p99.9 tourne autour de 400 ms ; pendant l'incident, plus de 30 secondes.)
+- « Quel appel fait-on ? » (`GET /prices/{product_id}`, sans effet de bord. `orders-service` fait aussi des `POST` vers d'autres services, sans clé d'idempotence.)
+- « Qui d'autre réessaie dans la chaîne ? » (La passerelle `gateway` devant `orders-service` réessaie jusqu'à 3 fois, et `pricing-service` réessaie aussi jusqu'à 3 fois vers sa base.)
+- « Que doit faire une commande si le prix n'arrive pas ? » (Rien n'est décidé : le produit attend ma proposition.)
 
 ### Corrigé attendu
 
@@ -1103,6 +1164,16 @@ On me demande de dimensionner `notifications-service` : il envoie des notificati
 
 **À relire** : [QPS moyen et pic](../../knowledge/architecture.md#qps-moyen-et-pic), [Loi de Little](../../knowledge/architecture.md#loi-de-little), [Et la base de données](../../knowledge/architecture.md#et-la-base-de-donnees), [Quoi utiliser pour scaler](../../knowledge/kubernetes-echelle.md#quoi-utiliser-pour-scaler)
 
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Combien d'utilisateurs sont actifs chaque jour, et que reçoivent-ils ? » (Environ 30 % des inscrits. Un actif reçoit 5 notifications par jour en moyenne et ouvre sa boîte in-app environ 4 fois.)
+- « Le trafic est-il régulier dans la journée ? » (Non : la nuit est creuse, et l'heure de pointe monte à environ 5 fois la moyenne.)
+- « La campagne doit-elle partir en 10 minutes ? » (C'est ce que le marketing a demandé, sans dire pourquoi.)
+- « Combien de temps garde-t-on les notifications ? » (Rien n'est décidé.)
+- « Que sait-on du fournisseur push et de l'hébergement ? » (Un appel au fournisseur prend environ 100 ms ; ses quotas sont dans un contrat que je n'ai pas sous la main. Le service tournera sur trois zones d'une même région.)
+
 ### Corrigé attendu
 
 #### 1. Poser les hypothèses avant de calculer
@@ -1199,7 +1270,7 @@ La capacité d’une instance (200 appels simultanés, 250 requêtes utiles par 
 
 ### Énoncé
 
-Voici l’architecture actuelle de la prise de commande. L’équipe demande une revue avant un salon commercial qui doit tripler le trafic. Je dois trouver les points faibles, chiffrer la disponibilité actuelle et proposer un plan, classé par rapport coût / bénéfice. Les disponibilités indiquées sont des exemples.
+Voici l’architecture actuelle de la prise de commande. L’équipe demande une revue avant un salon commercial qui doit tripler le trafic. Je dois, en 30 minutes, trouver les points faibles, chiffrer la disponibilité actuelle et proposer un plan, classé par rapport coût / bénéfice. Les disponibilités indiquées sont des exemples.
 
 ```mermaid
 flowchart LR
@@ -1222,6 +1293,15 @@ flowchart LR
 Le tout tourne dans une seule zone d’une seule région (zone : 99,9 %, exemple).
 
 **À relire** : [Point unique de défaillance](../../knowledge/architecture.md#point-unique-de-defaillance), [Disponibilité composée](../../knowledge/architecture.md#disponibilite-composee), [Zones et régions](../../knowledge/architecture.md#zones-et-regions), [S'entraîner : game days et chaos engineering](../../knowledge/incidents.md#sentrainer-game-days-et-chaos-engineering)
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Quand a lieu le salon ? » (Dans six semaines ; l'équipe peut y consacrer quelques jours de travail.)
+- « Quel objectif de disponibilité le métier vise-t-il ? » (Il parle de « 99,9 % » pour la prise de commande, sans l'avoir écrit nulle part.)
+- « `orders-service` attend-il RabbitMQ pour répondre au client ? » (Personne n'en est sûr : il faudra lire le code.)
+- « Quel budget pour l'infrastructure ? » (Une petite dépense passe sans discussion ; doubler le coût de la base demande une validation.)
 
 ### Corrigé attendu
 
@@ -1310,7 +1390,9 @@ Le salon arrive vite : je ferais les rangs 1, 2 et 5 et les délais d’attente 
 
 ### Énoncé
 
-La table `users` (40 millions de lignes, exemple) a une colonne `mail`. L’équipe veut la renommer en `email`. L’application tourne sur 6 instances déployées progressivement, et l’entreprise ne tolère pas d’interruption. Un développeur propose `ALTER TABLE users RENAME COLUMN mail TO email;` dans la prochaine release. Je dois expliquer pourquoi c’est risqué et donner le plan complet, avec le retour arrière à chaque étape. Base : PostgreSQL.
+La table `users` (40 millions de lignes, exemple) a une colonne `mail`, obligatoire et unique. L’équipe veut la renommer en `email`. L’application tourne sur 6 instances déployées progressivement, et l’entreprise ne tolère pas d’interruption. Un développeur propose `ALTER TABLE users RENAME COLUMN mail TO email;` dans la prochaine release. Base : PostgreSQL 16, avec des réplicas en lecture.
+
+**Ce qu'on me demande**, en 30 minutes : pourquoi ce renommage est risqué, puis le plan complet avec le retour arrière à chaque étape, les migrations SQL et le script de recopie des données en Python.
 
 **À relire** : [Migrer un schéma sans interruption](../../knowledge/sql.md#migrer-un-schema-sans-interruption), [Backfill par lots](../../knowledge/sql.md#backfill-par-lots), [Les verrous : lock_timeout](../../knowledge/sql.md#les-verrous-lock_timeout), [Index et contraintes sans bloquer](../../knowledge/sql.md#index-et-contraintes-sans-bloquer), [Changer sans casser : expand and contract](../../knowledge/architecture.md#changer-sans-casser-expand-and-contract)
 
@@ -1461,9 +1543,18 @@ ALTER TABLE users DROP COLUMN mail;
 
 ### Énoncé
 
-`my-api` va permettre aux utilisateurs d’envoyer des documents (PDF, images, 20 Mo au plus, exemple), que les autres membres de la même organisation pourront télécharger. On me demande une <span class="term" data-term="threat-model">modélisation des menaces</span> avant le développement : diagramme des flux, menaces, mesures de protection, et l’ordre dans lequel les traiter.
+`my-api` va permettre aux utilisateurs d’envoyer des documents (PDF, images PNG ou JPEG, 20 Mo au plus, exemple), que les autres membres de la même organisation pourront télécharger. On me demande, en 45 minutes, une <span class="term" data-term="threat-model">modélisation des menaces</span> avant le développement : diagramme des flux, menaces, mesures de protection, l’ordre dans lequel les traiter, et le code Python des deux protections les plus critiques.
 
 **À relire** : [Modéliser les menaces (STRIDE)](../../knowledge/securite.md#modeliser-les-menaces-stride), [Les failles les plus courantes des API](../../knowledge/securite.md#les-failles-les-plus-courantes-des-api), [XSS, CSRF, CORS : les failles côté navigateur](../../knowledge/securite.md#xss-csrf-cors-les-failles-cote-navigateur), [Envoi de fichiers : URL présignée, quarantaine et domaine séparé](../../knowledge/securite.md#envoi-de-fichiers-url-presignee-quarantaine-et-domaine-separe)
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Qui peut télécharger un fichier ? » (Les membres de l'organisation de l'auteur, et personne d'autre : pas de lien public.)
+- « Où sont stockés les fichiers, et passent-ils par `my-api` ? » (Dans S3. L'équipe veut un envoi direct du navigateur vers le stockage par URL présignée, pour ne pas faire transiter 20 Mo par l'API.)
+- « Les fichiers sont-ils affichés dans le navigateur ? » (Non, ils sont téléchargés ; un aperçu des images viendra peut-être plus tard.)
+- « Existe-t-il déjà un antivirus ? » (Non, à moi de proposer.)
 
 ### Corrigé attendu
 
@@ -1611,7 +1702,7 @@ Toutes les menaces ne se valent pas. Je classerais par probabilité × impact :
 
 ### Énoncé
 
-Le service `orders` suit une <span class="term" data-term="hexagonal-architecture">architecture hexagonale</span> (Alistair Cockburn, 2005). En revue, on retrouve régulièrement des imports de la base de données ou du framework HTTP dans le domaine. Je dois écrire un test automatique qui fait échouer la CI quand la règle est violée, puis expliquer comment l’introduire dans un code qui a déjà des violations.
+Le service `orders` suit une <span class="term" data-term="hexagonal-architecture">architecture hexagonale</span> (Alistair Cockburn, 2005). En revue, on retrouve régulièrement des imports de la base de données ou du framework HTTP dans le domaine (SQLAlchemy, requests, FastAPI). Je dois écrire, en 30 minutes, en Python (import-linter) ou en Java (ArchUnit), un test automatique qui fait échouer la CI quand la règle est violée, puis expliquer comment l’introduire dans un code qui a déjà des violations (37 aujourd'hui, exemple).
 
 Structure du code :
 
@@ -1828,7 +1919,9 @@ Le domaine déclare ce dont il a besoin (`OrderRepository`), l’infrastructure 
 
 ### Énoncé
 
-Après la panne régionale très médiatisée d’un fournisseur cloud, le comité de direction demande : « Faut-il passer `orders-service` en multi-région ? ». Aujourd’hui, le service tourne dans une région, sur trois zones, avec une disponibilité mesurée de 99,95 %. Je dois préparer la décision, chiffrée, et la présenter à des personnes non techniques. **Tous les montants sont des exemples.**
+Après la panne régionale très médiatisée d’un fournisseur cloud, le comité de direction demande : « Faut-il passer `orders-service` en multi-région ? ». Aujourd’hui, le service tourne dans une région, sur trois zones, avec une disponibilité mesurée de 99,95 %. **Tous les montants sont des exemples.**
+
+**Ce qu'on me demande**, en 45 minutes : le coût d'une panne, la comparaison chiffrée des options, et une note d'une page qui présente la décision à des personnes non techniques.
 
 | Donnée (exemple) | Valeur |
 |---|---|
@@ -1836,6 +1929,9 @@ Après la panne régionale très médiatisée d’un fournisseur cloud, le comit
 | Coût actuel de l’infrastructure | 400 k€ par an |
 | Part des ventes perdues pendant une panne (le reste revient plus tard) | 50 % |
 | Coût fixe d’un incident majeur (support, pénalités, communication) | 20 k€ |
+| Durée d'une panne régionale, d'après les post-mortems publics du fournisseur | 6 h |
+| Fréquence d'une panne régionale chez ce fournisseur | une tous les 3 ans |
+| Poids d'une heure ouvrée par rapport à l'heure moyenne (les ventes se font en journée) | × 1,5 |
 
 **À relire** : [RTO et RPO](../../knowledge/architecture.md#rto-et-rpo), [Stratégies de reprise](../../knowledge/architecture.md#strategies-de-reprise), [CAP et PACELC](../../knowledge/architecture.md#cap-et-pacelc), [Présenter un compromis technique en termes métier](../../knowledge/culture-entreprise.md#presenter-un-compromis-technique-en-termes-metier)
 
@@ -1843,8 +1939,10 @@ Après la panne régionale très médiatisée d’un fournisseur cloud, le comit
 
 #### 1. Poser les deux questions avant de chiffrer
 
-- **Contre quoi veut-on se protéger ?** Une panne de zone (déjà couverte par les trois zones), une panne de région entière, une perte de données (erreur humaine, rançongiciel), ou une exigence légale ? Ce ne sont pas les mêmes réponses.
-- **Combien de temps peut-on être arrêté, et combien de données peut-on perdre ?** C’est le <span class="term" data-term="rto">RTO</span> (durée maximale pour revenir en service) et le <span class="term" data-term="rpo">RPO</span> (quantité maximale de données perdues, exprimée en durée). C’est au métier de les fixer, avec leur prix en face.
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- **Contre quoi veut-on se protéger ?** Une panne de zone (déjà couverte par les trois zones), une panne de région entière, une perte de données (erreur humaine, rançongiciel), ou une exigence légale ? Ce ne sont pas les mêmes réponses. (Le comité pense à une panne de région comme celle de l'actualité. Aucune obligation légale ou contractuelle connue, et tous les clients sont en Europe.)
+- **Combien de temps peut-on être arrêté, et combien de données peut-on perdre ?** C’est le <span class="term" data-term="rto">RTO</span> (durée maximale pour revenir en service) et le <span class="term" data-term="rpo">RPO</span> (quantité maximale de données perdues, exprimée en durée). C’est au métier de les fixer, avec leur prix en face. (Personne ne les a jamais fixés : le comité attend ma proposition, avec son prix.)
 
 Une précision qui surprend souvent : **le multi-région ne protège pas de tout**. Un mauvais déploiement est déployé dans les deux régions, une suppression de données est répliquée en quelques millisecondes, et certains services du fournisseur sont globaux (identité, DNS). Contre la corruption de données, ce sont les sauvegardes qui protègent, pas une deuxième région.
 

@@ -28,7 +28,23 @@ The examples are deliberately small to fit in an interview. They are in Python, 
 
 ### Statement
 
-The `my-api` pipeline (Python, about 1,500 tests) takes 28 minutes. Everything is sequential: dependency install (3 min), lint (4 min), tests (15 min), Docker image build (6 min). Developers often rerun the pipeline. I propose a new `.gitlab-ci.yml` configuration and explain my approach.
+The `my-api` pipeline (Python, about 1,500 tests) takes 28 minutes. Everything is sequential: dependency install (3 min), lint (4 min), tests (15 min), Docker image build (6 min). Developers often rerun the pipeline.
+
+**What I am asked for**, in 30 minutes:
+
+1. The new `.gitlab-ci.yml` file, in GitLab CI.
+2. The expected gain of each setting, and the new duration of the critical path.
+3. The risks of the change, and how I watch them.
+
+### Questions I ask first
+
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "Where do the reruns come from: successive pushes or random failures?" (Mostly successive pushes on the same MR, plus a few tests that fail at random.)
+- "Are the given durations measured job by job?" (They are rough averages, nothing is tracked at p95.)
+- "How many runners are available, and is Docker-in-Docker allowed?" (At least four shared runners are free most of the time, and Docker-in-Docker is allowed.)
+- "Are the dependencies pinned in a lockfile?" (Yes: the project already uses uv, with a committed `uv.lock`.)
+- "Can I add a pytest plugin, and when is the image used?" (Yes for the plugin, declared in the development dependencies. The image is pushed to the GitLab registry, and an MR that only touches the documentation does not need it.)
 
 ### Expected answer
 
@@ -203,6 +219,14 @@ RUN pip install uv && uv sync
 CMD ["uv", "run", "uvicorn", "my_api.main:app", "--host", "0.0.0.0"]
 ```
 
+The repository holds `pyproject.toml` and `uv.lock` (the test and lint tools are in the development group), the code in `src/my_api/` and the tests in `tests/`. In development, Docker Compose mounts the code into the container.
+
+**What I am asked for**, in 25 minutes:
+
+1. The fixed Dockerfile, with a development target and a production target.
+2. The `.dockerignore` file.
+3. The problems of the current file, and why my version rebuilds faster.
+
 ### Expected answer
 
 #### Problems to point out
@@ -288,7 +312,13 @@ uv options and uv image version to check in their documentation at the time of u
 
 ### Statement
 
-Newcomers on `orders-service` spend hours on install errors: Docker not started, wrong Python version, missing environment variable, port already in use. I write a `doctor.py` script that checks the workstation and says how to fix each problem.
+Newcomers on `orders-service` spend hours on install errors: Docker not started, wrong Python version, missing environment variable, port already in use. The repository already has a `mise.toml` that pins Python 3.12 and uv, and loads `DATABASE_URL`. Working on it also takes `docker` and `git`, and the API listens on port 8000.
+
+**What I am asked for**, in 30 minutes, in Python:
+
+1. A `doctor.py` script that checks the workstation and says how to fix each problem.
+2. Its tests, without depending on the workstation that runs them.
+3. The choices I explain: the script's dependencies, automatic install or not.
 
 ### Expected answer
 
@@ -523,6 +553,21 @@ def test_main_returns_1_when_a_check_fails(monkeypatch, capsys):
 
 In the organization, about one pipeline out of five gets rerun "just to see". The <span class="term" data-term="junit-xml">JUnit XML</span> test reports of every pipeline are available as artifacts. I propose a way to find the flaky tests, then a quarantine mechanism.
 
+**What I am asked for**, in 45 minutes:
+
+1. My definition of a flaky test.
+2. A Python collector that reads the JUnit reports, and the SQL query that ranks the flaky tests.
+3. A quarantine mechanism for pytest, and the rules around it.
+
+### Questions I ask first
+
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "Where can I store the results?" (A PostgreSQL database of the DevX team is available, nothing is collected in it today.)
+- "Which test tool do the repositories use?" (pytest everywhere, run with `--junitxml`.)
+- "Do we know which team owns each test?" (Yes, every repository has a `CODEOWNERS` file.)
+- "Are failed tests rerun automatically?" (No, developers rerun the whole pipeline by hand.)
+
 ### Expected answer
 
 #### 1. Define what we look for
@@ -740,6 +785,13 @@ CREATE TABLE incidents (
 );
 ```
 
+In `deployments`, `environment` is `staging` or `production`, and `status` is `success` or `failed`: a rollback is recorded as a new successful deployment. In `incidents`, `deployment_id` stays empty when nobody linked the incident to a deployment, and `resolved_at` stays empty while the incident is open.
+
+**What I am asked for**, in 30 minutes, in SQL (PostgreSQL):
+
+1. One query per metric, with one result per service.
+2. The limits of each query, and what can skew the dashboard.
+
 ### Expected answer
 
 #### 1. Deployment frequency
@@ -838,6 +890,22 @@ GROUP BY service;
 ### Statement
 
 The quarterly survey has just closed: 180 answers, 12 questions scored from 1 to 5, a team column. I write a script that produces, for each team and each question, the share of favourable answers and the change since the previous quarter, without ever making it possible to recognize a person.
+
+**What I am asked for**, in 40 minutes, in Python:
+
+1. The script that computes the favourable share per team and per question, and the change.
+2. The tests of the anonymity rule.
+3. An example of the report for the organization.
+
+### Questions I ask first
+
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "What shape are the answers in?" (One line per person and per question: a pseudonymous `respondent_id`, the team, the question and the score.)
+- "Is there other information about the respondents?" (Yes: seniority, location, and a free-text question at the end.)
+- "How big are the teams?" (From 3 to 20 people, and several teams have fewer than 5 respondents.)
+- "Do I have the previous quarter's results?" (Yes, already aggregated per team and per question. One question is new this quarter, and the DevX team sped up the CI during the quarter.)
+- "Who will see the results?" (The whole organization. The raw answers stay with the DevX team.)
 
 ### Expected answer
 
@@ -966,6 +1034,21 @@ Reading: CI improves clearly after the quarter's project, setup is the weakest p
 ### Statement
 
 The DevX team maintains a <span class="term" data-term="copier">Copier</span> template `python-service-template`, used by 35 services. Two problems: a recent template change generated projects whose tests did not pass, and nobody knows which services use an old version. I propose the template's CI and a drift report.
+
+**What I am asked for**, in 40 minutes:
+
+1. The template's CI, in GitLab CI, that proves a generated project works.
+2. A Python script that lists the services lagging behind.
+3. How I reduce the drift afterwards.
+
+### Questions I ask first
+
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "Which questions does the template ask?" (Three: the service name, the owner team and the Python version, 3.11 or 3.12. Only the Python version changes the generated files.)
+- "How is the template versioned?" (With SemVer tags `vX.Y.Z`. The latest published version is 4.2.0.)
+- "Do I have access to every service repository?" (Yes, they are cloned in `~/src/all-repos`, and each one keeps the `.copier-answers.yml` file written by Copier.)
+- "Does a dependency update bot already run?" (Yes, Renovate, on every repository.)
 
 ### Expected answer
 
@@ -1101,6 +1184,21 @@ python drift_report.py ~/src/all-repos 4.2.0
 ### Statement
 
 The internal library `legacy_config` has no maintainer left and blocks the move to Python 3.12. It is said to be used by "about sixty services". All repositories are cloned in one folder. I write an inventory script, then propose the removal plan.
+
+**What I am asked for**, in 45 minutes:
+
+1. A Python script that inventories the usages of `legacy_config`, function by function.
+2. The removal plan, with its timeline.
+3. The announcement message to the teams.
+
+### Questions I ask first
+
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "Does the replacement already exist?" (Yes. `load` and `get_secret` have a direct equivalent in the new library, the other functions do not.)
+- "What is the deadline?" (We are in early October. The move to Python 3.12 is planned for May, so `legacy_config` must be gone by April 30 at the latest.)
+- "Who does the migration work?" (The DevX team, `team-devx`, which can open MRs in every repository.)
+- "Do all repositories use ruff?" (Yes, with a shared ruff configuration.)
 
 ### Expected answer
 
@@ -1250,6 +1348,21 @@ Questions: #devx channel
 
 The DevX team maintains an internal CLI `devx` (create an environment, run the tests, open a service's dashboard). We want to know which commands are used, how long they take and which ones fail. I propose a <span class="term" data-term="usage-telemetry">usage telemetry</span> acceptable to developers, and its code.
 
+**What I am asked for**, in 40 minutes:
+
+1. The collection rules: what is sent, and what is never sent.
+2. The Python code that measures each CLI command.
+3. An SQL query on the collected data, and the decisions it supports.
+
+### Questions I ask first
+
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "Which language is the CLI written in?" (Python. The current version is 1.8.0.)
+- "Is there a service to receive the events?" (Yes, an internal API `https://telemetry.example.com/v1/events` that stores each event in a PostgreSQL table `cli_events`, with its reception date `received_at`.)
+- "Does the CLI know the person's team?" (Yes, the team is in the CLI configuration file.)
+- "Who must approve the collection?" (The security and data protection teams want to be consulted. They do not require each developer's prior consent if no personal data is sent.)
+
 ### Expected answer
 
 #### Rules before the code
@@ -1398,14 +1511,24 @@ Over the last 30 days. Runs: number of times the command was launched. Teams: nu
 
 Management wants to equip the 200 developers with an <span class="term" data-term="ai-coding-assistant">AI coding assistant</span> and asks the DevX team for a one-quarter rollout plan, with a final recommendation: generalize, adjust or stop. The vendor claims "55% more productivity".
 
+The rollout runs from January to March 2027. Among the teams: `team-core` (back end), `team-web` (front end), `team-data` and `team-legacy` (an old application). The forge data is exported every night into a PostgreSQL table `merge_requests` (team, open and merge dates, lines added and deleted), incidents are tracked in a dedicated tool, and a developer survey runs every quarter.
+
+**What I am asked for**, in 45 minutes, orally, with a one-page handout:
+
+1. The one-quarter plan, with the choice of pilot teams.
+2. The measures that will tell whether the tool helps, and an example query.
+3. My reading of the vendor's figure, and the grid that leads to the final recommendation.
+
 ### Expected answer
 
 #### 1. Questions to ask first
 
-- Which data does the vendor keep, and is it used for training? Does the contract say so?
-- Which repositories are excluded (code under client contract, historical secrets)?
-- Does the tool offer an agent mode that runs commands? With which rights?
-- What budget, and which decision does management want to make at the end of the quarter?
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- Which data does the vendor keep, and is it used for training? Does the contract say so? (The enterprise contract excludes training on our code. The retention period is still to be confirmed with the legal team during the framing.)
+- Which repositories are excluded (code under client contract, historical secrets)? (The repositories under client contract, and those that had secrets in their history.)
+- Does the tool offer an agent mode that runs commands? With which rights? (Yes, this mode exists and can be turned off. It is up to me to propose its rights.)
+- What budget, and which decision does management want to make at the end of the quarter? (The budget covers the 200 licences for one year. At the end of March, management wants to decide whether to generalize, adjust or stop.)
 
 #### 2. The plan over a quarter
 
@@ -1415,9 +1538,9 @@ gantt
     dateFormat YYYY-MM-DD
     axisFormat %d/%m
     section Frame
-    Contract, data, usage policy          :a1, 2026-01-05, 14d
+    Contract, data, usage policy          :a1, 2027-01-04, 14d
     section Pilot
-    Baseline of the pilot teams           :a2, 2026-01-05, 14d
+    Baseline of the pilot teams           :a2, 2027-01-04, 14d
     Pilot with 4 varied teams             :a3, after a1, 42d
     Practice sessions per language        :a4, after a1, 42d
     section Decision
@@ -1451,7 +1574,7 @@ SELECT
         ORDER BY EXTRACT(EPOCH FROM merged_at - opened_at) / 3600
     ) AS median_hours_to_merge
 FROM merge_requests
-WHERE merged_at >= DATE '2025-10-01'
+WHERE merged_at >= DATE '2026-10-01'
 GROUP BY cohort, month
 ORDER BY month, cohort;
 ```

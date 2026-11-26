@@ -32,7 +32,24 @@ In total, I aim for 45 minutes. If the interviewer takes me into a detail, I fol
 
 I am asked to design a service that turns a long URL into a short link (`https://sho.rt/aZ3k9Qx`) and redirects anyone who opens the short link to the original URL. Links are created by logged-in users, opened by anyone. The product also wants to know how many times each link is opened.
 
+**What I am asked for**, in 45 minutes, at the whiteboard:
+
+1. The requirements and the orders of magnitude (requests per second, storage).
+2. The creation and redirect API, and the data model.
+3. The short code generation, in a few lines of Python.
+4. The component diagram that holds the read load, and what breaks first if traffic is multiplied by ten.
+
 **Read next**: [Estimating capacity](../../knowledge/architecture.md#estimating-capacity), [Where to put a cache](../../knowledge/architecture.md#where-to-put-a-cache), [Response codes](../../knowledge/api-rest-async.md#response-codes), [Read replicas](../../knowledge/sql.md#read-replicas), [Example: a URL shortener](../../knowledge/architecture.md#example-a-url-shortener), [Account enumeration](../../knowledge/securite.md#account-enumeration)
+
+### Questions I ask first
+
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "Which features besides the short link: alias, expiry, deletion?" (An optional custom alias, an optional expiry date, and the owner can delete their links.)
+- "What volume?" (About 100 million links created per month, each opened 100 times on average. Links are kept 5 years.)
+- "What is required of the redirect?" (It is the critical path: under 50 ms server-side at p99, and it must work even when the statistics are down. A link must work as soon as it is created.)
+- "Must the statistics be exact and real time?" (No: a few minutes of delay and a slight approximation are accepted.)
+- "Can the codes be sequential?" (No: a third party must not be able to walk through all links by trying codes one by one.)
 
 ### Expected answer
 
@@ -191,7 +208,9 @@ flowchart LR
 
 ### Problem
 
-`catalog-service` must store 200,000 products (example). Each category has its own attributes: a book has an ISBN and a page count, a garment a size and a color, a TV a screen size and an energy class. Two teams disagree: one wants PostgreSQL, which the company already runs for orders, the other wants a document database "because the schema is variable". I have to write the <span class="term" data-term="adr">ADR</span> that settles it.
+`catalog-service` must store 200,000 products (example), spread over 30 categories. Each category has its own attributes: a book has an ISBN and a page count, a garment a size and a color, a TV a screen size and an energy class. Two teams disagree: one wants PostgreSQL, which the company already runs for orders, the other wants a document database "because the schema is variable". I have to write the <span class="term" data-term="adr">ADR</span> that settles it.
+
+**What I am asked for**, in 30 minutes: the criteria grid that compares the options, the filled-in ADR in Markdown (context, decision, rejected options, consequences), then the SQL table or document model that follows from it.
 
 **Read next**: [ADR](../../knowledge/architecture.md#adr), [Choosing the type of database](../../knowledge/architecture.md#choosing-the-type-of-database), [Design before coding](../../knowledge/livraison.md#design-before-coding), [Superseding an outdated ADR](../../knowledge/architecture.md#superseding-an-outdated-adr)
 
@@ -199,10 +218,12 @@ flowchart LR
 
 #### 1. Questions to ask before writing
 
-- Who reads the catalog and how? Product pages (read by ID), lists filtered by attributes, full-text search.
-- Is faceted search ("size M, red, under 50 euros") already handled by a search engine? If so, the database does not have to serve it.
-- Are transactional updates with other data (price, stock) needed?
-- Who runs the database at night? A new technology means a new on-call.
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- Who reads the catalog and how? Product pages (read by ID), lists filtered by attributes, full-text search. (Mostly the product pages, by ID. Filtered lists and full-text search go through the search engine; the back office sometimes filters by attribute.)
+- Is faceted search ("size M, red, under 50 euros") already handled by a search engine? If so, the database does not have to serve it. (Yes: the existing search engine, fed by events, already serves the facets.)
+- Are transactional updates with other data (price, stock) needed? (Yes: some back-office screens change the product, its price and its stock at once, and price and stock already live in PostgreSQL.)
+- Who runs the database at night? A new technology means a new on-call. (The platform team, which already runs PostgreSQL with backups, on-call and monitoring. Nobody has run a document database in production yet.)
 
 #### 2. The options
 
@@ -316,9 +337,19 @@ The attributes `{"color": "red", "size": "XXL"}` are rejected before they reach 
 
 ### Problem
 
-`booking-platform` lets customers book time slots with providers (hairdressers, coaches, rooms). The customer pays online, gets a confirmation by email or SMS, and the provider sees their bookings in a calendar they can sync with an external calendar. I have to draw the context and container views, and explain what each one is for.
+`booking-platform` lets customers book time slots with providers (hairdressers, coaches, rooms). The customer pays online, gets a confirmation by email or SMS, and the provider sees their bookings in a calendar they can sync with an external calendar. **What I am asked for**, in 30 minutes, at the whiteboard: the context and container views (in Mermaid or freehand), one sentence on the audience of each, then how I prevent two customers from booking the same slot.
 
 **Read next**: [C4 model](../../knowledge/architecture.md#c4-model), [Webhook](../../knowledge/api-rest-async.md#webhook), [Concurrent writes](../../knowledge/sql.md#concurrent-writes), [Exclusion constraint: no overlapping slots](../../knowledge/sql.md#exclusion-constraint-no-overlapping-slots)
+
+### Questions I ask first
+
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "Who uses the platform, and through which channels?" (Customers, on the website and on an iOS and Android mobile app; providers, on the website; a support team, which handles disputes and refunds.)
+- "How do users log in?" (Through an external identity provider, with OpenID Connect.)
+- "Who collects the payment?" (An external payment platform. It confirms the result a few seconds later, with an HTTP call to us.)
+- "Which technologies does the team work with?" (Python on the server, TypeScript on the web, PostgreSQL and Redis; a message broker is already in production.)
+- "Can two customers get the same slot?" (Never: it is the first thing I must guarantee.)
 
 ### Expected answer
 
@@ -468,7 +499,7 @@ The <span class="term" data-term="exclusion-constraint">exclusion constraint</sp
 
 ### Problem
 
-`shop-monolith` is a single application with a shared database of 20 tables: `customers`, `addresses`, `products`, `categories`, `product_images`, `prices`, `promotions`, `stock_levels`, `warehouses`, `carts`, `cart_items`, `orders`, `order_lines`, `payments`, `refunds`, `invoices`, `shipments`, `carriers`, `reviews`, `newsletter_subscriptions`. Four teams work on it and block each other on every release. I have to propose a split, a map of the relationships and the extraction order.
+`shop-monolith` is a single application with a shared database of 20 tables: `customers`, `addresses`, `products`, `categories`, `product_images`, `prices`, `promotions`, `stock_levels`, `warehouses`, `carts`, `cart_items`, `orders`, `order_lines`, `payments`, `refunds`, `invoices`, `shipments`, `carriers`, `reviews`, `newsletter_subscriptions`. Four teams work on it and block each other on every release. I have to propose, in 45 minutes at the whiteboard, a split, a map of the relationships and the extraction order.
 
 **Read next**: [Splitting the system](../../knowledge/architecture.md#splitting-the-system), [Event storming](../../knowledge/architecture.md#event-storming), [Context map](../../knowledge/architecture.md#context-map), [Modular monolith](../../knowledge/architecture.md#modular-monolith), [Strangler fig](../../knowledge/architecture.md#strangler-fig)
 
@@ -476,9 +507,11 @@ The <span class="term" data-term="exclusion-constraint">exclusion constraint</sp
 
 #### 1. Questions to ask
 
-- Which problem are we solving: blocked releases, uneven load, reliability? A split is only justified by a named problem.
-- Which parts change most often? (Git history tells.)
-- Which teams exist, and for which parts of the business? Following <span class="term" data-term="conway-law">Conway's law</span>, technical boundaries will follow team boundaries.
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- Which problem are we solving: blocked releases, uneven load, reliability? A split is only justified by a named problem. (Blocked releases: a single deployment per week for the four teams, and one team's change regularly breaks another team's code.)
+- Which parts change most often? Git history tells. (Shipping, which adds a carrier almost every month, and whose calls to the carriers' APIs are slow. Ordering and the catalog change less.)
+- Which teams exist, and for which parts of the business? Following <span class="term" data-term="conway-law">Conway's law</span>, technical boundaries will follow team boundaries. (Four teams: catalog and pricing, cart and ordering, payment and invoicing, logistics for stock and shipping.)
 
 #### 2. Output of an Event Storming workshop
 
@@ -564,9 +597,24 @@ I would start with Shipping: few incoming dependencies, a natural event trigger 
 
 ### Problem
 
-An order goes through three services: `stock-service` reserves the items, `payment-service` charges the customer, `shipping-service` creates the shipment. Each service has its own database: a single transaction is impossible. I have to design the sequence, what happens when a step fails, and how the system survives a restart at the wrong moment, then code the orchestrator.
+An order goes through three services: `stock-service` reserves the items, `payment-service` charges the customer, `shipping-service` creates the shipment. Each service has its own database: a single transaction is impossible. **What I am asked for**, in 45 minutes, in Python:
+
+1. The order of the steps, and what happens when one of them fails.
+2. The orchestrator code, which resumes where it stopped after a restart at the wrong moment.
+3. The tests of these two cases, without network.
+4. How the order state and the final event are recorded without losing either of them.
 
 **Read next**: [Orchestrated or choreographed saga](../../knowledge/architecture.md#orchestrated-or-choreographed-saga), [Outbox](../../knowledge/architecture.md#outbox), [Idempotency](../../knowledge/architecture.md#idempotency), [Delivery guarantees](../../knowledge/api-rest-async.md#delivery-guarantees), [Payment authorization and capture](../../knowledge/architecture.md#payment-authorization-and-capture)
+
+### Questions I ask first
+
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "Do the three services accept an idempotency key?" (Not yet: I can ask their teams to add it, they agree.)
+- "Can a stock reservation be cancelled?" (Yes, `stock-service` can release a reservation, and an unconfirmed reservation expires on its own after 15 minutes.)
+- "Can a payment be cancelled?" (Only through a refund: `payment-service` goes through an external payment provider, which takes part in no distributed transaction.)
+- "Can a created shipment be cancelled?" (No: it is the last step, the parcel leaves.)
+- "How are events published?" (A message broker already exists, and each service has its own PostgreSQL database. The end of the saga must publish `OrderConfirmed` or `OrderCancelled`.)
 
 ### Expected answer
 
@@ -821,9 +869,22 @@ def test_resume_after_crash_does_not_redo_finished_steps():
 
 ### Problem
 
-`orders-service` calls `pricing-service` over HTTP on every order. Yesterday, `pricing-service` slowed down for ten minutes: all of `orders-service`'s threads waited, then `orders-service` went down in turn, then the whole site. I have to write a client that prevents this from happening again, with its tests, and explain what retry storms are.
+`orders-service` calls `pricing-service` over HTTP on every order. Yesterday, `pricing-service` slowed down for ten minutes: all of `orders-service`'s threads waited, then `orders-service` went down in turn, then the whole site. **What I am asked for**, in 45 minutes, in Python:
+
+1. The HTTP client from `orders-service` to `pricing-service`, which prevents this from happening again.
+2. Its tests, without network or real waiting.
+3. An oral explanation of retry storms, and of how to avoid them.
 
 **Read next**: [Timeout](../../knowledge/architecture.md#timeout), [Retry, exponential backoff and jitter](../../knowledge/architecture.md#retry-exponential-backoff-and-jitter), [Retry budget](../../knowledge/architecture.md#retry-budget), [Circuit breaker](../../knowledge/architecture.md#circuit-breaker), [HTTP methods](../../knowledge/api-rest-async.md#http-methods), [Simulating a third party that fails or is slow](../../knowledge/qualite.md#simulating-a-third-party-that-fails-or-is-slow)
+
+### Questions I ask first
+
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "How fast does `pricing-service` answer in normal times?" (Its p99.9 is around 400 ms; during the incident, more than 30 seconds.)
+- "Which call is made?" (`GET /prices/{product_id}`, with no side effect. `orders-service` also makes `POST` calls to other services, without an idempotency key.)
+- "Who else retries in the chain?" (The `gateway` in front of `orders-service` retries up to 3 times, and `pricing-service` also retries up to 3 times towards its database.)
+- "What should an order do if the price does not come back?" (Nothing is decided: the product team waits for my proposal.)
 
 ### Expected answer
 
@@ -1103,6 +1164,16 @@ I am asked to size `notifications-service`: it sends push, email and in-app noti
 
 **Read next**: [Average and peak QPS](../../knowledge/architecture.md#average-and-peak-qps), [Little's law](../../knowledge/architecture.md#littles-law), [And the database](../../knowledge/architecture.md#and-the-database), [What to use for scaling](../../knowledge/kubernetes-echelle.md#what-to-use-for-scaling)
 
+### Questions I ask first
+
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "How many users are active each day, and what do they receive?" (About 30 % of registered users. An active user gets 5 notifications a day on average and opens the in-app inbox about 4 times.)
+- "Is traffic steady during the day?" (No: nights are quiet, and the peak hour reaches about 5 times the average.)
+- "Must the campaign go out in 10 minutes?" (That is what marketing asked for, without saying why.)
+- "How long are notifications kept?" (Nothing is decided.)
+- "What do we know about the push provider and the hosting?" (A call to the provider takes about 100 ms; its quotas are in a contract I do not have at hand. The service will run over three zones of a single region.)
+
 ### Expected answer
 
 #### 1. State the assumptions before computing
@@ -1199,7 +1270,7 @@ The capacity of one instance (200 concurrent calls, 250 usable requests per seco
 
 ### Problem
 
-Here is the current order-taking architecture. The team asks for a review before a trade show that should triple traffic. I have to find the weak points, compute the current availability and propose a plan, ranked by cost / benefit. The availabilities shown are examples.
+Here is the current order-taking architecture. The team asks for a review before a trade show that should triple traffic. In 30 minutes, I have to find the weak points, compute the current availability and propose a plan, ranked by cost / benefit. The availabilities shown are examples.
 
 ```mermaid
 flowchart LR
@@ -1222,6 +1293,15 @@ flowchart LR
 Everything runs in a single zone of a single region (zone: 99.9 %, example).
 
 **Read next**: [Single point of failure](../../knowledge/architecture.md#single-point-of-failure), [Composite availability](../../knowledge/architecture.md#composite-availability), [Zones and regions](../../knowledge/architecture.md#zones-and-regions), [Practicing: game days and chaos engineering](../../knowledge/incidents.md#practicing-game-days-and-chaos-engineering)
+
+### Questions I ask first
+
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "When is the trade show?" (In six weeks; the team can spend a few days of work on it.)
+- "What availability target does the business aim for?" (It talks about "99.9 %" for order taking, without having written it down anywhere.)
+- "Does `orders-service` wait for RabbitMQ before answering the customer?" (Nobody is sure: the code will have to be read.)
+- "What budget for infrastructure?" (A small expense goes through without discussion; doubling the database cost needs approval.)
 
 ### Expected answer
 
@@ -1310,7 +1390,9 @@ The trade show is close: I would do ranks 1, 2 and 5 and the timeouts (a few day
 
 ### Problem
 
-The `users` table (40 million rows, example) has a `mail` column. The team wants to rename it to `email`. The application runs on 6 instances deployed progressively, and the company does not tolerate downtime. A developer proposes `ALTER TABLE users RENAME COLUMN mail TO email;` in the next release. I have to explain why it is risky and give the full plan, with the rollback at each step. Database: PostgreSQL.
+The `users` table (40 million rows, example) has a `mail` column, mandatory and unique. The team wants to rename it to `email`. The application runs on 6 instances deployed progressively, and the company does not tolerate downtime. A developer proposes `ALTER TABLE users RENAME COLUMN mail TO email;` in the next release. Database: PostgreSQL 16, with read replicas.
+
+**What I am asked for**, in 30 minutes: why this rename is risky, then the full plan with the rollback at each step, the SQL migrations and the data copy script in Python.
 
 **Read next**: [Zero-downtime schema migrations](../../knowledge/sql.md#zero-downtime-schema-migrations), [Batched backfill](../../knowledge/sql.md#batched-backfill), [Locks: lock_timeout](../../knowledge/sql.md#locks-lock_timeout), [Indexes and constraints without blocking](../../knowledge/sql.md#indexes-and-constraints-without-blocking), [Changing without breaking: expand and contract](../../knowledge/architecture.md#changing-without-breaking-expand-and-contract)
 
@@ -1461,9 +1543,18 @@ ALTER TABLE users DROP COLUMN mail;
 
 ### Problem
 
-`my-api` will let users upload documents (PDF, images, 20 MB at most, example), which other members of the same organization will be able to download. I am asked for a <span class="term" data-term="threat-model">threat model</span> before development: data flow diagram, threats, mitigations, and the order in which to handle them.
+`my-api` will let users upload documents (PDF, PNG or JPEG images, 20 MB at most, example), which other members of the same organization will be able to download. In 45 minutes, I am asked for a <span class="term" data-term="threat-model">threat model</span> before development: data flow diagram, threats, mitigations, the order in which to handle them, and the Python code of the two most critical protections.
 
 **Read next**: [Threat modeling (STRIDE)](../../knowledge/securite.md#threat-modeling-stride), [The most common API vulnerabilities](../../knowledge/securite.md#the-most-common-api-vulnerabilities), [XSS, CSRF, CORS: browser-side vulnerabilities](../../knowledge/securite.md#xss-csrf-cors-browser-side-vulnerabilities), [File upload: presigned URL, quarantine and separate domain](../../knowledge/securite.md#file-upload-presigned-url-quarantine-and-separate-domain)
+
+### Questions I ask first
+
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "Who can download a file?" (Members of the author's organization, and nobody else: no public link.)
+- "Where are files stored, and do they go through `my-api`?" (In S3. The team wants a direct upload from the browser to storage through a presigned URL, so that 20 MB do not go through the API.)
+- "Are files displayed in the browser?" (No, they are downloaded; an image preview may come later.)
+- "Is there already an antivirus?" (No, it is up to me to propose one.)
 
 ### Expected answer
 
@@ -1611,7 +1702,7 @@ Not all threats are equal. I would rank by likelihood × impact:
 
 ### Problem
 
-The `orders` service follows a <span class="term" data-term="hexagonal-architecture">hexagonal architecture</span> (Alistair Cockburn, 2005). In reviews, imports of the database or of the HTTP framework keep showing up in the domain. I have to write an automated test that fails the CI when the rule is broken, then explain how to introduce it in code that already has violations.
+The `orders` service follows a <span class="term" data-term="hexagonal-architecture">hexagonal architecture</span> (Alistair Cockburn, 2005). In reviews, imports of the database or of the HTTP framework keep showing up in the domain (SQLAlchemy, requests, FastAPI). I have to write, in 30 minutes, in Python (import-linter) or in Java (ArchUnit), an automated test that fails the CI when the rule is broken, then explain how to introduce it in code that already has violations (37 today, example).
 
 Code structure:
 
@@ -1828,7 +1919,9 @@ The domain declares what it needs (`OrderRepository`), the infrastructure provid
 
 ### Problem
 
-After a cloud provider's highly publicized regional outage, the executive committee asks: "Should we make `orders-service` multi-region?". Today the service runs in one region, over three zones, with a measured availability of 99.95 %. I have to prepare the decision, with numbers, and present it to non-technical people. **All amounts are examples.**
+After a cloud provider's highly publicized regional outage, the executive committee asks: "Should we make `orders-service` multi-region?". Today the service runs in one region, over three zones, with a measured availability of 99.95 %. **All amounts are examples.**
+
+**What I am asked for**, in 45 minutes: the cost of an outage, the costed comparison of the options, and a one-page note that presents the decision to non-technical people.
 
 | Data (example) | Value |
 |---|---|
@@ -1836,6 +1929,9 @@ After a cloud provider's highly publicized regional outage, the executive commit
 | Current infrastructure cost | €400k per year |
 | Share of sales lost during an outage (the rest comes back later) | 50 % |
 | Fixed cost of a major incident (support, penalties, communication) | €20k |
+| Length of a regional outage, from the provider's public postmortems | 6 h |
+| Frequency of a regional outage at this provider | once every 3 years |
+| Weight of a business hour compared with the average hour (sales happen during the day) | × 1.5 |
 
 **Read next**: [RTO and RPO](../../knowledge/architecture.md#rto-and-rpo), [Recovery strategies](../../knowledge/architecture.md#recovery-strategies), [CAP and PACELC](../../knowledge/architecture.md#cap-and-pacelc), [Presenting a technical trade-off in business terms](../../knowledge/culture-entreprise.md#presenting-a-technical-trade-off-in-business-terms)
 
@@ -1843,8 +1939,10 @@ After a cloud provider's highly publicized regional outage, the executive commit
 
 #### 1. Ask the two questions before putting numbers
 
-- **What do we want to be protected against?** A zone outage (already covered by the three zones), a full region outage, data loss (human error, ransomware), or a legal requirement? They do not have the same answers.
-- **How long can we be down, and how much data can we lose?** That is the <span class="term" data-term="rto">RTO</span> (maximum time to get back into service) and the <span class="term" data-term="rpo">RPO</span> (maximum amount of data lost, expressed as a duration). It is up to the business to set them, with their price next to them.
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- **What do we want to be protected against?** A zone outage (already covered by the three zones), a full region outage, data loss (human error, ransomware), or a legal requirement? They do not have the same answers. (The committee has in mind a region outage like the one in the news. No known legal or contractual obligation, and all customers are in Europe.)
+- **How long can we be down, and how much data can we lose?** That is the <span class="term" data-term="rto">RTO</span> (maximum time to get back into service) and the <span class="term" data-term="rpo">RPO</span> (maximum amount of data lost, expressed as a duration). It is up to the business to set them, with their price next to them. (Nobody has ever set them: the committee expects my proposal, with its price.)
 
 A point that often surprises: **multi-region does not protect against everything**. A bad deployment is deployed to both regions, a data deletion is replicated within milliseconds, and some provider services are global (identity, DNS). Against data corruption, backups protect, not a second region.
 

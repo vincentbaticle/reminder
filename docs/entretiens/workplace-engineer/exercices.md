@@ -41,14 +41,26 @@ Le <span class="term" data-term="hris">SIRH</span> de `acme.example` envoie un <
 }
 ```
 
-Le SIRH signe le corps avec une clé partagée (en-tête `X-Hris-Signature: sha256=...`) et renvoie l'événement tant qu'il ne reçoit pas une réponse 2xx.
+Une arrivée a la même forme, avec `"type": "joiner"` et, dans `effective_at`, le premier jour à 9 h. Le SIRH signe le corps avec une clé partagée (en-tête `X-Hris-Signature: sha256=...`) et renvoie l'événement tant qu'il ne reçoit pas une réponse 2xx.
+
+**Ce qu'on me demande**, en 45 minutes, en Python :
+
+1. La fonction qui reçoit le corps brut et l'en-tête de signature, puis crée, active ou désactive le compte par SCIM.
+2. Les tests de la logique de décision, sans réseau.
+3. Ce que je réponds au SIRH (code HTTP) dans chaque cas, et ce que j'ajouterais avec plus de temps.
+
+Le serveur web autour de la fonction est déjà là : je n'écris que le traitement.
 
 ### Questions que je pose d'abord
 
-- « Le SIRH peut-il envoyer deux fois le même événement, ou dans le désordre ? » (presque toujours oui).
-- « Un départ arrive-t-il à l'avance avec une date future, ou à l'heure du départ ? »
-- « Que fait-on des groupes : le script les gère-t-il, ou des règles du fournisseur d'identité les calculent-elles depuis l'équipe ? »
-- « Les prestataires passent-ils par le SIRH ? »
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Le SIRH peut-il envoyer deux fois le même événement, ou dans le désordre ? » (Oui, il renvoie tant qu'il n'a pas reçu de 2xx, et un renvoi peut arriver après l'événement suivant.)
+- « Un départ arrive-t-il à l'avance avec une date future, ou à l'heure du départ ? » (Le plus souvent deux à trois semaines à l'avance, avec la date future dans `effective_at`. Pour une arrivée, le compte doit être prêt la veille au soir, pas avant.)
+- « Supprime-t-on le compte au départ ? » (Non : la sécurité veut le garder désactivé 90 jours pour l'historique et le transfert des fichiers.)
+- « Que fait-on des groupes : le script les gère-t-il, ou des règles du fournisseur d'identité les calculent-elles depuis l'équipe ? » (Des règles existent déjà dans le fournisseur d'identité, depuis l'attribut `department`.)
+- « L'adresse mail peut-elle changer ? » (Oui, après un mariage ou une faute de frappe corrigée ; seul `employee_id` est stable.)
+- « Les prestataires passent-ils par le SIRH ? » (Non, ils sont hors périmètre de l'exercice.)
 
 ### Corrigé attendu
 
@@ -407,13 +419,27 @@ def test_dry_run_changes_nothing() -> None:
 
 ### Énoncé
 
-Depuis lundi 9 h, plus personne ne se connecte à l'outil de notes de frais `expenses.acme.example` : la page affiche « SAML response invalid ». Toutes les autres applications du SSO marchent. Je dispose de la console du fournisseur d'identité, des journaux de l'application et du navigateur d'ada. Je décris ma démarche, puis je traite deux variantes que le recruteur ajoute ensuite.
+Depuis lundi 9 h, plus personne ne se connecte à l'outil de notes de frais `expenses.acme.example` : la page affiche « SAML response invalid ». Toutes les autres applications du SSO marchent. Je dispose de la console du fournisseur d'identité, des journaux de l'application et du navigateur d'ada. Quand je dis où je regarde, le recruteur me donne ce que j'y lis.
+
+Ensuite, le recruteur ajoute deux variantes, à traiter chacune comme un nouvel incident :
+
+- **Variante A** : une connexion sur deux échoue, avec le même message.
+- **Variante B** : tout le monde se connecte, sauf ada.
+
+**Ce qu'on me demande**, en 30 minutes :
+
+1. Ma démarche, à voix haute, de la première question à la vérification de la correction.
+2. Un petit script Python qui décode la valeur `SAMLResponse` capturée et affiche les champs à comparer.
+3. La cause et la correction du cas de départ et de chaque variante, puis ce que je mets en place pour que cela ne se reproduise pas.
 
 ### Questions que je pose d'abord
 
-- « Tout le monde est touché, ou seulement certaines personnes ? Depuis quand exactement ? »
-- « Qu'est-ce qui a changé ce week-end : certificat, domaine, version de l'application, serveurs ? »
-- « L'application a-t-elle plusieurs serveurs derrière un répartiteur de charge ? »
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Tout le monde est touché, ou seulement certaines personnes ? Depuis quand exactement ? » (Tout le monde, dès la première connexion de lundi 9 h ; vendredi soir, tout marchait.)
+- « Qu'est-ce qui a changé ce week-end : certificat, domaine, version de l'application, serveurs ? » (Rien d'annoncé : ni domaine, ni version de l'application. Pour le fournisseur d'identité, la console est à ma disposition.)
+- « L'application a-t-elle plusieurs serveurs derrière un répartiteur de charge ? » (Oui, deux serveurs, qui reçoivent les connexions à tour de rôle.)
+- « Quel identifiant le fournisseur d'identité envoie-t-il dans `NameID` ? » (L'adresse mail de la personne, telle qu'elle est écrite dans l'annuaire.)
 
 ### Corrigé attendu
 
@@ -546,13 +572,21 @@ Le journal dit `User not found`. `NameID` vaut `Ada.Lovelace@acme.example` alors
 
 ### Énoncé
 
-Un auditeur demande la preuve que tous les Mac de `acme.example` ont leur disque chiffré et une version de macOS à jour. Le même jour, la sécurité demande combien de postes ont encore une version vulnérable de Google Chrome, inférieure à 131 [version d'exemple]. Le parc compte 420 Mac, avec <span class="term" data-term="osquery">osquery</span> déployé par Fleet. J'écris les requêtes et les règles de conformité.
+Un auditeur demande la preuve que tous les Mac de `acme.example` ont leur disque chiffré et une version de macOS à jour. Le même jour, la sécurité demande combien de postes ont encore une version vulnérable de Google Chrome, inférieure à 131 [version d'exemple]. Le parc compte 420 Mac, avec <span class="term" data-term="osquery">osquery</span> déployé par Fleet. La configuration de Fleet est déjà gérée dans Git.
+
+**Ce qu'on me demande**, en 30 minutes, en SQL pour osquery :
+
+1. Les requêtes qui vérifient le chiffrement du disque, la version de macOS et la version de Chrome.
+2. Les règles de conformité de Fleet qui reprennent ces contrôles, dans le fichier YAML du dépôt.
+3. Le tableau que je rends à l'auditeur, et ce que je fais des postes non conformes.
 
 ### Questions que je pose d'abord
 
-- « Le parc est-il entièrement sous osquery, et comment le sais-je ? » (je compare au MDM et aux achats).
-- « Quelle version de macOS est la cible, et à partir de quand un poste est-il en retard ? »
-- « Qui lit les résultats, et que fait-on d'un poste non conforme : alerte, ticket, accès conditionnel ? »
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Le parc est-il entièrement sous osquery, et comment le sais-je ? » (Normalement oui, mais personne ne l'a vérifié ; l'inventaire du MDM et la liste des achats sont disponibles pour comparer.)
+- « Quelle version de macOS est la cible, et à partir de quand un poste est-il en retard ? » (macOS 15.6, la dernière mise à jour validée par l'équipe : un poste en dessous est en retard. Un poste qui n'a pas répondu depuis 7 jours est compté à part.)
+- « Qui lit les résultats, et que fait-on d'un poste non conforme : alerte, ticket, accès conditionnel ? » (L'auditeur veut un rapport daté, la sécurité veut les postes concernés. Le fournisseur d'identité sait déjà bloquer l'accès d'un poste qui échoue à une règle critique de Fleet.)
 
 ### Corrigé attendu
 
@@ -662,13 +696,23 @@ Chiffres d'exemple. Les quatre postes muets comptent autant que les non conforme
 
 ### Énoncé
 
-ada rejoint `team-core` le lundi 7 décembre 2026. Elle habite à 600 km du bureau et ne viendra pas avant un mois. Je conçois tout ce qui se passe entre sa signature et la fin de sa première semaine, pour qu'elle soit prête à 9 h le premier jour, sans que personne du support ne touche son portable.
+ada rejoint `team-core` le lundi 7 décembre 2026. Elle habite à 600 km du bureau et ne viendra pas avant un mois. Je conçois tout ce qui se passe entre sa signature et la fin de sa première semaine, pour qu'elle soit prête à 9 h le premier jour, sans que personne du support ne touche son portable. Son portable est un Mac, comme tout le parc, géré par le MDM de l'entreprise.
+
+**Ce qu'on me demande**, en 30 minutes, à l'oral avec un tableau blanc :
+
+1. La chronologie, de la saisie dans le SIRH au bilan à un mois.
+2. Le parcours technique entre le SIRH, le fournisseur d'identité, le revendeur, le MDM et le portable.
+3. Comment ada se connecte la première fois sans qu'aucun secret circule par mail.
+4. Les cas qui cassent la promesse, et comment je mesure qu'elle est tenue.
 
 ### Questions que je pose d'abord
 
-- « Combien de jours avant l'arrivée la RH saisit-elle l'embauche dans le SIRH ? »
-- « Les portables sont-ils achetés par un circuit qui les rattache automatiquement à l'entreprise ? »
-- « Comment la personne prouve-t-elle son identité la première fois, sans mot de passe envoyé par mail ? »
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Combien de jours avant l'arrivée la RH saisit-elle l'embauche dans le SIRH ? » (Quinze jours avant en général, mais parfois trois jours seulement.)
+- « Les portables sont-ils achetés par un circuit qui les rattache automatiquement à l'entreprise ? » (Oui : un revendeur rattache les numéros de série à `acme.example` dans Apple Business Manager, relié au MDM. Quelques portables sont encore achetés sur des sites grand public.)
+- « Comment la personne prouve-t-elle son identité la première fois, sans mot de passe envoyé par mail ? » (Aujourd'hui, le support envoie un mot de passe initial sur l'adresse personnelle. Le fournisseur d'identité sait émettre un code d'accès temporaire à usage unique, et accepte les passkeys.)
+- « Qui est son manager, et comment ses accès sont-ils décidés ? » (grace ; ada sera développeuse. Des règles du fournisseur d'identité donnent les groupes et les applications de l'équipe depuis l'attribut `department`.)
 
 ### Corrigé attendu
 
@@ -756,13 +800,23 @@ Les fournisseurs d'identité proposent ce type de code (le *Temporary Access Pas
 
 ### Énoncé
 
-Apple publie une nouvelle version majeure de macOS mi-septembre. `acme.example` a 420 Mac gérés par un MDM. La sécurité veut le parc entier sur la nouvelle version avant la fin de l'année ; les équipes ont peur de casser leurs outils. Je présente le plan, les anneaux, les critères de succès et d'arrêt.
+Apple publie une nouvelle version majeure de macOS mi-septembre. `acme.example` a 420 Mac gérés par un MDM. La sécurité veut le parc entier sur la nouvelle version avant la fin de l'année ; les équipes ont peur de casser leurs outils.
+
+**Ce qu'on me demande**, en 30 minutes, à l'oral avec un document :
+
+1. Le plan daté, de la sortie de la version à l'échéance imposée.
+2. Les anneaux : qui, combien de postes, combien de temps, et les critères d'arrêt écrits avant.
+3. Comment j'impose la date aux retardataires, et ce qui me sert de retour arrière.
+4. Les critères de succès que je suis.
 
 ### Questions que je pose d'abord
 
-- « Quels outils sont critiques et dépendent du système : EDR, client ZTNA ou VPN, outil de visio, pilotes d'imprimante, outils des développeurs ? »
-- « Le MDM peut-il retarder la mise à jour et imposer une date, et par quel mécanisme ? »
-- « Y a-t-il des périodes à éviter (clôture comptable, salon commercial) ? »
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Quels outils sont critiques et dépendent du système : EDR, client ZTNA ou VPN, outil de visio, pilotes d'imprimante, outils des développeurs ? » (Un EDR, un client ZTNA, l'outil de visio, le pilote de l'imprimante du bureau, et Docker et les compilateurs chez les développeurs.)
+- « Le MDM peut-il retarder la mise à jour et imposer une date, et par quel mécanisme ? » (Oui : tous les Mac sont supervisés, et le MDM prend en charge la gestion déclarative d'Apple.)
+- « Y a-t-il des périodes à éviter (clôture comptable, salon commercial) ? » (La finance clôture ses comptes les premiers jours de chaque mois : rien ne doit lui être imposé pendant la clôture.)
+- « Qui peut essayer la nouvelle version en premier ? » (L'équipe IT, avec ses 10 Mac, et des volontaires : chaque service peut en fournir quelques-uns, 40 en tout.)
 
 ### Corrigé attendu
 
@@ -861,13 +915,22 @@ Numéro de version d'exemple. La date tombe un soir de semaine, jamais avant un 
 
 ### Énoncé
 
-Mardi, 2 h 10. L'alerte du fournisseur d'identité signale une connexion au compte de grace, responsable comptable, depuis un autre continent, 40 minutes après sa dernière connexion depuis Lyon. Le journal montre vingt notifications MFA refusées entre 1 h 55 et 2 h 02, puis une acceptée. À 2 h 18, une règle de la boîte mail de grace transfère vers une adresse extérieure tous les messages qui contiennent « facture ». Je suis d'astreinte. Je déroule la première heure, puis la suite.
+Mardi, 2 h 10. L'alerte du fournisseur d'identité signale une connexion au compte de grace, responsable comptable, depuis un autre continent, 40 minutes après sa dernière connexion depuis Lyon. Le journal montre vingt notifications MFA refusées entre 1 h 55 et 2 h 02, puis une acceptée. À 2 h 18, une règle de la boîte mail de grace transfère vers une adresse extérieure tous les messages qui contiennent « facture ». Je suis d'astreinte. Quand je consulte un journal, le recruteur me dit ce qu'il montre.
+
+**Ce qu'on me demande**, en 45 minutes :
+
+1. La chronologie de la première heure, à voix haute : ce que je fais, et pourquoi dans cet ordre.
+2. Un script Python de confinement, lancé sur le compte de grace. Un client d'administration `workplace` existe déjà : il enveloppe les API du fournisseur d'identité, de la messagerie, des journaux d'audit et de l'outil de tickets.
+3. Ce que je ne fais pas, et la suite après la première heure.
 
 ### Questions que je pose d'abord
 
-- « Existe-t-il un runbook, et qui est d'astreinte à la sécurité ? »
-- « Ai-je les droits pour suspendre le compte et révoquer les sessions, ou dois-je réveiller quelqu'un ? »
-- « Combien de temps les journaux de connexion et de messagerie sont-ils conservés ? »
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Existe-t-il un runbook, et qui est d'astreinte à la sécurité ? » (Un runbook existe, mais personne ne l'a jamais exercé. La sécurité a une astreinte joignable par téléphone, qui pilote l'enquête.)
+- « Ai-je les droits pour suspendre le compte et révoquer les sessions, ou dois-je réveiller quelqu'un ? » (Oui, mon rôle d'administrateur me permet de suspendre, de révoquer les sessions, et de retirer facteurs MFA, consentements OAuth et règles de messagerie.)
+- « Combien de temps les journaux de connexion et de messagerie sont-ils conservés ? » (30 jours pour les connexions, 90 jours pour la messagerie.)
+- « Quelle MFA grace utilise-t-elle, et comment la joindre ? » (Une notification à accepter sur son téléphone, comme toute la finance. Son numéro de téléphone est dans l'annuaire.)
 
 ### Corrigé attendu
 
@@ -983,13 +1046,28 @@ DELETE https://acme.okta.com/api/v1/users/00u5grace/sessions?oauthTokens=true
 
 ### Énoncé
 
-L'équipe IT de `acme.example` (4 personnes, 380 salariés) se dit débordée. J'ai l'export CSV des tickets du dernier trimestre : identifiant, date, catégorie, minutes de traitement, ticket rouvert ou non. On me demande quelles trois automatisations faire en premier, et ce qu'elles rapporteront.
+L'équipe IT de `acme.example` (4 personnes, 380 salariés) se dit débordée. J'ai l'export CSV des tickets du dernier trimestre : identifiant, date, catégorie, minutes de traitement, ticket rouvert ou non.
+
+``` { .text .ex-illus title="Illustration · premières lignes de l'export" }
+ticket_id,created_at,category,handling_minutes,reopened
+T-10231,2026-07-01,accès à une application,20,false
+T-10232,2026-07-01,arrivée d'un salarié,125,true
+T-10233,2026-07-02,réinitialisation de MFA,,false
+```
+
+**Ce qu'on me demande**, en 45 minutes, en Python :
+
+1. Un script qui lit l'export et classe les catégories. Une fois le script écrit, le recruteur me montre le tableau qu'il produit sur l'export complet.
+2. Les trois automatisations que je fais en premier, avec la lecture du tableau qui les justifie.
+3. Le gain estimé en heures par trimestre, comparé au coût de chaque automatisation.
 
 ### Questions que je pose d'abord
 
-- « Les catégories sont-elles fiables, ou choisies au hasard par les salariés ? » (je relis un échantillon de 50 tickets).
-- « Le temps de traitement est-il saisi, ou calculé entre ouverture et fermeture ? » (le second mesure l'attente, pas le travail).
-- « Qu'est-ce qui est déjà automatisé, et qu'est-ce qui coûte cher à l'entreprise en dehors du support, comme une personne bloquée une journée ? »
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Les catégories sont-elles fiables, ou choisies au hasard par les salariés ? » (Choisies par l'agent à la clôture du ticket : plutôt fiables, mais certaines se recouvrent, et quelques lignes n'en ont pas.)
+- « Le temps de traitement est-il saisi, ou calculé entre ouverture et fermeture ? » (Saisi par l'agent à la clôture, dans `handling_minutes` ; il manque sur quelques lignes.)
+- « Qu'est-ce qui est déjà automatisé, et qu'est-ce qui coûte cher à l'entreprise en dehors du support, comme une personne bloquée une journée ? » (Rien n'est automatisé : accès, arrivées et matériel se font à la main. Une personne qui attend un accès reste souvent bloquée une demi-journée.)
 
 ### Corrigé attendu
 
@@ -1119,11 +1197,20 @@ Avec un trimestre de 13 semaines, les trois automatisations rendent environ 194 
 
 grace quitte `acme.example` le 30 novembre ; son manager est ada. Elle utilise une vingtaine d'applications : la suite bureautique, l'outil de tickets, l'outil de BI, et un outil de sondage acheté par carte, sans SSO, dont elle est la seule administratrice. Je conçois le processus de départ pour toutes les applications, pas seulement pour elle, en gardant les données utiles à l'équipe.
 
+**Ce qu'on me demande**, en 30 minutes :
+
+1. Un classement des applications par cas, avec ce qui se passe au départ pour chacun.
+2. Une fonction Python qui produit le plan de départ ordonné à partir de l'inventaire, et le plan obtenu pour grace.
+3. Ce que deviennent ses fichiers, sa boîte mail et ses licences, et comment je vérifie qu'il ne reste aucun compte actif.
+
 ### Questions que je pose d'abord
 
-- « Existe-t-il un inventaire des applications, avec pour chacune le SSO, SCIM et le propriétaire ? »
-- « Quelle est la politique de conservation, et une conservation légale est-elle en cours ? »
-- « Qui reçoit les fichiers et la boîte mail : le manager, ou une personne désignée par la RH ? »
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Existe-t-il un inventaire des applications, avec pour chacune le SSO, SCIM et le propriétaire ? » (Oui, un tableur tenu par l'IT. La suite bureautique et l'outil de tickets ont le SSO et SCIM, l'outil de BI le SSO seul. L'outil de sondage y a été ajouté quand on l'a découvert dans les dépenses.)
+- « Quelle est la politique de conservation, et une conservation légale est-elle en cours ? » (Un compte est gardé 60 jours après le départ, puis archivé et supprimé. Aucune conservation légale ne vise grace, mais le processus doit le vérifier à chaque départ.)
+- « Qui reçoit les fichiers et la boîte mail : le manager, ou une personne désignée par la RH ? » (Le manager, ici ada. La politique limite l'accès à la boîte à quelques semaines, parce qu'elle peut contenir des échanges privés ou RH.)
+- « À quelle heure les accès doivent-ils tomber ? » (Le 30 novembre à 18 h, à la fin de sa dernière journée.)
 
 ### Corrigé attendu
 
@@ -1233,13 +1320,23 @@ J+60      archiver puis supprimer (grace@acme.example)
 
 ### Énoncé
 
-Les groupes et les affectations d'applications d'Okta sont créés à la main dans la console : personne ne sait pourquoi `team-core` a accès à l'outil de BI, et un administrateur a supprimé un groupe par erreur le mois dernier. Je propose de passer les groupes des équipes et leurs applications en Terraform, avec une revue qui empêche une suppression accidentelle.
+Les groupes et les affectations d'applications d'Okta sont créés à la main dans la console : personne ne sait pourquoi `team-core` a accès à l'outil de BI, et un administrateur a supprimé un groupe par erreur le mois dernier. Je propose de passer les groupes des équipes et leurs applications en Terraform, avec une revue qui empêche une suppression accidentelle. Pour commencer, deux équipes : `team-core` utilise l'outil de notes de frais (`expenses`) et l'outil de BI (`bi`) ; `team-data` utilise les mêmes, plus l'entrepôt de données (`warehouse`).
+
+**Ce qu'on me demande**, en 45 minutes :
+
+1. Le code Terraform : un groupe par équipe, son appartenance, et ses applications.
+2. Le pipeline de CI qui produit le plan dans chaque merge request et applique après relecture.
+3. Le contrôle qui bloque une suppression accidentelle.
+4. Comment je reprends les groupes existants, et comment je détecte un changement fait à la main dans la console.
 
 ### Questions que je pose d'abord
 
-- « Quel attribut du SIRH arrive dans le fournisseur d'identité pour l'équipe ? » (ici `department`, alimenté par l'[exercice 1](#exercice-1-automatiser-arrivees-et-departs-depuis-le-sirh)).
-- « Qui doit relire un changement d'accès : l'équipe IT seule, ou aussi le propriétaire de l'application ? »
-- « Que fait-on des groupes déjà créés à la main : on les importe, ou on les recrée ? »
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Quel attribut du SIRH arrive dans le fournisseur d'identité pour l'équipe ? » (`department`, rempli par le SIRH comme dans l'[exercice 1](#exercice-1-automatiser-arrivees-et-departs-depuis-le-sirh).)
+- « Qui doit relire un changement d'accès : l'équipe IT seule, ou aussi le propriétaire de l'application ? » (L'équipe IT relit chaque changement ; le propriétaire de l'application doit aussi relire quand son application change.)
+- « Que fait-on des groupes déjà créés à la main : on les importe, ou on les recrée ? » (C'est à moi de choisir, mais ils portent les accès actuels : aucune coupure n'est acceptable pendant la reprise.)
+- « Où vit le code, et avec quelle CI ? » (Dans un projet GitLab, avec GitLab CI ; Terraform 1.9 et le fournisseur Okta.)
 
 ### Corrigé attendu
 
@@ -1403,14 +1500,23 @@ Un renommage de clé dans `local.teams` apparaît dans le plan comme une destruc
 
 ### Énoncé
 
-J'arrive chez `acme.example`, 400 salariés, tout sur Google Workspace. Le tenant a été monté vite il y a six ans : 9 super-administrateurs, validation en deux étapes « recommandée » mais pas imposée, une UO par équipe (31 UO), partage externe ouvert à tous, aucune règle sur les applications tierces, SPF publié mais ni DKIM ni DMARC, pas de règle Vault. Le responsable me demande un plan sur trois mois, sans bloquer le travail des équipes.
+J'arrive chez `acme.example`, 400 salariés, tout sur Google Workspace. Le tenant a été monté vite il y a six ans : 9 super-administrateurs, validation en deux étapes « recommandée » mais pas imposée, une UO par équipe (31 UO), partage externe ouvert à tous, aucune règle sur les applications tierces, SPF publié mais ni DKIM ni DMARC, pas de règle Vault. Le responsable me demande un plan sur trois mois, sans bloquer le travail des équipes. Quand je dis ce que je mesure, le recruteur me donne les chiffres.
+
+**Ce qu'on me demande**, en 30 minutes, à l'oral avec un document :
+
+1. Ce que je mesure avant de changer quoi que ce soit.
+2. Le plan sur trois mois, semaine par semaine, avec la raison de l'ordre.
+3. Comment je passe DMARC en rejet sans bloquer un expéditeur légitime.
+4. Comment je mesure le résultat, et quand je ralentis.
 
 ### Questions que je pose d'abord
 
-- « Quels outils envoient des mails au nom du domaine ? » (l'outil d'emailing du marketing, la paie, le support client : personne n'a la liste).
-- « Avec quels partenaires partage-t-on des documents ? » (un cabinet comptable, deux agences).
-- « Le juridique a-t-il fixé des durées de conservation, et y a-t-il un contentieux en cours ? » (une durée de 5 ans pour les mails, pas de contentieux).
-- « Quelle édition de Google Workspace ? » (elle décide si Vault, l'accès contextuel et l'outil d'enquête sont inclus).
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Quels outils envoient des mails au nom du domaine ? » (L'outil d'emailing du marketing, la plateforme de paie, le support client ; personne n'a la liste complète.)
+- « Avec quels partenaires partage-t-on des documents ? » (Un cabinet comptable et deux agences.)
+- « Le juridique a-t-il fixé des durées de conservation, et y a-t-il un contentieux en cours ? » (5 ans pour les mails, et aucun contentieux en cours.)
+- « Quelle édition de Google Workspace ? » (Une édition qui inclut Vault.)
 
 ### Corrigé attendu
 

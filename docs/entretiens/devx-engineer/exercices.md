@@ -28,7 +28,23 @@ Les exemples sont volontairement petits pour tenir dans un entretien. Ils sont e
 
 ### Énoncé
 
-Le pipeline de `my-api` (Python, environ 1 500 tests) dure 28 minutes. Tout est séquentiel : installation des dépendances (3 min), lint (4 min), tests (15 min), construction de l'image Docker (6 min). Les développeurs relancent souvent le pipeline. Je propose une nouvelle configuration `.gitlab-ci.yml` et j'explique ma démarche.
+Le pipeline de `my-api` (Python, environ 1 500 tests) dure 28 minutes. Tout est séquentiel : installation des dépendances (3 min), lint (4 min), tests (15 min), construction de l'image Docker (6 min). Les développeurs relancent souvent le pipeline.
+
+**Ce qu'on me demande**, en 30 minutes :
+
+1. Le nouveau fichier `.gitlab-ci.yml`, en GitLab CI.
+2. Le gain attendu de chaque réglage, et la nouvelle durée du chemin critique.
+3. Les risques du changement, et comment je les surveille.
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « D'où viennent les relances : de pushes successifs ou d'échecs au hasard ? » (Surtout de pushes successifs sur la même MR, plus quelques tests qui échouent au hasard.)
+- « Les durées données sont-elles mesurées job par job ? » (Ce sont des moyennes approximatives, rien n'est suivi au p95.)
+- « Combien de runners sont disponibles, et Docker-in-Docker est-il autorisé ? » (Au moins quatre runners partagés sont libres la plupart du temps, et Docker-in-Docker est autorisé.)
+- « Les dépendances sont-elles figées dans un lockfile ? » (Oui : le projet utilise déjà uv, avec un `uv.lock` versionné.)
+- « Puis-je ajouter un plugin pytest, et quand l'image sert-elle ? » (Oui pour le plugin, déclaré dans les dépendances de développement. L'image est poussée dans le registre GitLab, et une MR qui ne touche que la documentation n'en a pas besoin.)
 
 ### Corrigé attendu
 
@@ -203,6 +219,14 @@ RUN pip install uv && uv sync
 CMD ["uv", "run", "uvicorn", "my_api.main:app", "--host", "0.0.0.0"]
 ```
 
+Le dépôt contient `pyproject.toml` et `uv.lock` (les outils de test et de lint sont dans le groupe de développement), le code dans `src/my_api/` et les tests dans `tests/`. En développement, Docker Compose monte le code dans le conteneur.
+
+**Ce qu'on me demande**, en 25 minutes :
+
+1. Le Dockerfile corrigé, avec une cible de développement et une cible de production.
+2. Le fichier `.dockerignore`.
+3. Les problèmes du fichier actuel, et pourquoi ma version se reconstruit plus vite.
+
 ### Corrigé attendu
 
 #### Problèmes à relever
@@ -288,7 +312,13 @@ Options de uv et version de l'image uv à vérifier dans leur documentation au m
 
 ### Énoncé
 
-Les nouveaux arrivants d'`orders-service` passent des heures sur des erreurs d'installation : Docker non démarré, mauvaise version de Python, variable d'environnement manquante, port déjà utilisé. J'écris un script `doctor.py` qui vérifie le poste et dit comment corriger chaque problème.
+Les nouveaux arrivants d'`orders-service` passent des heures sur des erreurs d'installation : Docker non démarré, mauvaise version de Python, variable d'environnement manquante, port déjà utilisé. Le dépôt a déjà un `mise.toml` qui fixe Python 3.12 et uv, et qui charge `DATABASE_URL`. Pour travailler, il faut aussi `docker` et `git`, et l'API écoute sur le port 8000.
+
+**Ce qu'on me demande**, en 30 minutes, en Python :
+
+1. Un script `doctor.py` qui vérifie le poste et dit comment corriger chaque problème.
+2. Ses tests, sans dépendre du poste qui les lance.
+3. Les choix que j'explique : dépendances du script, installation automatique ou non.
 
 ### Corrigé attendu
 
@@ -523,6 +553,21 @@ def test_main_returns_1_when_a_check_fails(monkeypatch, capsys):
 
 Dans l'organisation, environ un pipeline sur cinq est relancé « pour voir ». Les rapports de tests <span class="term" data-term="junit-xml">JUnit XML</span> de chaque pipeline sont disponibles comme artefacts. Je propose un moyen de trouver les tests instables, puis un mécanisme de quarantaine.
 
+**Ce qu'on me demande**, en 45 minutes :
+
+1. Ma définition d'un test instable.
+2. Un collecteur Python qui lit les rapports JUnit, et la requête SQL qui classe les tests instables.
+3. Un mécanisme de quarantaine pour pytest, et les règles qui l'encadrent.
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Où puis-je stocker les résultats ? » (Une base PostgreSQL de l'équipe DevX est disponible, rien n'y est collecté aujourd'hui.)
+- « Quel outil de test les dépôts utilisent-ils ? » (pytest partout, lancé avec `--junitxml`.)
+- « Sait-on à quelle équipe appartient chaque test ? » (Oui, chaque dépôt a un fichier `CODEOWNERS`.)
+- « Les tests échoués sont-ils relancés automatiquement ? » (Non, les développeurs relancent le pipeline entier à la main.)
+
 ### Corrigé attendu
 
 #### 1. Définir ce qu'on cherche
@@ -740,6 +785,13 @@ CREATE TABLE incidents (
 );
 ```
 
+Dans `deployments`, `environment` vaut `staging` ou `production`, et `status` vaut `success` ou `failed` : un retour arrière est enregistré comme un nouveau déploiement réussi. Dans `incidents`, `deployment_id` reste vide quand personne n'a relié l'incident à un déploiement, et `resolved_at` reste vide tant que l'incident est ouvert.
+
+**Ce qu'on me demande**, en 30 minutes, en SQL (PostgreSQL) :
+
+1. Une requête par métrique, avec un résultat par service.
+2. Les limites de chaque requête, et ce qui peut fausser le tableau de bord.
+
 ### Corrigé attendu
 
 #### 1. Fréquence de déploiement
@@ -838,6 +890,22 @@ GROUP BY service;
 ### Énoncé
 
 L'enquête trimestrielle vient de se terminer : 180 réponses, 12 questions notées de 1 à 5, une colonne équipe. J'écris un script qui produit, pour chaque équipe et chaque question, la part de réponses favorables et l'évolution par rapport au trimestre précédent, sans jamais permettre de reconnaître une personne.
+
+**Ce qu'on me demande**, en 40 minutes, en Python :
+
+1. Le script qui calcule la part favorable par équipe et par question, et l'évolution.
+2. Les tests de la règle d'anonymat.
+3. Un exemple de restitution pour l'organisation.
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Sous quelle forme sont les réponses ? » (Une ligne par personne et par question : un identifiant pseudonyme `respondent_id`, l'équipe, la question et la note.)
+- « Y a-t-il d'autres informations sur les répondants ? » (Oui : l'ancienneté, le lieu, et une question libre à la fin.)
+- « Quelle taille ont les équipes ? » (De 3 à 20 personnes, et plusieurs équipes ont moins de 5 répondants.)
+- « Ai-je les résultats du trimestre précédent ? » (Oui, déjà agrégés par équipe et par question. Une question est nouvelle ce trimestre, et l'équipe DevX a accéléré la CI pendant le trimestre.)
+- « Qui verra les résultats ? » (Toute l'organisation. Les réponses brutes restent à l'équipe DevX.)
 
 ### Corrigé attendu
 
@@ -966,6 +1034,21 @@ Lecture : la CI progresse nettement après le chantier du trimestre, la mise en 
 ### Énoncé
 
 L'équipe DevX maintient un template <span class="term" data-term="copier">Copier</span> `python-service-template`, utilisé par 35 services. Deux problèmes : une modification du template a récemment généré des projets dont les tests ne passaient pas, et personne ne sait quels services utilisent une vieille version. Je propose la CI du template et un rapport de dérive.
+
+**Ce qu'on me demande**, en 40 minutes :
+
+1. La CI du template, en GitLab CI, qui prouve qu'un projet généré fonctionne.
+2. Un script Python qui liste les services en retard de version.
+3. Comment je réduis la dérive ensuite.
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Quelles questions pose le template ? » (Trois : le nom du service, l'équipe propriétaire et la version de Python, 3.11 ou 3.12. Seule la version de Python change les fichiers générés.)
+- « Comment le template est-il versionné ? » (Par tags SemVer `vX.Y.Z`. La dernière version publiée est la 4.2.0.)
+- « Ai-je accès à tous les dépôts des services ? » (Oui, ils sont clonés dans `~/src/all-repos`, et chacun garde le fichier `.copier-answers.yml` écrit par Copier.)
+- « Un bot de mise à jour des dépendances tourne-t-il déjà ? » (Oui, Renovate, sur tous les dépôts.)
 
 ### Corrigé attendu
 
@@ -1101,6 +1184,21 @@ python drift_report.py ~/src/all-repos 4.2.0
 ### Énoncé
 
 La bibliothèque interne `legacy_config` n'a plus de mainteneur et bloque le passage à Python 3.12. Elle serait utilisée par « une soixantaine de services ». Tous les dépôts sont clonés dans un même dossier. J'écris un script d'inventaire, puis je propose le plan de retrait.
+
+**Ce qu'on me demande**, en 45 minutes :
+
+1. Un script Python qui inventorie les usages de `legacy_config`, fonction par fonction.
+2. Le plan de retrait, avec son calendrier.
+3. Le message d'annonce aux équipes.
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Le remplaçant existe-t-il déjà ? » (Oui. `load` et `get_secret` ont un équivalent direct dans la nouvelle bibliothèque, les autres fonctions non.)
+- « Quelle est l'échéance ? » (Nous sommes début octobre. Le passage à Python 3.12 est prévu en mai, donc `legacy_config` doit disparaître au plus tard le 30 avril.)
+- « Qui fait le travail de migration ? » (L'équipe DevX, `team-devx`, qui peut ouvrir des MR dans tous les dépôts.)
+- « Tous les dépôts utilisent-ils ruff ? » (Oui, avec une configuration ruff partagée.)
 
 ### Corrigé attendu
 
@@ -1250,6 +1348,21 @@ Questions : canal #devx
 
 L'équipe DevX maintient une CLI interne `devx` (créer un environnement, lancer les tests, ouvrir le tableau de bord d'un service). On veut savoir quelles commandes sont utilisées, combien de temps elles prennent et lesquelles échouent. Je propose une <span class="term" data-term="usage-telemetry">télémétrie d'usage</span> acceptable pour les développeurs, et son code.
 
+**Ce qu'on me demande**, en 40 minutes :
+
+1. Les règles de collecte : ce qui part, et ce qui ne part jamais.
+2. Le code Python qui mesure chaque commande de la CLI.
+3. Une requête SQL sur les données collectées, et les décisions qu'elle permet.
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « En quel langage est écrite la CLI ? » (En Python. La version actuelle est la 1.8.0.)
+- « Existe-t-il un service pour recevoir les événements ? » (Oui, une API interne `https://telemetry.example.com/v1/events` qui range chaque événement dans une table PostgreSQL `cli_events`, avec sa date de réception `received_at`.)
+- « La CLI connaît-elle l'équipe de la personne ? » (Oui, l'équipe est dans le fichier de configuration de la CLI.)
+- « Qui doit valider la collecte ? » (Les équipes sécurité et protection des données veulent être consultées. Elles n'exigent pas d'accord préalable de chaque développeur si aucune donnée personnelle ne part.)
+
 ### Corrigé attendu
 
 #### Les règles avant le code
@@ -1398,14 +1511,24 @@ Sur les 30 derniers jours. Exécutions : nombre de lancements de la commande. É
 
 La direction veut équiper les 200 développeurs d'un <span class="term" data-term="ai-coding-assistant">assistant de code IA</span> et demande à l'équipe DevX un plan de déploiement sur un trimestre, avec une recommandation finale : généraliser, ajuster ou arrêter. Le fournisseur annonce « 55 % de productivité en plus ».
 
+Le déploiement a lieu de janvier à mars 2027. Parmi les équipes : `team-core` (back-end), `team-web` (front-end), `team-data` et `team-legacy` (une application ancienne). Les données de la forge sont exportées chaque nuit dans une table PostgreSQL `merge_requests` (équipe, dates d'ouverture et de fusion, lignes ajoutées et supprimées), les incidents sont suivis dans un outil dédié, et une enquête développeurs a lieu chaque trimestre.
+
+**Ce qu'on me demande**, en 45 minutes, à l'oral, avec un support d'une page :
+
+1. Le plan sur un trimestre, avec le choix des équipes pilotes.
+2. Les mesures qui diront si l'outil aide, et une requête d'exemple.
+3. Ma lecture du chiffre du fournisseur, et la grille qui mène à la recommandation finale.
+
 ### Corrigé attendu
 
 #### 1. Questions à poser d'abord
 
-- Quelles données le fournisseur conserve-t-il, et sont-elles utilisées pour l'entraînement ? Le contrat le dit-il ?
-- Quels dépôts sont exclus (code sous contrat client, secrets historiques) ?
-- L'outil propose-t-il un mode agent qui exécute des commandes ? Avec quels droits ?
-- Quel budget, et quelle décision la direction veut-elle prendre à la fin du trimestre ?
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- Quelles données le fournisseur conserve-t-il, et sont-elles utilisées pour l'entraînement ? Le contrat le dit-il ? (Le contrat entreprise exclut l'entraînement sur notre code. La durée de conservation reste à confirmer avec le service juridique pendant le cadrage.)
+- Quels dépôts sont exclus (code sous contrat client, secrets historiques) ? (Les dépôts sous contrat client, et ceux qui ont eu des secrets dans leur historique.)
+- L'outil propose-t-il un mode agent qui exécute des commandes ? Avec quels droits ? (Oui, ce mode existe et peut être désactivé. C'est à moi de proposer ses droits.)
+- Quel budget, et quelle décision la direction veut-elle prendre à la fin du trimestre ? (Le budget couvre les 200 licences pendant un an. Fin mars, la direction veut décider de généraliser, d'ajuster ou d'arrêter.)
 
 #### 2. Le plan sur un trimestre
 
@@ -1415,9 +1538,9 @@ gantt
     dateFormat YYYY-MM-DD
     axisFormat %d/%m
     section Cadre
-    Contrat, données, politique d'usage   :a1, 2026-01-05, 14d
+    Contrat, données, politique d'usage   :a1, 2027-01-04, 14d
     section Pilote
-    Mesure de départ des équipes pilotes  :a2, 2026-01-05, 14d
+    Mesure de départ des équipes pilotes  :a2, 2027-01-04, 14d
     Pilote avec 4 équipes variées         :a3, after a1, 42d
     Sessions de pratique par langage      :a4, after a1, 42d
     section Décision
@@ -1451,7 +1574,7 @@ SELECT
         ORDER BY EXTRACT(EPOCH FROM merged_at - opened_at) / 3600
     ) AS median_hours_to_merge
 FROM merge_requests
-WHERE merged_at >= DATE '2025-10-01'
+WHERE merged_at >= DATE '2026-10-01'
 GROUP BY cohort, month
 ORDER BY month, cohort;
 ```

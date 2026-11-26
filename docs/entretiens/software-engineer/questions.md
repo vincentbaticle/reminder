@@ -464,6 +464,8 @@ Les sources citées dans les plans sont datées : les citer montre que je connai
 
 ### « Conçois un limiteur de débit pour une API ouverte à des partenaires. »
 
+Contexte donné par le recruteur : chaque partenaire a une clé d'API, l'API tourne sur plusieurs instances derrière un répartiteur de charge, et un Redis est déjà disponible.
+
 - Je compare fenêtre fixe, fenêtre glissante et seau à jetons.
 - Avec plusieurs instances, je partage le compteur dans Redis (`INCR` atomique et expiration).
 - Je renvoie `429` avec `Retry-After`, et je vérifie d'abord si la passerelle d'API ne le fait pas déjà.

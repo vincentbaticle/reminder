@@ -115,6 +115,12 @@ The interviewer shows me a function that computes an order total. It works, but 
     }
     ```
 
+**What I am asked for**, in 30 minutes, in my choice of PHP, Python or Java:
+
+1. The tests that prove the behavior does not change.
+2. The refactored function, which gives the same result for every input.
+3. The list of problems I see, and what I leave for another MR.
+
 ### Expected answer
 
 #### Problems to point out
@@ -340,6 +346,12 @@ def test_split_keeps_the_total():
 FAILED test_split_keeps_the_total - assert 999 == 1000
 ```
 
+**What I am asked for**, in 20 minutes, in Python with pytest (Hypothesis is already installed in the project):
+
+1. The fix of `split_bill`, with the colleague's test green.
+2. The tests that were missing, edge cases included.
+3. The business questions I ask before picking a rule.
+
 ### Expected answer
 
 #### 1. Read the failure before coding
@@ -348,9 +360,11 @@ FAILED test_split_keeps_the_total - assert 999 == 1000
 
 #### 2. Ask the business questions
 
-- Who pays the extra cent? By convention, the first people in the list.
-- What to do with `people = 0` or a negative total? Reject with a clear error.
-- Must the shares differ by at most one cent? Yes, otherwise the split is not fair.
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "Who pays the extra cent?" (The first people in the list, by convention.)
+- "What to do with `people = 0` or a negative total?" (Reject with a clear error.)
+- "Must the shares differ by at most one cent?" (Yes, otherwise the split is not fair.)
 
 #### 3. Fix with the minimal change
 
@@ -430,6 +444,11 @@ A city library wants to compute late fees:
 - premium members never pay a fee.
 
 The interviewer asks me to write the function with TDD, showing the steps.
+
+**What I am asked for**, in 30 minutes, in my choice of PHP, Python or Java:
+
+1. The function, which takes the number of days late (already computed elsewhere) and whether the member is premium, and returns the fee.
+2. Its tests, written before the code, one cycle at a time, commenting each step out loud.
 
 ### Expected answer
 
@@ -595,7 +614,7 @@ Round 1: the "0 days" test fails (the function does not exist), I write `return 
 
 #### What I add on top
 
-- I ask for the missing rules: is the cap per loan or per member? Do closing days count?
+- I ask for the missing rules: is there also a cap per member, across all loans? Do closing days count?
 - I show the list of tests to the Product Owner: it reads like a specification.
 
 #### Possible oral answer
@@ -631,6 +650,23 @@ def orders_page(conn, limit: int = 50) -> list[dict]:
         )
     return result
 ```
+
+The project's tests already have a pytest fixture `db` (a throwaway database) and a function `create_orders(db, count, items_per_order)` that fills the tables.
+
+**What I am asked for**, in 30 minutes, in Python:
+
+1. The name of the problem and the number of queries it costs.
+2. The fixed function, which returns the same result.
+3. A test that fails if the problem comes back.
+
+### Questions I ask first
+
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "Which database, and does the project use an ORM?" (PostgreSQL, with hand-written SQL, no ORM.)
+- "How many orders does the page show?" (50, the default value of `limit`.)
+- "Do we know where the 3 seconds go?" (No, nobody measured: SQL logs can be turned on in development.)
+- "Is there an index on `order_items.order_id`?" (The interviewer does not know: I will check it with the execution plan.)
 
 ### Expected answer
 
@@ -757,13 +793,24 @@ The test fails with the old version (11 then 101 queries) and stays green as lon
 
 The mobile app must show a customer's order history, newest first, with an optional filter by status. A B2B customer can have tens of thousands of orders. The interviewer asks me to propose the API contract, then code the endpoint.
 
+The database is PostgreSQL. The possible statuses are `pending`, `paid`, `shipped` and `cancelled`. Authentication already exists: a function `current_customer_id(request)` returns the customer of the verified token, and an `order_repository` runs the SQL queries.
+
+**What I am asked for**, in 40 minutes:
+
+1. The contract: the request, the response and the error codes.
+2. The SQL query and the index it needs.
+3. The endpoint code, in Python with FastAPI.
+4. The list of tests I would write.
+
 ### Expected answer
 
 #### 1. Questions to ask
 
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
 - Does the customer only see their own orders? (Yes: <span class="term" data-term="authorization">authorization</span> is mandatory.)
 - Does the mobile app need to jump straight to page 37, or only to "load more"? (Load more: <span class="term" data-term="cursor-pagination">cursor pagination</span> fits.)
-- Which fields are shown in the list? (So as not to return the whole order.)
+- Which fields are shown in the list? (The id, the status, the total and the creation date: not the item details.)
 
 #### 2. The contract
 
@@ -913,13 +960,17 @@ def list_orders(
 
 The interviewer asks me to implement a cache of limited size that, when full, removes the least recently used item (LRU). `get` and `put` must run in constant time.
 
+**What I am asked for**, in 30 minutes, in my choice of PHP, Python or Java: a class with `get(key)` and `put(key, value)` and a capacity set at creation, its tests, and the complexity of each operation.
+
 ### Expected answer
 
 #### 1. Clarify before coding
 
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
 - What does `get` return for a missing key? (`null` or `None`.)
 - Does a `put` on an existing key count as a use? (Yes.)
-- Is the cache used by several threads? (If so, a lock will be needed: to mention, not necessarily to code.)
+- Is the cache used by several threads? (Not for this exercise: I mention the lock without coding it.)
 
 #### 2. The idea
 
@@ -1154,6 +1205,24 @@ def pay_order(conn, gateway, order_id: int) -> None:
     conn.execute("UPDATE orders SET status = 'paid' WHERE id = %s", (order_id,))
 ```
 
+The provider is called through `gateway.charge(card_token, amount_cents)` and raises `gateway.DeclinedError` when the card is declined. The project's tests already have a connection factory `db_factory` on a throwaway database, and a fixture `pending_order_id` that creates a pending order.
+
+**What I am asked for**, in 40 minutes, in Python:
+
+1. The scenario that produces the double charge, step by step.
+2. The fixed function.
+3. A test that fails with the old code and passes with the new one.
+
+### Questions I ask first
+
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- "Where do the two requests come from?" (A double click, or the app resending the request after a timeout.)
+- "Which database?" (PostgreSQL.)
+- "Does the provider accept an idempotency key?" (Yes, an optional `idempotency_key` parameter of `charge`.)
+- "After a declined card, can the customer try again?" (Yes, with another card.)
+- "What about the customers already charged twice?" (Support is waiting for the list to refund them.)
+
 ### Expected answer
 
 #### 1. Rebuild the scenario
@@ -1288,13 +1357,19 @@ The fake provider waits 50 ms to widen the concurrency window. With the old vers
 
 `my-api` is exposed to partners, each with an API key. Yesterday a partner saturated the service with a badly written script. The interviewer asks me to limit each key to 100 requests per minute. The API runs on four instances behind a load balancer.
 
+**What I am asked for**, in 40 minutes: the choice of algorithm and why, a diagram of the architecture, the limiter code in Python with its tests, and the response sent to the blocked client.
+
 ### Expected answer
 
 #### 1. Questions to ask
 
-- Is the limit strict (never 101 requests in a sliding minute) or approximate? (Approximate is often enough.)
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- Is the limit strict (never 101 requests in a sliding minute) or approximate? (Approximate: an occasional overshoot around the change of minute is acceptable.)
 - What to do beyond it: reject (`429`) or slow down? (Reject, with the time of the next possible attempt.)
-- If the counter storage goes down, do I let traffic through or block everything? (A product decision, to raise.)
+- If the counter storage goes down, do I let traffic through or block everything? (Let it through, with an alert: cutting the API off for every partner would be worse.)
+- Should short bursts be allowed? (Not at first.)
+- Is there already a storage shared by the instances? (Yes, a Redis reachable from all four instances.)
 
 #### 2. Choose the algorithm
 
@@ -1446,6 +1521,10 @@ public function register(Request $request)
 }
 ```
 
+In the rest of the project, controllers receive the database connection through their constructor, configured through environment variables (like `OrderController`), and order confirmation e-mails go through a message queue.
+
+**What I am asked for**, in 30 minutes: the problems ranked by severity, the review comments as I would write them in the MR, a fixed version as an example, and how I tell the person about the review.
+
 ### Expected answer
 
 #### 1. Rank the problems by severity
@@ -1558,15 +1637,19 @@ The connection `$this->db` and `$this->mailer` are <span class="term" data-term=
 
 The Product Owner wants customers to find their cart on all their devices (computer, mobile): "a synced cart". They ask for an estimate to plan the quarter. Today, the cart is stored in the browser (`localStorage`) and does not exist on the server side.
 
+**What I am asked for**, in 30 minutes, out loud with a whiteboard: the questions I ask, a split into deliverable steps with an estimate range for each, the acceptance criteria of the first step, and what I tell the PO.
+
 ### Expected answer
 
 #### 1. Questions before estimating
 
-- Only for logged-in customers, or also for anonymous visitors? (Merging an anonymous cart with a logged-in cart is the hardest part.)
-- What if the same product is added on two devices at the same time? (Add up the quantities, or keep the last change?)
-- How long is an abandoned cart kept?
-- Is the price of an item in the cart frozen or recomputed? (Recomputed on display, usually.)
-- Which apps are involved: web only, or also the mobile app, which has its own release cycle?
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
+- Only for logged-in customers, or also for anonymous visitors? (Both: a visitor who logs in to pay must find their cart. The merge rules are not written yet.)
+- What if the same product is added on two devices at the same time: add up the quantities, or keep the last change? (Not decided yet, the PO wants to discuss it.)
+- How long is an abandoned cart kept? (Not decided yet.)
+- Is the price of an item in the cart frozen or recomputed? (Recomputed on display; a product removed from the catalog stays shown as unavailable.)
+- Which apps are involved: web only, or also the mobile app? (Both. The mobile app ships on its own release schedule.)
 
 #### 2. Split into vertical slices
 
@@ -1632,7 +1715,7 @@ Feature: cart kept on the server side
 
 ### Statement
 
-The interviewer shows me the order module of a small online shop. It works, but every change breaks something and nobody manages to test it. They ask me to list the design flaws I see, naming them with <span class="term" data-term="solid">SOLID</span> and <span class="term" data-term="stupid-code">STUPID</span>, to propose a refactoring order, then show the resulting code, and to say what I would not change.
+The interviewer shows me the order module of a small online shop. It works, but every change breaks something and nobody manages to test it. They ask me to list the design flaws I see, naming them with <span class="term" data-term="solid">SOLID</span> and <span class="term" data-term="stupid-code">STUPID</span>, to propose a refactoring order, then show the resulting code, and to say what I would not change. I have 40 minutes, in Python.
 
 ``` { .python .ex-bad title="Avoid" }
 import smtplib
@@ -1713,10 +1796,12 @@ class OrderManager:
 
 #### 1. Questions before touching the code
 
+The interviewer's answers are in parentheses: the worked answer relies on them.
+
 - Are there any tests, even end-to-end? (Here no: an entry point will have to be created to write some.)
-- Should the quote (`quote`) really ignore discounts, or is it an oversight? (Business question: I do not change this behavior without an answer.)
-- Do other modules use `Database.get()` or `OrderManager`? (This sets what I can rename without breaking.)
-- How many discount types are planned? (This says whether an extension mechanism is worth it, or whether two classes are enough.)
+- Should the quote (`quote`) really ignore discounts, or is it an oversight? (The interviewer does not know: it is for the business to decide, so I do not change this behavior without an answer.)
+- Do other modules use `Database.get()` or `OrderManager`? (`Database.get()` is called in other modules; `OrderManager` is only called by the orders controller.)
+- How many discount types are planned? (Only these two, no other is planned.)
 
 #### 2. Name the flaws
 

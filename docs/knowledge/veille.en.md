@@ -136,6 +136,8 @@ Traps:
 | [Lobsters](https://lobste.rs/) (since 2012, to check) | community aggregator | more technical and calmer than Hacker News |
 | [Devoxx France](https://www.devoxx.fr/) (since 2012) | conference, online videos | the year's talks, mostly in French |
 | [GitHub Changelog](https://github.blog/changelog/) (creation date not stated) | changelog | changes to the most used development and CI tools |
+| [Gaffer On Games](https://gafferongames.com/) (Glenn Fiedler, articles since 2004) | blog | game networking, fixed timestep, determinism and floating point: the reference everyone cites ([Determinism in video games](determinisme-jeu-video.md)) |
+| [Embedded.fm](https://embedded.fm/) (podcast, creation date to check) and [The Embedded Muse](https://www.ganssle.com/) (Jack Ganssle, newsletter, creation date to check) | podcast, newsletter | embedded and real-time systems, from hardware to software ([Embedded and real-time systems](temps-reel.md)) |
 
 ## Workplace and internal IT
 

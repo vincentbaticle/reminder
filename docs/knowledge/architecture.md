@@ -1112,6 +1112,196 @@ Réécrire le journal casse ce qui fait l'intérêt de l'event sourcing : l'audi
 
     **Je mesure** : l'âge du plus vieux message non publié de l'outbox, lu par une requête sur la table ; la part des sagas terminées par une compensation, lue dans l'orchestrateur ou les événements.
 
+## Déterminisme et rejeu
+
+Plusieurs techniques de cette page reposent sur la même promesse : **rejouer les mêmes entrées dans le même ordre redonne le même état**. La réplication, les workflows durables, l'event sourcing et la blockchain en dépendent tous. Le socle (graine, horloge injectée, ordre) est dans [Déterminisme](determinisme.md) ; ici, je regarde ce que la promesse exige quand plusieurs machines ou plusieurs rejeux sont en jeu.
+
+### Réplication par machine à états
+
+<a class="pill pill-scope pill-scope-system" href="#carte-des-echelles">Échelle · Système</a> <span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span> <a class="pill pill-nature pill-nature-know" href="../architecture/#comment-lire-cette-page" title="Une loi ou un phénomène qu'on ne choisit pas : le connaître évite de mauvaises décisions">À connaître</a> <a class="pill pill-topic pill-topic-data" href="../architecture/#comment-lire-cette-page" title="Parle de l'endroit où vivent les données et de la façon dont leurs copies restent d'accord">Données</a>
+
+Mon service de stock tourne sur trois serveurs pour survivre à une panne. Pour que les trois aient le même stock, je ne copie pas l'état : je copie les **commandes** (« réserver 2 unités de l'article A1 »), dans le même ordre, et chaque serveur les applique. C'est la <span class="term" data-term="state-machine-replication">réplication par machine à états</span> (décrite par Fred Schneider en 1990), le principe sous Raft, etcd ou ZooKeeper : le consensus décide de l'**ordre** du journal, et chaque réplica applique le journal.
+
+La condition est stricte : appliquer une commande doit être déterministe. Si l'application lit l'heure ou tire un nombre, chaque réplica obtient une autre valeur, et les copies divergent sans aucune erreur visible jusqu'à la bascule.
+
+``` { .python .ex-bad title="À éviter" }
+# À éviter : chaque réplica tire son propre code et lit sa propre heure
+def apply(state, command):
+    if command["type"] == "create_voucher":
+        state.vouchers[command["order_id"]] = {
+            "code": secrets.token_hex(4),
+            "created_at": datetime.now(timezone.utc),
+        }
+```
+
+``` { .python .ex-good title="Recommandé" }
+# Bien : le leader décide les valeurs une seule fois, elles voyagent dans la commande
+def propose_create_voucher(order_id: str) -> dict:
+    return {"type": "create_voucher", "order_id": order_id,
+            "code": secrets.token_hex(4), "created_at": datetime.now(timezone.utc).isoformat()}
+
+# Bien : appliquer la commande ne lit plus rien du monde extérieur
+def apply(state, command):
+    if command["type"] == "create_voucher":
+        state.vouchers[command["order_id"]] = {
+            "code": command["code"], "created_at": command["created_at"],
+        }
+```
+
+La même règle explique pourquoi la réplication MySQL « par instruction » (statement-based) déclare dangereuses des fonctions comme `UUID()` ou `SYSDATE()` : rejouées sur le réplica, elles ne donnent pas la même valeur. La réplication « par ligne » copie le résultat et évite le problème.
+
+**Quand.** Je ne l'écris presque jamais moi-même : je l'utilise à travers etcd, ZooKeeper, une base répliquée ou une bibliothèque Raft. Je dois la connaître quand j'écris la fonction appliquée par les réplicas, ou quand je choisis un mode de réplication. **Pourquoi.** Copier les commandes coûte moins que copier l'état, et le journal sert aussi d'historique. **Risques.** Une seule source de variation dans `apply` (heure, hasard, ordre d'un `set`, version différente du code entre deux réplicas pendant un déploiement) et les copies divergent. Je compare périodiquement une somme de contrôle de l'état entre réplicas pour le voir avant la bascule.
+
+:material-book-open-variant: Doc de référence : [Diego Ongaro et John Ousterhout, In Search of an Understandable Consensus Algorithm (Raft)](https://raft.github.io/raft.pdf) (USENIX ATC, 2014) ; Fred B. Schneider, « Implementing fault-tolerant services using the state machine approach: a tutorial », ACM Computing Surveys (1990)
+{ .doc-ref }
+
+### Simulation déterministe des systèmes distribués
+
+<a class="pill pill-scope pill-scope-system" href="#carte-des-echelles">Échelle · Système</a> <span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span> <a class="pill pill-nature pill-nature-decide" href="../architecture/#comment-lire-cette-page" title="Un choix que l'équipe ou les architectes doivent faire, puis écrire dans un ADR">À décider</a>
+
+Mon système a trois serveurs qui se répliquent. Le bug n'apparaît que si le serveur 2 redémarre pendant qu'un message du serveur 1 est en route : il arrive une fois par mois en production, jamais en test. La <span class="term" data-term="deterministic-simulation-testing">simulation déterministe</span> (deterministic simulation testing, DST) fait tourner tout le système dans **un seul processus**, sur une horloge simulée, avec un réseau et des disques simulés, tous pilotés par **une seule graine**. Un programme lance des milliers de graines, injecte des pannes (message perdu, disque lent, redémarrage), et quand une graine casse un invariant, elle rejoue le bug à l'identique, autant de fois que nécessaire.
+
+```mermaid
+flowchart LR
+  G["graine 48213"] --> SIM["simulateur<br/>horloge, réseau, disques simulés"]
+  SIM --> N1["serveur 1"]
+  SIM --> N2["serveur 2"]
+  SIM --> N3["serveur 3"]
+  SIM --> F["pannes injectées<br/>message perdu, redémarrage"]
+  N1 --> INV{"invariant tenu ?<br/>aucune écriture perdue"}
+  N2 --> INV
+  N3 --> INV
+  INV -- "non" --> REP["rejouer la graine 48213<br/>pas à pas, au débogueur"]
+```
+
+FoundationDB a popularisé l'approche (présentation de Will Wilson à Strange Loop, 2014) ; TigerBeetle s'en sert pour sa base de données, et Antithesis la vend comme service pour des logiciels qui n'ont pas été écrits pour elle.
+
+*Antithesis : complémentaire des tests unitaires et des tests de charge ; concurrent en partie de Jepsen*
+{ .tool-rel }
+
+!!! noob "As noob"
+    C'est un simulateur de vol pour mon système : je peux provoquer une panne moteur exactement à la seconde 312, et la rejouer cent fois pour comprendre, au lieu d'attendre qu'elle arrive par hasard en vol. Limite : le simulateur ne trouve que les pannes qu'il sait simuler. La phrase à retenir : **une seule graine pilote tout, donc chaque bug trouvé se rejoue.**
+
+**Quand.** Bases de données, systèmes de consensus, moteurs de paiement : là où un bug rare coûte très cher. **Pourquoi.** Des années de pannes rares en quelques heures de calcul, et chaque bug se rejoue. **Comment.** Le code doit passer par des interfaces pour l'heure, le réseau, le disque et les threads, dès sa conception : c'est le prix. **Risques.** Ajouter le DST à un code existant demande de remplacer toutes ces entrées ; et un simulateur trop gentil (pas de messages dupliqués, par exemple) donne une fausse confiance.
+
+:material-book-open-variant: Doc de référence : [FoundationDB, Simulation and Testing](https://apple.github.io/foundationdb/testing.html) (consultée en novembre 2026) ; [Will Wilson, Testing Distributed Systems w/ Deterministic Simulation](https://www.youtube.com/watch?v=4fFDFbi3toc) (Strange Loop, 2014)
+{ .doc-ref }
+
+### Workflows durables
+
+<a class="pill pill-scope pill-scope-app" href="#carte-des-echelles">Échelle · Application</a> <span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span> <a class="pill pill-nature pill-nature-decide" href="../architecture/#comment-lire-cette-page" title="Un choix que l'équipe ou les architectes doivent faire, puis écrire dans un ADR">À décider</a>
+
+*Temporal : concurrent de Azure Durable Functions, AWS Step Functions ; complémentaire de Kafka*
+{ .tool-rel }
+
+Mon processus de commande dure trois jours : paiement, attente de l'entrepôt, relance si le colis n'est pas parti. Un moteur d'<span class="term" data-term="durable-execution">exécution durable</span> comme Temporal ou Azure Durable Functions le fait survivre aux redémarrages en enregistrant un historique de chaque étape. Après un redémarrage, il **rejoue le code du workflow depuis le début** en lisant les résultats déjà enregistrés au lieu de refaire les appels. Ce rejeu suppose que le code du workflow prenne exactement les mêmes décisions qu'à la première exécution.
+
+``` { .python .ex-bad title="À éviter" }
+# À éviter : l'heure et le hasard lus directement, le rejeu prend d'autres décisions
+@workflow.defn
+class OrderWorkflow:
+    @workflow.run
+    async def run(self, order_id: str) -> str:
+        if datetime.now().hour >= 18:
+            await workflow.sleep(timedelta(hours=14))
+        coupon = f"THANKS-{random.randint(1000, 9999)}"
+        return coupon
+```
+
+``` { .python .ex-good title="Recommandé" }
+# Bien : l'heure et le hasard viennent du moteur, identiques à chaque rejeu ; les appels externes passent par une activité
+@workflow.defn
+class OrderWorkflow:
+    @workflow.run
+    async def run(self, order_id: str) -> str:
+        if workflow.now().hour >= 18:
+            await workflow.sleep(timedelta(hours=14))
+        await workflow.execute_activity(notify_warehouse, order_id,
+                                        start_to_close_timeout=timedelta(minutes=5))
+        return f"THANKS-{workflow.random().randint(1000, 9999)}"
+```
+
+Avec le premier code, un redémarrage à 18 h 05 d'un workflow commencé à 17 h 50 prend l'autre branche : le moteur détecte que l'historique ne correspond plus et le workflow reste bloqué en erreur de non-déterminisme. Le SDK Python de Temporal fournit `workflow.now()`, `workflow.random()` et `workflow.uuid4()`, et lance le code du workflow dans un bac à sable qui refuse une partie des appels interdits. Les appels réseau, la base et l'envoi d'e-mails vont dans des **activités**, dont le résultat est enregistré une fois.
+
+Changer le code d'un workflow en cours d'exécution pose le même problème : un workflow lancé avec l'ancienne version doit pouvoir se rejouer. Temporal fournit pour ça des marqueurs de version (`workflow.patched("...")` en Python) qui gardent l'ancien chemin pour les workflows déjà lancés.
+
+**Quand.** Processus longs avec attentes et reprises : commande, souscription, onboarding. **Pourquoi.** Le code se lit comme un programme séquentiel, et le moteur gère reprises, timers et redémarrages. **Risques.** Un `datetime.now()` ou un parcours de `set` dans le workflow passe tous les tests et casse au premier redémarrage en production : je rejoue en CI des historiques de production avec l'outil de rejeu du SDK (le « replayer ») avant chaque déploiement.
+
+:material-book-open-variant: Doc de référence : [Temporal, Python SDK, Workflow basics](https://docs.temporal.io/develop/python/workflows/basics) (consultée en novembre 2026) ; [Microsoft, Orchestrator function code constraints](https://learn.microsoft.com/en-us/azure/azure-functions/durable/durable-functions-code-constraints) (consultée en novembre 2026)
+{ .doc-ref }
+
+### Rejouer des événements sans surprise
+
+<a class="pill pill-scope pill-scope-app" href="#carte-des-echelles">Échelle · Application</a> <span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span> <a class="pill pill-nature pill-nature-know" href="../architecture/#comment-lire-cette-page" title="Une loi ou un phénomène qu'on ne choisit pas : le connaître évite de mauvaises décisions">À connaître</a> <a class="pill pill-topic pill-topic-data" href="../architecture/#comment-lire-cette-page" title="Parle de l'endroit où vivent les données et de la façon dont leurs copies restent d'accord">Données</a>
+
+En [event sourcing](#event-sourcing), une **projection** (une vue de lecture, comme le solde des comptes) se reconstruit en rejouant tous les événements. Je reconstruis la vue des factures après un bug : elle doit redonner exactement ce qu'elle donnait, à la correction près. Deux choses l'en empêchent : une projection qui lit l'heure actuelle, et une projection qui déclenche des effets (envoyer un e-mail) pendant le rejeu.
+
+``` { .python .ex-bad title="À éviter" }
+# À éviter : la vue dépend du jour du rejeu, et le rejeu renvoie tous les e-mails
+def on_invoice_issued(view, event):
+    view[event["invoice_id"]] = {"due": event["due_date"],
+                                 "overdue": datetime.now().date() > event["due_date"]}
+    send_email(event["customer_email"], "Votre facture")
+```
+
+``` { .python .ex-good title="Recommandé" }
+# Bien : la vue ne garde que ce que disent les événements, le retard se calcule à la lecture
+def on_invoice_issued(view, event):
+    view[event["invoice_id"]] = {"due": event["due_date"]}
+
+# Bien : l'heure arrive en paramètre au moment de la lecture
+def is_overdue(view, invoice_id, today):
+    return today > view[invoice_id]["due"]
+```
+
+L'e-mail part d'un composant séparé (un gestionnaire de réaction), qui retient le dernier événement traité et ne repart pas de zéro quand je reconstruis une vue. Quand un fait dépend du temps (« la facture est en retard »), il devient lui-même un événement (`InvoiceOverdue`), émis une fois par un traitement planifié, et le rejeu le relit au lieu de le recalculer.
+
+**Risques.** Une projection qui appelle un service externe (taux de change du jour, adresse du client) donne un autre résultat à chaque reconstruction : la valeur utile doit être copiée dans l'événement au moment où il se produit.
+
+:material-book-open-variant: Doc de référence : [Martin Fowler, « Event Sourcing »](https://martinfowler.com/eaaDev/EventSourcing.html) (2005, sections sur les rejeux et les interactions externes)
+{ .doc-ref }
+
+### Blockchain : exécuter le même contrat partout
+
+<a class="pill pill-scope pill-scope-system" href="#carte-des-echelles">Échelle · Système</a> <span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span> <a class="pill pill-nature pill-nature-know" href="../architecture/#comment-lire-cette-page" title="Une loi ou un phénomène qu'on ne choisit pas : le connaître évite de mauvaises décisions">À connaître</a>
+
+Sur Ethereum, chaque nœud du réseau exécute chaque transaction dans la machine virtuelle (EVM) et doit trouver le même état ; sinon les nœuds ne s'accordent plus sur la chaîne. C'est la réplication par machine à états poussée à l'extrême, entre machines qui ne se font pas confiance. D'où les contraintes d'un <span class="term" data-term="smart-contract">smart contract</span> : pas d'appel réseau (une donnée extérieure arrive par un « oracle » qui l'écrit dans une transaction), pas de vrai hasard, et pas de nombres à virgule flottante (Solidity déclare les nombres à virgule fixe « pas encore entièrement supportés » : les montants sont des entiers en plus petite unité).
+
+La conséquence surprenante pour un développeur : tout ce qui est déterministe est aussi **prévisible**. Un tirage au sort calculé depuis les données du bloc peut être calculé à l'avance, voire influencé par celui qui produit le bloc.
+
+``` { .solidity .ex-bad title="À éviter" }
+// À éviter : « hasard » tiré des données du bloc, que le producteur du bloc connaît et influence
+function pickWinner() external {
+    uint256 index = uint256(keccak256(abi.encodePacked(block.timestamp, block.prevrandao))) % players.length;
+    winner = players[index];
+}
+```
+
+Le hasard dont personne ne doit connaître la valeur à l'avance vient d'un schéma engagement puis révélation (commit-reveal) ou d'un service de hasard vérifiable (VRF, comme Chainlink VRF), qui livre un nombre accompagné d'une preuve que chaque nœud vérifie de la même façon.
+
+**Risques.** Je ne conçois pas un contrat qui manipule de l'argent sans audit externe : l'exécution est déterministe et publique, donc chaque faille est rejouable par n'importe qui. [À vérifier : les mécanismes de hasard évoluent, relire la documentation du réseau visé.]
+
+:material-book-open-variant: Doc de référence : [ethereum.org, Ethereum Virtual Machine (EVM)](https://ethereum.org/en/developers/docs/evm/) (consultée en novembre 2026) ; [Solidity, Types](https://docs.soliditylang.org/en/latest/types.html) (consultée en novembre 2026) ; [Chainlink, VRF](https://docs.chain.link/vrf) (consultée en novembre 2026)
+{ .doc-ref }
+
+| Je veux... | J'utilise... |
+|---|---|
+| garder trois copies identiques de mon service de stock pour survivre à une panne | réplication par machine à états via un outil de consensus, commandes avec valeurs décidées par le leader |
+| reproduire un bug de réplication qui arrive une fois par mois en production | simulation déterministe, ou Antithesis si le code n'a pas été écrit pour |
+| un processus de commande de trois jours qui survit aux redémarrages | workflow durable, sans `now()` ni hasard directs, appels externes en activités |
+| reconstruire une vue de factures après un bug sans renvoyer d'e-mails | projections pures, réactions séparées, faits liés au temps en événements |
+| tirer un gagnant sur une blockchain sans que personne puisse prévoir le résultat | commit-reveal ou VRF, jamais les données du bloc |
+
+!!! maturity "Mesurer la maturité"
+    | Niveau | Ce que j'observe dans l'équipe |
+    |---|---|
+    | N1 | l'équipe sait quels composants rejouent du code ou des commandes (réplicas, workflows, projections) et pourquoi ils doivent être déterministes |
+    | N2 | la règle est écrite pour chacun : pas de `now()` ni de hasard dans `apply`, dans un workflow ou dans une projection ; les valeurs voyagent dans la commande ou l'événement |
+    | N3 | la CI rejoue des historiques réels de workflows et reconstruit les projections, et compare les sommes de contrôle des réplicas sans intervention |
+    | N4 | l'équipe suit les erreurs de non-déterminisme au rejeu et les écarts entre réplicas, et durcit les règles (lint, bac à sable) là où ils apparaissent |
+
+    **Je mesure** : le nombre d'erreurs de non-déterminisme au rejeu par mois, lu dans le moteur de workflows ; le nombre d'écarts de somme de contrôle entre réplicas.
+
 ## Résilience
 
 Une dépendance lente est plus dangereuse qu'une dépendance en panne : les requêtes s'accumulent, occupent les threads et les connexions, et la lenteur se propage à tout ce qui appelle le service. On appelle ça une panne en cascade. Les mécanismes qui suivent s'empilent ; la référence classique est Michael Nygard, « Release It! » (2007, 2e édition en 2018).
@@ -2651,6 +2841,7 @@ Une solution d'architecture marche quand un chiffre bouge dans le bon sens sans 
 |---|---|---|---|
 | monolithe modulaire ou microservices ([Styles d'architecture](#styles-darchitecture)) | part des mises en production qui exigent de déployer plusieurs services ou modules ensemble | moins de 10 % sur un trimestre | sans objet : pas de contrat externe |
 | paiements idempotents ([Idempotence](#idempotence)) | nombre de paiements débités deux fois | 0 par mois, chaque doublon est traité comme un incident | aucun double débit non remboursé après 5 jours ouvrés (un double débit coûte un client et un litige bancaire) |
+| workflows durables et réplication par machine à états ([Déterminisme et rejeu](#determinisme-et-rejeu)) | erreurs de non-déterminisme au rejeu et écarts de somme de contrôle entre réplicas, par mois | 0 | sans objet : pas de contrat externe ; la disponibilité promise au client couvre la panne qui en résulte |
 | appels protégés par timeout, retry et disjoncteur ([Résilience](#resilience)) | part des requêtes de `my-api` servies sans erreur 5xx en moins de 800 ms | 99,9 % sur 30 jours glissants | 99,5 % par mois, avec un avoir en dessous (plus lâche pour garder une marge avant la pénalité) |
 | service réparti sur trois zones ([Zones et régions](#zones-et-regions)) | disponibilité mesurée de l'extérieur par une sonde | 99,95 % par mois, environ 22 min d'arrêt | 99,9 % par mois, environ 43 min |
 | reprise après sinistre ([RTO et RPO](#rto-et-rpo)) | RTO et RPO réels mesurés en exercice de reprise | RTO de 1 h et RPO de 5 min, vérifiés à chaque exercice trimestriel | RTO de 4 h et RPO de 1 h, écrits au contrat |
@@ -2679,6 +2870,7 @@ Une solution d'architecture marche quand un chiffre bouge dans le bon sens sans 
 
 Les questions typiques :
 
+- « Pourquoi le code d'un workflow Temporal doit-il être déterministe ? », « Comment des réplicas restent-ils identiques ? » Pour répondre : le moteur ou le réplica rejoue le code ou le journal, donc l'heure, le hasard et les appels externes doivent venir de la commande, de l'événement ou du moteur, pas du code lui-même ([Déterminisme et rejeu](#determinisme-et-rejeu)).
 - « Monolithe ou microservices pour un nouveau produit ? », « Qu'est-ce qu'un monolithe distribué ? » Pour répondre : je pars du nombre d'équipes et de la stabilité des frontières métier ([Quel style choisir](#quel-style-choisir)).
 - « Explique le théorème CAP », « Cohérence forte ou à terme pour un solde bancaire, et pour un compteur de likes ? » Pour répondre : je rappelle que le choix ne se pose que pendant une coupure réseau, puis je compare les deux cas ([CAP et PACELC](#cap-et-pacelc)), et [Le théorème CAP](textes-fondateurs.md#brewer-2000-puis-gilbert-et-lynch-2002-le-theoreme-cap).
 - « Comment garder des données cohérentes entre deux services sans transaction distribuée ? », « Comment publier un événement sans le perdre si la base a écrit ? » Pour répondre : je décris une saga avec ses compensations, puis l'outbox ([Saga orchestrée ou chorégraphiée](#saga-orchestree-ou-choregraphiee), [Outbox](#outbox)).
@@ -2709,6 +2901,7 @@ Les questions par métier, avec des réponses plus détaillées et des exercices
 
 | Situation | J'utilise |
 |---|---|
+| mon processus de commande dure trois jours et doit survivre aux redémarrages | workflow durable, code déterministe, appels externes en activités ([Workflows durables](#workflows-durables)) |
 | je lance un nouveau produit avec une ou deux équipes, et je ne sais pas encore où couper | monolithe modulaire, frontières vérifiées en CI |
 | plusieurs équipes se bloquent sur un même déploiement : une seule mise en production par semaine, et une équipe qui casse le build bloque les autres | découpage par contexte borné, puis services |
 | mes services sont séparés, mais je dois toujours les déployer ensemble parce qu'ils partagent une base ou s'appellent en chaîne | revoir les frontières : c'est un monolithe distribué |
@@ -2733,6 +2926,16 @@ Les questions par métier, avec des réponses plus détaillées et des exercices
 
 ## Sources
 
+- [Diego Ongaro et John Ousterhout, In Search of an Understandable Consensus Algorithm (2014)](https://raft.github.io/raft.pdf)
+- Fred B. Schneider, « Implementing fault-tolerant services using the state machine approach: a tutorial », ACM Computing Surveys (1990)
+- [FoundationDB, Simulation and Testing (consultée en novembre 2026)](https://apple.github.io/foundationdb/testing.html)
+- [Will Wilson, Testing Distributed Systems w/ Deterministic Simulation (Strange Loop, 2014)](https://www.youtube.com/watch?v=4fFDFbi3toc)
+- [TigerBeetle, Documentation (consultée en novembre 2026)](https://docs.tigerbeetle.com/)
+- [Antithesis (consultée en novembre 2026)](https://antithesis.com/)
+- [Temporal, Python SDK, Workflow basics (consultée en novembre 2026)](https://docs.temporal.io/develop/python/workflows/basics)
+- [Microsoft, Orchestrator function code constraints (consultée en novembre 2026)](https://learn.microsoft.com/en-us/azure/azure-functions/durable/durable-functions-code-constraints)
+- [ethereum.org, Ethereum Virtual Machine (consultée en novembre 2026)](https://ethereum.org/en/developers/docs/evm/)
+- [Chainlink, VRF (consultée en novembre 2026)](https://docs.chain.link/vrf)
 - Len Bass, Paul Clements et Rick Kazman, « Software Architecture in Practice », 4e édition (2021)
 - Eric Evans, « Domain-Driven Design » (2003)
 - [Melvin Conway, « How Do Committees Invent? » (1968)](https://www.melconway.com/Home/Committees_Paper.html)

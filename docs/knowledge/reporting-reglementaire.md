@@ -315,12 +315,86 @@ S'ajoutent les contrôles de format et de cohérence (une date de fin après la 
 
     **Je mesure** : la part des anomalies trouvées par nos contrôles plutôt que par le référentiel ou le régulateur, lue dans l'outil de suivi ; le taux de faux positifs par contrôle.
 
+## Calculs exacts et rapports rejouables
+
+Un rapport réglementaire est déterministe deux fois : chaque montant doit être **exact** au centime selon une règle d'arrondi écrite, et un rapport envoyé il y a un an doit pouvoir être **recalculé à l'identique** quand un auditeur le demande. Le socle (graine, horloge, ordre) est dans [Déterminisme](determinisme.md) ; voici ce qui est propre aux chiffres réglementaires.
+
+### Montants exacts : décimaux et règle d'arrondi
+
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
+
+Je calcule le montant notionnel d'une position en flottants : `0.1 + 0.2` vaut `0.30000000000000004`, et une somme de milliers de transactions finit par s'écarter d'un centime de la valeur que calcule la contrepartie. Les deux rapports ne se rapprochent plus, et le rapprochement du référentiel central signale un écart. Un nombre à virgule flottante est stocké en base 2 : la plupart des montants décimaux n'ont pas de représentation exacte. Un <span class="term" data-term="decimal-arithmetic">nombre décimal</span> (type `Decimal` en Python, `BigDecimal` en Java, `NUMERIC` en SQL) stocke le montant en base 10, exactement comme il est écrit.
+
+``` { .python .ex-bad title="À éviter" }
+# À éviter : flottants et arrondi implicite, 2.675 devient 2.67 parce que 2.675 n'existe pas en base 2
+fee = 2.675
+print(round(fee, 2))  # 2.67
+```
+
+``` { .python .ex-good title="Recommandé" }
+# Bien : montant en décimal construit depuis une chaîne, règle d'arrondi nommée et appliquée une seule fois
+from decimal import Decimal, ROUND_HALF_UP
+
+CENT = Decimal("0.01")
+fee = Decimal("2.675")
+print(fee.quantize(CENT, rounding=ROUND_HALF_UP))  # 2.68
+```
+
+La règle d'arrondi n'est pas un détail technique : arrondi « au plus proche, moitié vers le haut » (`ROUND_HALF_UP`) ou « moitié vers le pair », dit arrondi du banquier (`ROUND_HALF_EVEN`, qui donne `2.66` pour `2.665`), et le moment où j'arrondis (chaque ligne puis la somme, ou la somme seulement) changent le total. Je prends la règle dans le texte du régime ou de la spécification de validation, je l'écris dans le code sous un nom explicite, et je la teste sur ses valeurs limites.
+
+**Risques.** Un `Decimal(2.675)` construit depuis un flottant garde l'erreur du flottant : je construis toujours depuis une chaîne ou un entier. Une conversion en flottant cachée (une bibliothèque de dataframes, un export JSON) réintroduit l'écart : je teste le montant à la sortie du fichier, pas seulement dans le calcul.
+
+:material-book-open-variant: Doc de référence : [Python, decimal, Decimal fixed-point and floating-point arithmetic](https://docs.python.org/3/library/decimal.html) (consultée en novembre 2026)
+{ .doc-ref }
+
+### Recalculer un rapport passé à l'identique
+
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
+
+Un auditeur me demande en novembre de justifier le rapport du 31 mars, envoyé le 1er avril. Si je relance le calcul aujourd'hui, il lit les référentiels d'aujourd'hui : un LEI a changé de statut en juin, un taux de change a été corrigé en mai. Le total ne correspond plus au fichier envoyé, et je ne peux plus prouver d'où il venait. Le recalcul demande deux dates : la date **à laquelle** les faits s'appliquent (le 31 mars) et la date **à laquelle** je les connaissais (le 1er avril). C'est le modèle <span class="term" data-term="bitemporal-data">bitemporel</span>.
+
+``` { .sql .ex-bad title="À éviter" }
+-- À éviter : le référentiel d'aujourd'hui, le recalcul du rapport de mars change avec le temps
+SELECT t.uti, t.notional, c.lei_status
+FROM trades t JOIN counterparties c ON c.lei = t.counterparty_lei
+WHERE t.trade_date <= DATE '2026-03-31';
+```
+
+``` { .sql .ex-good title="Recommandé" }
+-- Bien : la version du référentiel valable le 31 mars, telle qu'elle était connue à l'envoi du 1er avril
+SELECT t.uti, t.notional, c.lei_status
+FROM trades t JOIN counterparties_history c
+  ON c.lei = t.counterparty_lei
+ AND c.valid_from <= DATE '2026-03-31' AND DATE '2026-03-31' < c.valid_to
+ AND c.recorded_at <= TIMESTAMP '2026-04-01 06:00:00'
+ AND (c.superseded_at IS NULL OR c.superseded_at > TIMESTAMP '2026-04-01 06:00:00')
+WHERE t.trade_date <= DATE '2026-03-31';
+```
+
+Avec chaque rapport envoyé, je garde aussi la version du code qui l'a produit et une empreinte (SHA-256) du fichier. Le fichier lui-même est généré de façon déterministe : lignes triées sur une clé unique (l'UTI), format des nombres et des dates fixé, aucune heure de génération dans le contenu. Le recalcul est validé quand il redonne la même empreinte.
+
+**Quand.** Tout rapport qu'un régulateur ou un auditeur peut demander de justifier, et toute correction d'un rapport passé. **Pourquoi.** Je peux prouver d'où vient chaque chiffre déclaré, et une correction ultérieure se calcule sur la bonne base. **Risques.** L'historique bitemporel coûte en stockage et complique chaque requête : je le réserve aux référentiels qui entrent dans un rapport, et je cache la complexité dans des vues « au » (as-of) testées.
+
+:material-book-open-variant: Doc de référence : [Martin Fowler, Bitemporal History](https://martinfowler.com/articles/bitemporal-history.html) (2021) ; [Comité de Bâle, BCBS 239, Principles for effective risk data aggregation and risk reporting](https://www.bis.org/publ/bcbs239.htm) (janvier 2013)
+{ .doc-ref }
+
+!!! maturity "Mesurer la maturité"
+    | Niveau | Ce que j'observe dans l'équipe |
+    |---|---|
+    | N1 | les montants sont en décimaux et la règle d'arrondi est connue, mais un rapport passé se recalcule à la main, sans garantie |
+    | N2 | la règle d'arrondi est écrite dans le code et testée ; les référentiels utilisés dans les rapports sont historisés ; chaque rapport envoyé garde sa version de code et son empreinte |
+    | N3 | un job recalcule régulièrement un échantillon de rapports passés et compare l'empreinte au fichier envoyé, sans intervention |
+    | N4 | l'équipe suit les écarts d'arrondi signalés par les contreparties ou le référentiel central et les recalculs qui ne redonnent pas la même empreinte, et vise zéro |
+
+    **Je mesure** : la part des rapports passés dont le recalcul redonne la même empreinte, lue dans le job de contrôle ; le nombre d'écarts d'arrondi au rapprochement, par mois.
+
 ## Mesurer le succès
 
 Je sais que le dispositif marche quand les erreurs sont trouvées par nous, tôt, et corrigées à la source. Avant de changer quelque chose (un nouveau contrôle, une correction de mapping), je note une **base** sur un mois : par exemple le taux d'acceptation du premier coup et le nombre d'anomalies trouvées par le référentiel plutôt que par nos contrôles. Je reprends **la même mesure** le mois suivant. La **métrique garde-fou** est le taux de faux positifs : un contrôle qui trouve plus d'anomalies en criant au loup tous les jours n'est pas un progrès.
 
 | Solution | Indicateur de succès (SLI) | SLO probable | SLA probable |
 |---|---|---|---|
+| montants exacts et rapports rejouables ([Calculs exacts et rapports rejouables](#calculs-exacts-et-rapports-rejouables)) | part des rapports passés dont le recalcul redonne la même empreinte | 100 % sur l'échantillon contrôlé | sans objet entre la banque et le régulateur : l'obligation est réglementaire, pas contractuelle |
 | contrôles avant envoi | part des déclarations acceptées du premier coup | au moins 99,5 % [À prendre avec précaution : valeur d'exemple, selon le régime et le volume] | sans objet : l'obligation vient de la loi, pas d'un contrat |
 | contrôle de complétude | part des transactions éligibles déclarées et acceptées en T+1 | au moins 99,9 % [À prendre avec précaution : valeur d'exemple] | sans objet : pas de contrat externe |
 | traitement des NACK | part des rejets corrigés et renvoyés dans le délai | au moins 95 % [À prendre avec précaution : valeur d'exemple] | sans objet : pas de contrat externe |
@@ -344,6 +418,7 @@ Je sais que le dispositif marche quand les erreurs sont trouvées par nous, tôt
 
 Les questions typiques :
 
+- « Un auditeur te demande de justifier un rapport envoyé il y a six mois : que fais-tu ? » Pour répondre : je recalcule avec les référentiels tels qu'ils étaient connus à la date d'envoi (bitemporel), avec la version du code de l'époque, et je compare l'empreinte au fichier envoyé ; les montants sont en décimaux avec une règle d'arrondi écrite ([Calculs exacts et rapports rejouables](#calculs-exacts-et-rapports-rejouables)).
 - « Pourquoi les banques doivent-elles déclarer leurs transactions ? » Pour répondre : la crise de 2008, le G20 de 2009, ce que le régulateur fait des données (risque, abus de marché, statistiques) ([Pourquoi ces rapports existent](#pourquoi-ces-rapports-existent)).
 - « Quelle différence entre EMIR et MiFIR ? », « Qu'est-ce que SFTR, MMSR ? » Pour répondre : quoi, à qui, quel délai, double ou simple déclaration, flux ou contrat vivant ([Les principaux régimes](#les-principaux-regimes)).
 - « Qu'est-ce qu'un LEI, un UTI ? Pourquoi une déclaration est-elle rejetée ? » Pour répondre : je définis chaque identifiant, je cite les rejets les plus fréquents et le contrôle de clé MOD 97-10 ([Les identifiants](#les-identifiants-qui-font-tomber-les-rapports)).
@@ -359,6 +434,7 @@ Les questions par métier, avec des réponses plus détaillées et des exercices
 
 | Situation | J'utilise |
 |---|---|
+| un auditeur demande de recalculer le rapport du 31 mars, et les référentiels ont changé depuis | requête bitemporelle, version du code et empreinte gardées avec chaque rapport |
 | je reçois 37 NACK ce matin et je veux savoir lesquels traiter avant la fin du délai | le code d'erreur de chaque rejet, puis la grille de qualification |
 | un contrôle signale des notionnels étranges sur une partie des swaps | la chaîne du rapport, étape par étape, sur une transaction en erreur |
 | je dois prouver que tout ce qui devait être déclaré l'a été | un contrôle de complétude qui part de la source |
@@ -379,3 +455,6 @@ Les questions par métier, avec des réponses plus détaillées et des exercices
 - [FCA, Transaction reporting (consultée en novembre 2026)](https://www.fca.org.uk/markets/transaction-reporting)
 - [Comité de Bâle, BCBS 239, Principles for effective risk data aggregation and risk reporting (janvier 2013)](https://www.bis.org/publ/bcbs239.htm)
 - [GLEIF, Introducing the Legal Entity Identifier (consultée en novembre 2026)](https://www.gleif.org/en/about-lei/introducing-the-legal-entity-identifier-lei)
+- [Python, decimal (consultée en novembre 2026)](https://docs.python.org/3/library/decimal.html)
+- [Martin Fowler, Bitemporal History (2021)](https://martinfowler.com/articles/bitemporal-history.html)
+

@@ -181,7 +181,7 @@ In a QA interview, many questions really mean "tell me about the most interestin
 - A `sleep` or automatic retries hide the problem, and sometimes a real bug.
 - For a slow suite, I split it into <span class="term" data-term="test-shard">shards</span> by account and by tag, I prepare the state through the API, and I push down the checks that have nothing to do in E2E.
 
-**Read next**: [Strategy for a flaky test](../../knowledge/qualite.md#strategy-for-a-flaky-test), [Causes of flakiness that are not test bugs](../../knowledge/qualite.md#causes-of-flakiness-that-are-not-test-bugs), [Diagnostic tools](../../knowledge/qualite.md#diagnostic-tools-what-they-really-show), [Parallelizing without breaking](../../knowledge/qualite.md#parallelising-without-breaking-things), [Quarantining without blocking](../../knowledge/qualite.md#quarantining-without-blocking)
+**Read next**: [Strategy for a flaky test](../../knowledge/qualite.md#strategy-for-a-flaky-test), [Causes of flakiness that are not test bugs](../../knowledge/qualite.md#causes-of-flakiness-that-are-not-test-bugs), [Diagnostic tools](../../knowledge/qualite.md#diagnostic-tools-what-they-really-show), [Parallelizing without breaking](../../knowledge/qualite.md#parallelising-without-breaking-things), [Quarantining without blocking](../../knowledge/qualite.md#quarantining-without-blocking), [The map of non-determinism sources](../../knowledge/determinisme.md#the-map-of-sources), [Log the seed](../../knowledge/determinisme.md#log-the-seed-to-replay-a-failure)
 
 ## API, contract and performance tests
 
@@ -364,9 +364,10 @@ In a QA interview, many questions really mean "tell me about the most interestin
 
 - I do not compare exact text: I check properties (format, fields present, expected refusal), I measure a pass rate over several runs, and I keep an evaluation set replayed on each prompt or model change.
 - Temperature 0 does not make the model deterministic: I put determinism in the code around the model.
+- For an agent skill, I test the deterministic part on every MR (the `SKILL.md` header, the scripts, the code that reads the response, on recorded responses), and measure the rest with an eval of N runs, as pass@k or pass^k depending on the need.
 - For the AI Act, I place the use in the four risk levels and I separate provider and deployer: a coding assistant is usually not a high-risk system.
 
-**Read next**: [Testing an agent-based system](../../knowledge/ia-capacites.md#testing-an-agent-based-system), [What it changes for a dev and QA team](../../knowledge/ia-entreprise.md#what-it-changes-for-a-dev-and-qa-team)
+**Read next**: [Testing an agent-based system](../../knowledge/ia-capacites.md#testing-an-agent-based-system), [Testing a skill](../../knowledge/ia-capacites.md#testing-a-skill), [What it changes for a dev and QA team](../../knowledge/ia-entreprise.md#what-it-changes-for-a-dev-and-qa-team)
 
 ### "How do you keep up to date on test tools? Which book made an impression on you?"
 

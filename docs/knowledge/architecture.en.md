@@ -1112,6 +1112,196 @@ Rewriting the log breaks what makes event sourcing worth it: the auditor can no 
 
     **I measure**: the age of the oldest unpublished outbox message, read with a query on the table; the share of sagas ending in a compensation, read in the orchestrator or the events.
 
+## Determinism and replay
+
+Several techniques on this page rest on the same promise: **replaying the same inputs in the same order gives the same state again**. Replication, durable workflows, event sourcing and blockchains all depend on it. The core (seed, injected clock, order) is in [Determinism](determinisme.md); here, I look at what the promise requires when several machines or several replays are involved.
+
+### State machine replication
+
+<a class="pill pill-scope pill-scope-system" href="#map-of-scales">Scale · System</a> <span class="pill pill-status pill-status-ok" title="Still valid, checked November 2026">Current · 11/2026</span> <a class="pill pill-nature pill-nature-know" href="../architecture/#how-to-read-this-page" title="A law or a phenomenon nobody chooses: knowing it prevents bad decisions">Know</a> <a class="pill pill-topic pill-topic-data" href="../architecture/#how-to-read-this-page" title="About where the data lives and how its copies stay in agreement">Data</a>
+
+My stock service runs on three servers to survive a failure. For all three to have the same stock, I do not copy the state: I copy the **commands** ("reserve 2 units of item A1"), in the same order, and every server applies them. This is <span class="term" data-term="state-machine-replication">state machine replication</span> (described by Fred Schneider in 1990), the principle under Raft, etcd or ZooKeeper: consensus decides the **order** of the log, and every replica applies the log.
+
+The condition is strict: applying a command must be deterministic. If applying reads the clock or draws a number, each replica gets another value, and the copies diverge with no visible error until the failover.
+
+``` { .python .ex-bad title="Avoid" }
+# Avoid: each replica draws its own code and reads its own clock
+def apply(state, command):
+    if command["type"] == "create_voucher":
+        state.vouchers[command["order_id"]] = {
+            "code": secrets.token_hex(4),
+            "created_at": datetime.now(timezone.utc),
+        }
+```
+
+``` { .python .ex-good title="Recommended" }
+# Good: the leader decides the values once, they travel inside the command
+def propose_create_voucher(order_id: str) -> dict:
+    return {"type": "create_voucher", "order_id": order_id,
+            "code": secrets.token_hex(4), "created_at": datetime.now(timezone.utc).isoformat()}
+
+# Good: applying the command no longer reads anything from the outside world
+def apply(state, command):
+    if command["type"] == "create_voucher":
+        state.vouchers[command["order_id"]] = {
+            "code": command["code"], "created_at": command["created_at"],
+        }
+```
+
+The same rule explains why MySQL statement-based replication flags functions such as `UUID()` or `SYSDATE()` as unsafe: replayed on the replica, they do not give the same value. Row-based replication copies the result and avoids the problem.
+
+**When.** I almost never write it myself: I use it through etcd, ZooKeeper, a replicated database or a Raft library. I need to know it when I write the function the replicas apply, or when I choose a replication mode. **Why.** Copying commands costs less than copying state, and the log also serves as history. **Risks.** A single source of variation in `apply` (clock, randomness, a `set`'s order, a different code version between two replicas during a deployment) and the copies diverge. I periodically compare a checksum of the state across replicas to see it before the failover.
+
+:material-book-open-variant: Reference docs: [Diego Ongaro and John Ousterhout, In Search of an Understandable Consensus Algorithm (Raft)](https://raft.github.io/raft.pdf) (USENIX ATC, 2014); Fred B. Schneider, "Implementing fault-tolerant services using the state machine approach: a tutorial", ACM Computing Surveys (1990)
+{ .doc-ref }
+
+### Deterministic simulation of distributed systems
+
+<a class="pill pill-scope pill-scope-system" href="#map-of-scales">Scale · System</a> <span class="pill pill-status pill-status-ok" title="Still valid, checked November 2026">Current · 11/2026</span> <a class="pill pill-nature pill-nature-decide" href="../architecture/#how-to-read-this-page" title="A choice the team or the architects must make, then record in an ADR">Decide</a>
+
+My system has three servers that replicate. The bug only shows up if server 2 restarts while a message from server 1 is in flight: it happens once a month in production, never in tests. <span class="term" data-term="deterministic-simulation-testing">Deterministic simulation testing</span> (DST) runs the whole system in **a single process**, on a simulated clock, with a simulated network and disks, all driven by **one seed**. A program runs thousands of seeds, injects faults (lost message, slow disk, restart), and when a seed breaks an invariant, it replays the bug identically, as many times as needed.
+
+```mermaid
+flowchart LR
+  G["seed 48213"] --> SIM["simulator<br/>simulated clock, network, disks"]
+  SIM --> N1["server 1"]
+  SIM --> N2["server 2"]
+  SIM --> N3["server 3"]
+  SIM --> F["injected faults<br/>lost message, restart"]
+  N1 --> INV{"invariant holds?<br/>no lost write"}
+  N2 --> INV
+  N3 --> INV
+  INV -- "no" --> REP["replay seed 48213<br/>step by step, in the debugger"]
+```
+
+FoundationDB popularized the approach (Will Wilson's talk at Strange Loop, 2014); TigerBeetle uses it for its database, and Antithesis sells it as a service for software that was not written for it.
+
+*Antithesis: complements unit tests and load tests; partly competes with Jepsen*
+{ .tool-rel }
+
+!!! noob "As noob"
+    It is a flight simulator for my system: I can trigger an engine failure exactly at second 312, and replay it a hundred times to understand it, instead of waiting for it to happen by chance in flight. Limit: the simulator only finds the failures it knows how to simulate. The takeaway: **one seed drives everything, so every bug found can be replayed.**
+
+**When.** Databases, consensus systems, payment engines: where a rare bug is very expensive. **Why.** Years of rare failures in a few hours of compute, and every bug replays. **How.** The code must go through interfaces for time, network, disk and threads, from its design onwards: that is the price. **Risks.** Adding DST to existing code means replacing all these inputs; and a simulator that is too kind (no duplicated messages, for example) gives false confidence.
+
+:material-book-open-variant: Reference docs: [FoundationDB, Simulation and Testing](https://apple.github.io/foundationdb/testing.html) (accessed November 2026); [Will Wilson, Testing Distributed Systems w/ Deterministic Simulation](https://www.youtube.com/watch?v=4fFDFbi3toc) (Strange Loop, 2014)
+{ .doc-ref }
+
+### Durable workflows
+
+<a class="pill pill-scope pill-scope-app" href="#map-of-scales">Scale · Application</a> <span class="pill pill-status pill-status-ok" title="Still valid, checked November 2026">Current · 11/2026</span> <a class="pill pill-nature pill-nature-decide" href="../architecture/#how-to-read-this-page" title="A choice the team or the architects must make, then record in an ADR">Decide</a>
+
+*Temporal: competes with Azure Durable Functions, AWS Step Functions; complements Kafka*
+{ .tool-rel }
+
+My order process lasts three days: payment, waiting for the warehouse, a reminder if the parcel has not left. A <span class="term" data-term="durable-execution">durable execution</span> engine such as Temporal or Azure Durable Functions makes it survive restarts by recording a history of every step. After a restart, it **replays the workflow code from the start**, reading the results already recorded instead of making the calls again. That replay assumes the workflow code makes exactly the same decisions as on the first run.
+
+``` { .python .ex-bad title="Avoid" }
+# Avoid: time and randomness read directly, the replay takes other decisions
+@workflow.defn
+class OrderWorkflow:
+    @workflow.run
+    async def run(self, order_id: str) -> str:
+        if datetime.now().hour >= 18:
+            await workflow.sleep(timedelta(hours=14))
+        coupon = f"THANKS-{random.randint(1000, 9999)}"
+        return coupon
+```
+
+``` { .python .ex-good title="Recommended" }
+# Good: time and randomness come from the engine, identical on every replay; external calls go through an activity
+@workflow.defn
+class OrderWorkflow:
+    @workflow.run
+    async def run(self, order_id: str) -> str:
+        if workflow.now().hour >= 18:
+            await workflow.sleep(timedelta(hours=14))
+        await workflow.execute_activity(notify_warehouse, order_id,
+                                        start_to_close_timeout=timedelta(minutes=5))
+        return f"THANKS-{workflow.random().randint(1000, 9999)}"
+```
+
+With the first code, a restart at 6:05 pm of a workflow started at 5:50 pm takes the other branch: the engine detects that the history no longer matches and the workflow stays stuck on a non-determinism error. Temporal's Python SDK provides `workflow.now()`, `workflow.random()` and `workflow.uuid4()`, and runs workflow code in a sandbox that rejects some of the forbidden calls. Network calls, the database and sending emails go into **activities**, whose result is recorded once.
+
+Changing the code of a running workflow raises the same problem: a workflow started with the old version must still replay. Temporal provides version markers for this (`workflow.patched("...")` in Python) that keep the old path for workflows already started.
+
+**When.** Long processes with waits and retries: orders, subscriptions, onboarding. **Why.** The code reads like a sequential program, and the engine handles retries, timers and restarts. **Risks.** A `datetime.now()` or a `set` iteration inside the workflow passes every test and breaks at the first restart in production: I replay production histories in CI with the SDK's replay tool (the "replayer") before every deployment.
+
+:material-book-open-variant: Reference docs: [Temporal, Python SDK, Workflow basics](https://docs.temporal.io/develop/python/workflows/basics) (accessed November 2026); [Microsoft, Orchestrator function code constraints](https://learn.microsoft.com/en-us/azure/azure-functions/durable/durable-functions-code-constraints) (accessed November 2026)
+{ .doc-ref }
+
+### Replaying events without surprises
+
+<a class="pill pill-scope pill-scope-app" href="#map-of-scales">Scale · Application</a> <span class="pill pill-status pill-status-ok" title="Still valid, checked November 2026">Current · 11/2026</span> <a class="pill pill-nature pill-nature-know" href="../architecture/#how-to-read-this-page" title="A law or a phenomenon nobody chooses: knowing it prevents bad decisions">Know</a> <a class="pill pill-topic pill-topic-data" href="../architecture/#how-to-read-this-page" title="About where the data lives and how its copies stay in agreement">Data</a>
+
+In [event sourcing](#event-sourcing), a **projection** (a read view, such as account balances) is rebuilt by replaying all events. I rebuild the invoice view after a bug: it must give exactly what it gave before, apart from the fix. Two things prevent that: a projection that reads the current time, and a projection that triggers effects (sending an email) during the replay.
+
+``` { .python .ex-bad title="Avoid" }
+# Avoid: the view depends on the day of the replay, and the replay resends every email
+def on_invoice_issued(view, event):
+    view[event["invoice_id"]] = {"due": event["due_date"],
+                                 "overdue": datetime.now().date() > event["due_date"]}
+    send_email(event["customer_email"], "Your invoice")
+```
+
+``` { .python .ex-good title="Recommended" }
+# Good: the view only keeps what the events say, lateness is computed at read time
+def on_invoice_issued(view, event):
+    view[event["invoice_id"]] = {"due": event["due_date"]}
+
+# Good: the time comes in as a parameter at read time
+def is_overdue(view, invoice_id, today):
+    return today > view[invoice_id]["due"]
+```
+
+The email is sent by a separate component (a reaction handler), which remembers the last event processed and does not start from zero when I rebuild a view. When a fact depends on time ("the invoice is overdue"), it becomes an event itself (`InvoiceOverdue`), emitted once by a scheduled job, and the replay reads it instead of recomputing it.
+
+**Risks.** A projection that calls an external service (today's exchange rate, the customer's address) gives another result on every rebuild: the useful value must be copied into the event when it happens.
+
+:material-book-open-variant: Reference docs: [Martin Fowler, "Event Sourcing"](https://martinfowler.com/eaaDev/EventSourcing.html) (2005, sections on replays and external interactions)
+{ .doc-ref }
+
+### Blockchain: running the same contract everywhere
+
+<a class="pill pill-scope pill-scope-system" href="#map-of-scales">Scale · System</a> <span class="pill pill-status pill-status-ok" title="Still valid, checked November 2026">Current · 11/2026</span> <a class="pill pill-nature pill-nature-know" href="../architecture/#how-to-read-this-page" title="A law or a phenomenon nobody chooses: knowing it prevents bad decisions">Know</a>
+
+On Ethereum, every node of the network runs every transaction in the virtual machine (EVM) and must find the same state; otherwise the nodes no longer agree on the chain. It is state machine replication pushed to the extreme, between machines that do not trust each other. Hence the constraints of a <span class="term" data-term="smart-contract">smart contract</span>: no network call (outside data arrives through an "oracle" that writes it into a transaction), no real randomness, and no floating-point numbers (Solidity says fixed-point numbers are "not fully supported yet": amounts are integers in the smallest unit).
+
+The surprising consequence for a developer: everything deterministic is also **predictable**. A draw computed from block data can be computed in advance, or even influenced by whoever produces the block.
+
+``` { .solidity .ex-bad title="Avoid" }
+// Avoid: "randomness" drawn from block data, which the block producer knows and influences
+function pickWinner() external {
+    uint256 index = uint256(keccak256(abi.encodePacked(block.timestamp, block.prevrandao))) % players.length;
+    winner = players[index];
+}
+```
+
+Randomness that nobody may know in advance comes from a commit-reveal scheme or from a verifiable randomness service (VRF, such as Chainlink VRF), which delivers a number with a proof that every node checks the same way.
+
+**Risks.** I do not design a contract that handles money without an external audit: execution is deterministic and public, so every flaw can be replayed by anyone. [To check: randomness mechanisms evolve, reread the target network's documentation.]
+
+:material-book-open-variant: Reference docs: [ethereum.org, Ethereum Virtual Machine (EVM)](https://ethereum.org/en/developers/docs/evm/) (accessed November 2026); [Solidity, Types](https://docs.soliditylang.org/en/latest/types.html) (accessed November 2026); [Chainlink, VRF](https://docs.chain.link/vrf) (accessed November 2026)
+{ .doc-ref }
+
+| I want... | I use... |
+|---|---|
+| to keep three identical copies of my stock service to survive a failure | state machine replication through a consensus tool, commands carrying the values the leader decided |
+| to reproduce a replication bug that happens once a month in production | deterministic simulation, or Antithesis if the code was not written for it |
+| a three-day order process that survives restarts | durable workflow, no direct `now()` or randomness, external calls as activities |
+| to rebuild an invoice view after a bug without resending emails | pure projections, separate reactions, time-related facts as events |
+| to draw a winner on a blockchain without anyone being able to predict it | commit-reveal or VRF, never block data |
+
+!!! maturity "Measuring maturity"
+    | Level | What I see in the team |
+    |---|---|
+    | N1 | the team knows which components replay code or commands (replicas, workflows, projections) and why they must be deterministic |
+    | N2 | the rule is written for each: no `now()` or randomness in `apply`, in a workflow or in a projection; values travel inside the command or the event |
+    | N3 | CI replays real workflow histories and rebuilds projections, and compares replica checksums with no intervention |
+    | N4 | the team tracks non-determinism errors on replay and differences between replicas, and hardens the rules (lint, sandbox) where they appear |
+
+    **I measure**: the number of non-determinism errors on replay per month, read in the workflow engine; the number of checksum differences between replicas.
+
 ## Resilience
 
 A slow dependency is more dangerous than a dead one: requests pile up, hold threads and connections, and the slowness spreads to everything that calls the service. That is called a cascading failure. The mechanisms below stack; the classic reference is Michael Nygard, "Release It!" (2007, 2nd edition in 2018).
@@ -2651,6 +2841,7 @@ An architecture solution works when a number moves the right way without another
 |---|---|---|---|
 | modular monolith or microservices ([Architecture styles](#architecture-styles)) | share of releases that require deploying several services or modules together | under 10% over a quarter | n/a: no external contract |
 | idempotent payments ([Idempotency](#idempotency)) | number of payments charged twice | 0 per month, each duplicate is handled as an incident | no double charge left unrefunded after 5 business days (a double charge costs a customer and a bank dispute) |
+| durable workflows and state machine replication ([Determinism and replay](#determinism-and-replay)) | non-determinism errors on replay and checksum differences between replicas, per month | 0 | n/a: no external contract; the availability promised to the customer covers the resulting outage |
 | calls protected by timeout, retry and circuit breaker ([Resilience](#resilience)) | share of `my-api` requests served without a 5xx error in under 800 ms | 99.9% over a rolling 30 days | 99.5% per month, with a credit below it (looser to keep a margin before the penalty) |
 | service spread over three zones ([Zones and regions](#zones-and-regions)) | availability measured from outside by a probe | 99.95% per month, about 22 min of downtime | 99.9% per month, about 43 min |
 | disaster recovery ([RTO and RPO](#rto-and-rpo)) | actual RTO and RPO measured in a recovery drill | 1 h RTO and 5 min RPO, checked at each quarterly drill | 4 h RTO and 1 h RPO, written in the contract |
@@ -2679,6 +2870,7 @@ An architecture solution works when a number moves the right way without another
 
 The typical questions:
 
+- "Why must a Temporal workflow's code be deterministic?", "How do replicas stay identical?" How I answer: the engine or the replica replays the code or the log, so time, randomness and external calls must come from the command, the event or the engine, not from the code itself ([Determinism and replay](#determinism-and-replay)).
 - "Monolith or microservices for a new product?", "What is a distributed monolith?" How I answer: I start from the number of teams and how stable the business boundaries are ([Which style to choose](#which-style-to-choose)).
 - "Explain the CAP theorem", "Strong or eventual consistency for a bank balance, and for a like counter?" How I answer: I recall that the choice only arises during a network partition, then compare the two cases ([CAP and PACELC](#cap-and-pacelc)), and [The CAP theorem](textes-fondateurs.md#brewer-2000-then-gilbert-and-lynch-2002-the-cap-theorem).
 - "How do you keep data consistent across two services without a distributed transaction?", "How do you publish an event without losing it once the database has written?" How I answer: I describe a saga with its compensations, then the outbox ([Orchestrated or choreographed saga](#orchestrated-or-choreographed-saga), [Outbox](#outbox)).
@@ -2709,6 +2901,7 @@ The questions by role, with more detailed answers and worked exercises: [Staff E
 
 | Situation | I use |
 |---|---|
+| my order process lasts three days and must survive restarts | durable workflow, deterministic code, external calls as activities ([Durable workflows](#durable-workflows)) |
 | I am starting a new product with one or two teams, and I do not know yet where to split | modular monolith, boundaries checked in CI |
 | several teams block each other on one deployment: one release a week, and a team that breaks the build blocks the others | split by bounded context, then services |
 | my services are separate, but I must always deploy them together because they share a database or call each other in chains | revisit the boundaries: it is a distributed monolith |
@@ -2733,6 +2926,16 @@ The questions by role, with more detailed answers and worked exercises: [Staff E
 
 ## Sources
 
+- [Diego Ongaro and John Ousterhout, In Search of an Understandable Consensus Algorithm (2014)](https://raft.github.io/raft.pdf)
+- Fred B. Schneider, "Implementing fault-tolerant services using the state machine approach: a tutorial", ACM Computing Surveys (1990)
+- [FoundationDB, Simulation and Testing (accessed November 2026)](https://apple.github.io/foundationdb/testing.html)
+- [Will Wilson, Testing Distributed Systems w/ Deterministic Simulation (Strange Loop, 2014)](https://www.youtube.com/watch?v=4fFDFbi3toc)
+- [TigerBeetle, Documentation (accessed November 2026)](https://docs.tigerbeetle.com/)
+- [Antithesis (accessed November 2026)](https://antithesis.com/)
+- [Temporal, Python SDK, Workflow basics (accessed November 2026)](https://docs.temporal.io/develop/python/workflows/basics)
+- [Microsoft, Orchestrator function code constraints (accessed November 2026)](https://learn.microsoft.com/en-us/azure/azure-functions/durable/durable-functions-code-constraints)
+- [ethereum.org, Ethereum Virtual Machine (accessed November 2026)](https://ethereum.org/en/developers/docs/evm/)
+- [Chainlink, VRF (accessed November 2026)](https://docs.chain.link/vrf)
 - Len Bass, Paul Clements and Rick Kazman, "Software Architecture in Practice", 4th edition (2021)
 - Eric Evans, "Domain-Driven Design" (2003)
 - [Melvin Conway, "How Do Committees Invent?" (1968)](https://www.melconway.com/Home/Committees_Paper.html)

@@ -136,6 +136,8 @@ Pièges :
 | [Lobsters](https://lobste.rs/) (depuis 2012, à vérifier) | agrégateur communautaire | plus technique et plus calme que Hacker News |
 | [Devoxx France](https://www.devoxx.fr/) (depuis 2012) | conférence, vidéos en ligne | les conférences de l'année, en français pour la plupart |
 | [GitHub Changelog](https://github.blog/changelog/) (date de création non indiquée) | journal des nouveautés | évolutions des outils de développement et de CI les plus utilisés |
+| [Gaffer On Games](https://gafferongames.com/) (Glenn Fiedler, articles depuis 2004) | blog | réseau des jeux, boucle à pas fixe, déterminisme et flottants : la référence citée partout ([Déterminisme dans le jeu vidéo](determinisme-jeu-video.md)) |
+| [Embedded.fm](https://embedded.fm/) (podcast, date de création à vérifier) et [The Embedded Muse](https://www.ganssle.com/) (Jack Ganssle, newsletter, date de création à vérifier) | podcast, newsletter | systèmes embarqués et temps réel, du matériel au logiciel ([Systèmes embarqués et temps réel](temps-reel.md)) |
 
 ## Workplace et IT interne
 

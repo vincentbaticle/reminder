@@ -694,12 +694,99 @@ The announced speed gains often range from "10 times faster" to much more [Take 
 
     **I measure**: LCP and INP at the 75th percentile of real users, read in the field measurement tool; compressed JavaScript weight per route, read in the bundler report in CI.
 
+## Deterministic rendering and hydration
+
+<a class="pill pill-scope pill-scope-code" href="../architecture/#map-of-scales">Scale · Code</a> <a class="pill pill-scope pill-scope-app" href="../architecture/#map-of-scales">Scale · Application</a>
+
+With server rendering ([SSR](#rendering-strategies)), a React component is rendered twice: once on the server to produce the HTML, then once in the browser, which must find exactly the same result to attach to it during <span class="term" data-term="hydration">hydration</span>. If the component reads the clock, draws a random number or formats a date in the machine's time zone, the two renders differ. The core (seed, clock, time zone) is in [Determinism](determinisme.md).
+
+### The same render on the server and in the browser
+
+<span class="pill pill-status pill-status-ok" title="Still valid, checked November 2026">Current · 11/2026</span>
+
+An order card shows "3 min ago" and a randomly drawn identifier to link the heading to the section. The server renders "3 min ago" and `card-0.41`, the browser renders one second later "4 min ago" and `card-0.87`. React reports a hydration error, throws away the server HTML for that part and redoes it: the page flickers, and the screen reader loses the link between the heading and the section.
+
+``` { .tsx .ex-bad title="Avoid" }
+// Avoid: the time and a random identifier computed during render, different on the server and in the browser
+export function OrderCard({ order }: { order: Order }) {
+  const id = `card-${Math.random()}`;
+  const minutes = Math.round((Date.now() - order.createdAt) / 60_000);
+  return (
+    <section aria-labelledby={id}>
+      <h2 id={id}>Order {order.number}</h2>
+      <p>{minutes} min ago</p>
+    </section>
+  );
+}
+```
+
+``` { .tsx .ex-good title="Recommended" }
+// Good: useId gives the same identifier on both sides, the date is formatted with a fixed time zone, the relative time arrives after hydration
+const DATE_FORMAT = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' });
+
+export function OrderCard({ order }: { order: Order }) {
+  const id = useId();
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => setNow(Date.now()), []);
+  const label = now === null
+    ? DATE_FORMAT.format(order.createdAt)
+    : `${Math.round((now - order.createdAt) / 60_000)} min ago`;
+  return (
+    <section aria-labelledby={id}>
+      <h2 id={id}>Order {order.number}</h2>
+      <p>{label}</p>
+    </section>
+  );
+}
+```
+
+The rules that follow:
+
+- a component's render is a pure function of its props and state: no `Date.now()`, `Math.random()`, `localStorage` or `window` during render;
+- what depends on the browser (current time, screen size, preferences) is read in a `useEffect`, after hydration;
+- an identifier for accessibility comes from `useId` (React 18, 2022);
+- a date shown on the first render is formatted with an explicit locale and time zone, otherwise the server in UTC and the browser in Paris write two different times;
+- `suppressHydrationWarning` is only for a text that really must differ, such as a timestamp, on a single element.
+
+React's strict mode (`StrictMode`) calls each component twice in development to reveal impure renders before production.
+
+To test it, I make E2E tests fail on any hydration error in the console:
+
+``` { .typescript .ex-good title="Recommended" }
+// Good: an E2E test fails if the page reports a hydration error
+test('the order list hydrates with no mismatch', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
+  await page.goto('/orders');
+  await expect(page.getByRole('heading', { name: /Order/ }).first()).toBeVisible();
+  expect(errors.filter(text => /hydrat/i.test(text))).toEqual([]);
+});
+```
+
+Run with a browser time zone different from the server's (`timezoneId: 'America/Los_Angeles'` in the Playwright configuration), this test also catches dates formatted without a time zone.
+
+**When.** Any SSR or statically generated application that hydrates: Next.js, Remix, Nuxt, Astro with islands. **Why.** Hydration with no mismatch keeps the benefit of server rendering; a mismatch loses it and sometimes breaks accessibility. **Risks.** Pushing everything into `useEffect` makes the content appear after hydration, so later, and shifts the layout: I keep a deterministic version (the absolute date) of the same size on the first render.
+
+:material-book-open-variant: Reference docs: [React, hydrateRoot](https://react.dev/reference/react-dom/client/hydrateRoot) (accessed November 2026); [React, useId](https://react.dev/reference/react/useId) (accessed November 2026); [React, Keeping Components Pure](https://react.dev/learn/keeping-components-pure) (accessed November 2026); [Next.js, Text content does not match server-rendered HTML](https://nextjs.org/docs/messages/react-hydration-error) (accessed November 2026)
+{ .doc-ref }
+
+!!! maturity "Measuring maturity"
+    | Level | What I see in the team |
+    |---|---|
+    | N1 | hydration errors are fixed when someone sees them in the console |
+    | N2 | `StrictMode` is on in development, identifiers come from `useId` and first-render dates have an explicit time zone |
+    | N3 | E2E tests fail on any hydration error, in a time zone different from the server's |
+    | N4 | hydration errors reported by production error tracking are counted per page, and the team aims for zero |
+
+    **I measure**: the number of hydration errors per day in production, read in the browser error tracking tool.
+
 ## Measuring success
 
 A front-end solution works when a number the user sees moves the right way without another one getting worse. Before changing anything, I record a baseline: LCP and INP at the 75th percentile of real users, JavaScript weight per route or build duration over the last four weeks, for example. After the change, I record the same measure, the same way, over a window of the same length, so I do not compare a week of sales with a quiet week. And I pick a guard metric that must not move: moving to micro front ends must not make pages heavier, changing bundler must not grow the bundle, an ISR page must not show a price older than the promised delay.
 
 | Solution or situation | Success indicator (SLI) | Likely SLO | Likely SLA |
 |---|---|---|---|
+| deterministic rendering ([Deterministic rendering and hydration](#deterministic-rendering-and-hydration)) | hydration errors per day in production | 0 | n/a: no external contract |
 | rendering strategy for public pages ([Rendering strategies](#rendering-strategies)) | LCP at the 75th percentile of real users | under 2.5 s, the Core Web Vitals "good" threshold | n/a: no external contract |
 | React cart interface ([React](#react-and-component-based-interfaces)) | INP at the 75th percentile of real users on cart pages | under 200 ms, the Core Web Vitals "good" threshold | n/a: no external contract |
 | PWA on mobile ([Web apps on mobile, PWA and iPhone](#web-apps-on-mobile-pwa-and-iphone)) | share of offline launches that show the last cart instead of an error page | 99% over a rolling 30 days | n/a: no external contract |
@@ -726,6 +813,7 @@ A front-end solution works when a number the user sees moves the right way witho
 
 The typical questions:
 
+- "What is a hydration error, and how do you avoid it?" How to answer: the server render and the browser's first render differ; I keep the render pure (no time or randomness), `useId` for identifiers, an explicit time zone for dates, and an E2E test that fails on the error ([Deterministic rendering and hydration](#deterministic-rendering-and-hydration)).
 - "Can a PWA replace a native app on iPhone?", "Why does this React component not update?" How I answer: I quote the iOS limits (WebKit mandatory, manual install, notifications since iOS 16.4) and the state changed without a new object ([Web apps on mobile, PWA and iPhone](#web-apps-on-mobile-pwa-and-iphone), [React](#react-and-component-based-interfaces)).
 - "When would you move to micro front ends?", "How do you avoid loading React three times?" How I answer: I start from the number of teams that wait for each other to ship, I split by domain, I compare the four ways to assemble, then I share React as a singleton with Module Federation ([Micro front ends](#micro-front-ends)).
 - "CSR, SSR, SSG or ISR for an online store?" How I answer: I sort the pages with three questions (indexed, personalized, how often it changes), I choose route by route, and I quote the trap of the personalized page cached by the CDN ([Rendering strategies](#rendering-strategies)).
@@ -739,6 +827,7 @@ What makes a good answer: it names the trade-off, what the choice brings, what i
 
 | Situation | I use |
 |---|---|
+| my server-rendered page flickers and the console reports a hydration error | pure render, `useId`, explicit time zone, browser reads in `useEffect` |
 | my cart shows the number of items in three places on the page, and they end up disagreeing after a few clicks | React (or Vue, Svelte), the screen described for a given state |
 | I must make my store usable on iPhone, with a home screen icon and the last cart offline | PWA, tested on a real iPhone |
 | several teams block each other on one front end: one shared release, a queue of merge requests | micro front ends split by domain, shell and versioned contract |
@@ -772,3 +861,6 @@ What makes a good answer: it names the trade-off, what the choice brings, what i
 - [React, "Quick Start" (version 19, accessed November 2026)](https://react.dev/learn)
 - [web.dev, "Learn PWA" (accessed November 2026)](https://web.dev/learn/pwa)
 - [WebKit, "Web Push for Web Apps on iOS and iPadOS" (2023)](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)
+- [React, hydrateRoot (accessed November 2026)](https://react.dev/reference/react-dom/client/hydrateRoot)
+- [React, Keeping Components Pure (accessed November 2026)](https://react.dev/learn/keeping-components-pure)
+

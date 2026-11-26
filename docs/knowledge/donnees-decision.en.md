@@ -1124,6 +1124,111 @@ The **parallel** phase (<span class="term" data-term="shadow-run">shadow run</sp
 
     **I measure**: the share of issues found by our checks rather than by a user or a regulator, from the tracking tool; the false positive rate per check over the month.
 
+## Reproducible computations
+
+<a class="pill pill-scope pill-scope-code" href="../architecture/#map-of-scales">Scale · Code</a> <a class="pill pill-scope pill-scope-app" href="../architecture/#map-of-scales">Scale · Application</a>
+
+A data figure is only worth something if I can recompute it: to compare two versions of a model, to explain a dashboard to an auditor, to rerun yesterday's processing after an outage. The core (seed, clock, order) is in [Determinism](determinisme.md); here is what is specific to computations on data.
+
+### Training a model reproducibly
+
+<span class="pill pill-status pill-status-ok" title="Still valid, checked November 2026">Current · 11/2026</span>
+
+I change an input variable of my sales forecasting model, and accuracy goes from 81% to 83%. If I rerun the training without changing anything and get 79%, then 82%, I do not know whether my change helped or whether it was chance. Training draws at random in several places: the split between training and test, weight initialization, batch order, the choice of algorithms on GPU.
+
+``` { .python .ex-bad title="Avoid" }
+# Avoid: no seed, the split and the initialization change on every run
+train, test = train_test_split(df)
+model = RandomForestRegressor().fit(train[X], train[y])
+```
+
+``` { .python .ex-good title="Recommended" }
+# Good: a seed passed explicitly to every step that draws at random, and recorded with the result
+SEED = 20261126
+train, test = train_test_split(df, random_state=SEED)
+model = RandomForestRegressor(random_state=SEED).fit(train[X], train[y])
+log_run(seed=SEED, data_version="sales@2026-11-25", score=model.score(test[X], test[y]))
+```
+
+With PyTorch, I also need to set `torch.manual_seed`, disable cuDNN's automatic algorithm choice (`torch.backends.cudnn.benchmark = False`), request `torch.use_deterministic_algorithms(True)` (an error flags each operation that has no deterministic version), and seed the processes that load batches (the `DataLoader`'s `worker_init_fn` and `generator`). PyTorch's documentation warns that identical results are guaranteed neither across PyTorch releases, nor between CPU and GPU, nor across platforms.
+
+Rather than a single training run with a fixed seed, I compare two versions over several seeds (5 or 10) and look at the spread: a 2-point gain that holds across all seeds is real, a gain that only shows on one seed is not.
+
+**When.** Any comparison between two models, and any model a regulator or an auditor may ask me to justify. **Why.** The measured difference comes from the change, not from chance; and a model in production can be rebuilt identically. **Risks.** Deterministic mode slows down GPU training; and the seed is not enough if the data changed in the meantime: I record the data version with the seed (a data versioning tool or the batch date).
+
+:material-book-open-variant: Reference docs: [PyTorch, Reproducibility](https://pytorch.org/docs/stable/notes/randomness.html) (accessed November 2026)
+{ .doc-ref }
+
+### Parallel computing and floating-point sums
+
+<span class="pill pill-status pill-status-ok" title="Still valid, checked November 2026">Current · 11/2026</span>
+
+The same sales total, computed on 8 or on 64 cores, does not give the same last digit. It is not an engine bug: with floating-point numbers, addition is not associative. Adding in another order gives another rounding, and parallel computing splits the sum differently depending on the number of machines.
+
+``` { .python .ex-ref title="Reference · Python" }
+# Example: the same list, two addition orders, two results
+from functools import reduce
+from operator import add
+
+print(reduce(add, [1e16, 1.0, -1e16]))   # 0.0: the 1.0 is absorbed by 1e16
+print(reduce(add, [1e16, -1e16, 1.0]))   # 1.0
+print(0.1 + 0.2 + 0.3 == 0.1 + (0.2 + 0.3))  # False
+```
+
+What changes with the computation order: sums distributed in Spark, MPI reductions in scientific computing, aggregates computed on GPU. The remedies, from cheapest to most expensive:
+
+- **compare with a tolerance** rather than strict equality, in tests as in checks (`math.isclose`, `pytest.approx`);
+- **fix the order**: sort before summing, or a fixed split that does not depend on the number of machines;
+- **sum more precisely**: `math.fsum` gives the exact sum rounded only once; since Python 3.12, `sum()` itself uses compensated summation on floats;
+- **do not use floats** for what must be exact: money amounts as decimals or integer cents (see [Exact computations and replayable reports](reporting-reglementaire.md#exact-computations-and-replayable-reports)).
+
+**When.** As soon as a floating-point result is compared between two runs, two environments or two engines. **Why.** A difference at the fifteenth digit is not a business error, but a strict equality test turns it into a false red, and a reconciliation check into a false alert. **Risks.** A tolerance that is too wide hides a real difference: I set it from the business precision (one cent, a thousandth of a degree), not at random.
+
+:material-book-open-variant: Reference docs: [Python, math.fsum](https://docs.python.org/3/library/math.html#math.fsum) (accessed November 2026); [David Goldberg, What Every Computer Scientist Should Know About Floating-Point Arithmetic](https://docs.oracle.com/cd/E19957-01/806-3568/ncg_goldberg.html) (ACM Computing Surveys, 1991)
+{ .doc-ref }
+
+### Replaying a data pipeline
+
+<span class="pill pill-status pill-status-ok" title="Still valid, checked November 2026">Current · 11/2026</span>
+
+The processing of November 25 sales crashed halfway. I rerun it: if the job appends rows instead of replacing the day's rows, November 25 counts part of the sales twice. And if it computes "yesterday" from the current time, rerunning on the 28th the job of the 25th processes the 27th. A replayable job produces the same result for the same logical date, however many times I rerun it.
+
+``` { .sql .ex-bad title="Avoid" }
+-- Avoid: the date comes from the clock, and a rerun appends the rows a second time
+INSERT INTO sales_daily
+SELECT CURRENT_DATE - 1 AS day, store_id, SUM(amount_cents)
+FROM sales WHERE sold_at::date = CURRENT_DATE - 1
+GROUP BY store_id;
+```
+
+``` { .sql .ex-good title="Recommended" }
+-- Good: the logical date is a parameter, and the day's partition is replaced entirely
+BEGIN;
+DELETE FROM sales_daily WHERE day = :run_date;
+INSERT INTO sales_daily
+SELECT :run_date AS day, store_id, SUM(amount_cents)
+FROM sales WHERE sold_at::date = :run_date
+GROUP BY store_id;
+COMMIT;
+```
+
+Orchestrators provide this logical date on every run (Airflow provides it as the run's data interval, so a backfill passes the right dates); warehouses offer the equivalent of partition replacement (`INSERT OVERWRITE`, `MERGE`). External sources read live (a "today's" exchange rate) break replayability: I copy the value used along with the batch.
+
+**Risks.** Replacing the partition also erases corrections made by hand in the table: every correction goes through the source or through a corrections table replayed with the rest.
+
+:material-book-open-variant: Reference docs: [Maxime Beauchemin, Functional Data Engineering: a modern paradigm for batch data processing](https://maximebeauchemin.medium.com/functional-data-engineering-a-modern-paradigm-for-batch-data-processing-2327ec32c42a) (2018); [Apache Airflow, Best practices](https://airflow.apache.org/docs/apache-airflow/stable/best-practices.html) (accessed November 2026)
+{ .doc-ref }
+
+!!! maturity "Measuring maturity"
+    | Level | What I see in the team |
+    |---|---|
+    | N1 | training seeds and batch dates are recorded by hand with the results |
+    | N2 | every training run records seed, data version and code version; every job takes a logical date as a parameter and replaces its partition |
+    | N3 | CI reruns a job twice on the same date and checks the table is identical; model comparisons run over several seeds automatically |
+    | N4 | the team tracks the number of reruns that changed an already published figure, and aims for zero |
+
+    **I measure**: the share of jobs whose two runs on the same date give an identical table, read in a CI test; the number of published figures changed by a rerun, per quarter.
+
 ## Costs and savings
 
 <a class="pill pill-scope pill-scope-infra" href="../architecture/#map-of-scales">Scale · Infrastructure</a> <a class="pill pill-scope pill-scope-enterprise" href="../architecture/#map-of-scales">Scale · Enterprise</a> <span class="pill pill-status pill-status-ok" title="Still valid, checked November 2026">Current · 11/2026</span>
@@ -1182,6 +1287,7 @@ I know the solutions on this page work when the numbers I decide on are correct,
 
 | Solution or situation | Success indicator (SLI) | Likely SLO | Likely SLA |
 |---|---|---|---|
+| reproducible training and replayable pipeline ([Reproducible computations](#reproducible-computations)) | share of jobs whose two runs on the same date give an identical table | 100% of published jobs | n/a: no external contract |
 | previous day's sales report computed by a nightly batch | share of days when the numbers are ready before 9:00 | 99% of working days, so at most two delays per quarter | 97% of days, if this report is provided to partner sellers, with a credit when missed; otherwise n/a: no external contract |
 | streaming alert on payment (short time to insight) | delay between the start of a payment outage and the alert | 95% of outages detected within 5 minutes, because every minute loses sales | n/a: no external contract (the SLA covers payment itself, not its detection) |
 | real-time fraud blocking | delay between payment and the stream's decision | 99% of decisions within 2 seconds, because beyond that the customer waits in front of the screen | 99% within 5 seconds, if a payment partner waits for this answer |
@@ -1217,6 +1323,7 @@ I know the solutions on this page work when the numbers I decide on are correct,
 
 The typical questions:
 
+- "How do you make sure a model is really better, or that a pipeline rerun does not change yesterday's figures?" How to answer: seed and data version recorded, comparison over several seeds; logical date as a parameter and partition replaced; a tolerance set from the business precision for floats ([Reproducible computations](#reproducible-computations)).
 - "How do you make decisions from data without getting fooled?", "Correlation or causation, how do you tell them apart?" How I answer: I write the question and the decision rule before looking, and I recall that only a controlled experiment proves an effect ([Deciding with data](#deciding-with-data)).
 - "How do you run an A/B test, and when can you conclude?", "What does p = 0.07 mean?" How I answer: I compute the sample size beforehand, I refuse to stop at the first good result, and I check whether the confidence interval contains 0 ([A/B testing](#ab-testing)).
 - "A/B test or canary, what is the difference?" How I answer: I tell apart the canary, which checks within hours that a version breaks nothing, and the A/B test, which measures over weeks whether it does better ([A/B testing](#ab-testing), [Progressive deployment](livraison.md#progressive-deployment) and [Testing a canary deployment](qualite.md#testing-a-canary-deployment)).
@@ -1236,6 +1343,7 @@ The questions by role, with more detailed answers and worked exercises: [Staff E
 
 | Situation | I use |
 |---|---|
+| I rerun yesterday's sales job after an outage and the figures must not move | logical date as a parameter, partition replaced in a transaction |
 | I must decide based on numbers, like whether to launch one-click payment | the question and the decision rule written before looking at the numbers |
 | I want to know within minutes that a journey is broken, like payment with a foreign card after a release | streaming metric + alert (short time to insight) |
 | leadership wants a monthly report, like the month's revenue | nightly batch |
@@ -1276,3 +1384,7 @@ The questions by role, with more detailed answers and worked exercises: [Staff E
 - [Streamlit documentation (publication date not given, to check)](https://docs.streamlit.io/)
 - [MLflow documentation (publication date not given, to check)](https://mlflow.org/docs/latest/)
 - D. Sculley et al., "Hidden Technical Debt in Machine Learning Systems", NeurIPS (2015)
+- [PyTorch, Reproducibility (accessed November 2026)](https://pytorch.org/docs/stable/notes/randomness.html)
+- [David Goldberg, What Every Computer Scientist Should Know About Floating-Point Arithmetic (1991)](https://docs.oracle.com/cd/E19957-01/806-3568/ncg_goldberg.html)
+- [Maxime Beauchemin, Functional Data Engineering (2018)](https://maximebeauchemin.medium.com/functional-data-engineering-a-modern-paradigm-for-batch-data-processing-2327ec32c42a)
+

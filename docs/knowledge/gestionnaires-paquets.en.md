@@ -613,6 +613,58 @@ Illustrative output. The SBOM is generated from the lockfile or the image (`syft
 
     **I measure**: the time between a public alert on a package and the "affected or not" answer for all services, read in the SBOMs; the size of the script allowlist.
 
+## Reproducible builds
+
+<a class="pill pill-scope pill-scope-code" href="../architecture/#map-of-scales">Scale · Code</a> <a class="pill pill-scope pill-scope-infra" href="../architecture/#map-of-scales">Scale · Infrastructure</a> <span class="pill pill-status pill-status-ok" title="Still valid, checked November 2026">Current · 11/2026</span>
+
+A lockfile guarantees that I install the same dependencies. It does not guarantee that the **binary** I publish is the same from one build to the next. A <span class="term" data-term="reproducible-build">reproducible build</span> gives a bit-for-bit identical artifact from the same sources, whatever the machine or the build time. That is what lets someone else rebuild my package and check that the published binary really comes from these sources, and not from a compromised build machine.
+
+I build the same archive twice, one minute apart, and the hashes differ:
+
+``` { .text .ex-illus title="Illustration" }
+build 1  sha256 3b1f...e07   my-api-1.4.0.tar.gz
+build 2  sha256 9ac2...41d   my-api-1.4.0.tar.gz
+
+diffoscope my-api-1.4.0.tar.gz (build 1) my-api-1.4.0.tar.gz (build 2)
+  file list order : build/b.js, build/a.js   |   build/a.js, build/b.js
+  mtime           : 2026-11-26 10:41:07      |   2026-11-26 10:42:13
+  gzip header     : timestamp 1795689667     |   timestamp 1795689733
+```
+
+The classic sources of difference: the build time written into the archive or the binary, the file order returned by the filesystem, the build folder path, the user, the locale, and a random identifier generated during the build.
+
+``` { .bash .ex-bad title="Avoid" }
+# Avoid: the archive keeps each file's time, the disk order and the compression time
+tar -czf my-api-1.4.0.tar.gz build
+```
+
+``` { .bash .ex-good title="Recommended" }
+# Good: the time comes from the last commit, files are sorted, owner and gzip header are neutral
+export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+tar --sort=name --mtime="@${SOURCE_DATE_EPOCH}" --owner=0 --group=0 --numeric-owner \
+    -cf my-api-1.4.0.tar build
+gzip -n my-api-1.4.0.tar
+```
+
+The `SOURCE_DATE_EPOCH` variable is a convention read by many tools (compilers, documentation generators, BuildKit for Docker images): they use it instead of the current time. GNU Tar sorts names with `--sort=name` since version 1.28, and `gzip -n` writes neither name nor time into the header.
+
+Going further, two tools build in a **hermetic** environment (no access to the network or to the machine's tools): Nix, where each package is described by the hash of all its inputs, and Bazel, which isolates each build step. To check, `diffoscope` shows the exact difference between two artifacts, and `reprotest` builds twice while varying the environment (time, locale, path) to find what leaks.
+
+**When.** Packages and images that others install: public libraries, base images, tools distributed internally; it is also a requirement of the higher SLSA levels. **Why.** A compromised build server shows up, since the independent rebuild does not give the same hash; and an identical artifact avoids needless redeployments. **Risks.** Reproducibility breaks silently when a tool is updated: without a CI job that builds twice and compares, I do not see it. It says nothing about the safety of the source code: a reproducible build of malicious code stays malicious.
+
+:material-book-open-variant: Reference docs: [Reproducible Builds, SOURCE_DATE_EPOCH](https://reproducible-builds.org/docs/source-date-epoch/) (accessed November 2026); [Reproducible Builds, Archive metadata](https://reproducible-builds.org/docs/archives/) (accessed November 2026); [Docker, Reproducible builds with GitHub Actions](https://docs.docker.com/build/ci/github-actions/reproducible-builds/) (accessed November 2026)
+{ .doc-ref }
+
+!!! maturity "Measuring maturity"
+    | Level | What I see in the team |
+    |---|---|
+    | N1 | the team knows whether two builds of the same sources give the same artifact, for at least one package |
+    | N2 | `SOURCE_DATE_EPOCH` is set in CI, archives are sorted, and the base image is pinned by digest |
+    | N3 | a CI job builds twice and blocks publication if the hashes differ |
+    | N4 | an independent rebuild (another machine, another team) checks the published artifacts, and every difference is treated as a security incident |
+
+    **I measure**: the share of published artifacts whose two builds give the same hash, read in the CI comparison job.
+
 ## Updating dependencies
 
 <a class="pill pill-scope pill-scope-app" href="../architecture/#map-of-scales">Scale · Application</a> <span class="pill pill-status pill-status-ok" title="Still valid, checked November 2026">Current · 11/2026</span>
@@ -667,6 +719,7 @@ I know my dependency management works when installs are fast, identical everywhe
 
 | Solution | Success indicator (SLI) | Likely SLO | Likely SLA |
 |---|---|---|---|
+| reproducible build ([Reproducible builds](#reproducible-builds)) | share of published artifacts whose two builds give the same hash | 100% of public packages | n/a: no external contract |
 | frozen lockfile in CI | share of red pipelines without a code or lockfile change | under 1% per month | not applicable: no external contract |
 | download cache in CI | duration of the install step | under 60 s in 95% of pipelines | not applicable: no external contract |
 | company registry as a mirror | share of pipelines blocked by a public registry outage | 0 per quarter | not applicable: no external contract |
@@ -692,6 +745,7 @@ I know my dependency management works when installs are fast, identical everywhe
 
 Typical questions:
 
+- "Is a lockfile enough for two builds to give the same binary?" How to answer: no, it pins dependencies, not the time, file order or path written into the artifact; I set `SOURCE_DATE_EPOCH`, sort archives and compare two builds in CI ([Reproducible builds](#reproducible-builds)).
 - "What is a lockfile for? Should it be committed?" How to answer: the manifest says what I accept, the lockfile what was picked; yes for an application, yes also for a library's CI, knowing its users do not read it ([Manifest and lockfile](#manifest-and-lockfile)).
 - "What is the difference between `npm install` and `npm ci`?" How to answer: `install` can rewrite the lockfile, `ci` installs it exactly and fails if it no longer matches ([Manifest and lockfile](#manifest-and-lockfile)).
 - "What do `^` and `~` mean? And SemVer?" How to answer: major, minor, patch, then the ranges, with the 0.x trap ([Versions and ranges](#versions-and-ranges)).
@@ -709,6 +763,7 @@ The questions by role, with more detailed answers and worked exercises: [Staff E
 
 | Situation | I use |
 |---|---|
+| I publish a library or an image others install, and want them to be able to check it really comes from my sources | reproducible build, `SOURCE_DATE_EPOCH`, double build compared in CI |
 | I start a Python project and want a lockfile, a virtual environment and the right Python version without three tools | uv |
 | my Python project needs non-Python libraries, like CUDA for a model or GDAL for maps | conda (or pixi), then pip or uv for the rest |
 | I start a JavaScript project alone, with no particular constraint | npm, already shipped with Node |
@@ -733,3 +788,7 @@ The questions by role, with more detailed answers and worked exercises: [Staff E
 - [Alex Birsan, Dependency Confusion (February 2021)](https://medium.com/@alex.birsan/dependency-confusion-4a5d60fec610)
 - [CycloneDX, SBOM specification (publication date not stated)](https://cyclonedx.org/specification/overview/)
 - [SLSA, build chain security levels (version 1.0, April 2023)](https://slsa.dev/spec/v1.0/)
+- [Reproducible Builds, SOURCE_DATE_EPOCH (accessed November 2026)](https://reproducible-builds.org/docs/source-date-epoch/)
+- [Reproducible Builds, Archive metadata (accessed November 2026)](https://reproducible-builds.org/docs/archives/)
+- [diffoscope (accessed November 2026)](https://diffoscope.org/)
+

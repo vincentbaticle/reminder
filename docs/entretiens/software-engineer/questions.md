@@ -142,7 +142,7 @@ Les sources citées dans les plans sont datées : les citer montre que je connai
 - J'attends un état, jamais un délai fixe.
 - Un <span class="term" data-term="flaky-test">test instable</span> est un bug : je le mets en quarantaine avec un ticket, puis je trouve si le test est faux ou s'il révèle une vraie course dans le code (principes FIRST, cités dans « Clean Code », 2008).
 
-**À relire** : [Test instable](../../knowledge/qualite.md#test-instable-flaky), [Stratégie face à un test instable](../../knowledge/qualite.md#strategie-face-a-un-test-instable), [Données de test](../../knowledge/conception-tests.md#donnees-de-test-builder-object-mother-isolation), [DAMP plutôt que DRY dans les tests](../../knowledge/conception-tests.md#damp-plutot-que-dry-dans-les-tests).
+**À relire** : [Test instable](../../knowledge/qualite.md#test-instable-flaky), [Stratégie face à un test instable](../../knowledge/qualite.md#strategie-face-a-un-test-instable), [Données de test](../../knowledge/conception-tests.md#donnees-de-test-builder-object-mother-isolation), [DAMP plutôt que DRY dans les tests](../../knowledge/conception-tests.md#damp-plutot-que-dry-dans-les-tests), [Pousser le non-déterminisme aux bords](../../knowledge/determinisme.md#pousser-le-non-determinisme-aux-bords), [Horloge injectée](../../knowledge/determinisme.md#horloge-injectee).
 
 ### « La couverture de code est-elle un bon indicateur ? 100 %, c'est suffisant ? »
 
@@ -158,6 +158,14 @@ Les sources citées dans les plans sont datées : les citer montre que je connai
 - Je teste aussi le message reçu deux fois et le message qui part en file des messages morts.
 
 **À relire** : [Tester l'asynchrone](../../knowledge/api-rest-async.md#tester-lasynchrone).
+
+### « Qu'est-ce qu'un code déterministe, et où est-ce indispensable ? »
+
+- Déterministe : les mêmes entrées donnent la même sortie ; l'heure, le hasard, l'ordre et le réseau arrivent en paramètres au lieu d'être lus par le cœur du code.
+- Dans les tests, ça supprime les tests instables ; dans certains domaines, c'est une condition de fonctionnement : le rejeu d'un workflow durable, la réplication par machine à états, le lockstep d'un jeu en réseau, le recalcul d'un rapport réglementaire.
+- En embarqué temps réel, le déterminisme porte aussi sur le temps : tenir l'échéance dans le pire cas.
+
+**À relire** : [Déterminisme](../../knowledge/determinisme.md), [Le déterminisme par domaine](../../knowledge/determinisme.md#le-determinisme-par-domaine), [Déterminisme et rejeu](../../knowledge/architecture.md#determinisme-et-rejeu), [Déterminisme dans le jeu vidéo](../../knowledge/determinisme-jeu-video.md), [Systèmes embarqués et temps réel](../../knowledge/temps-reel.md).
 
 ## Code existant, refactoring et dette technique
 

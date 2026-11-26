@@ -1124,6 +1124,111 @@ La phase **en parallèle** (<span class="term" data-term="shadow-run">exécution
 
     **Je mesure** : la part des anomalies trouvées par nos contrôles plutôt que par un utilisateur ou un régulateur, lue dans l'outil de suivi ; le taux de faux positifs par contrôle sur le mois.
 
+## Reproductibilité des calculs
+
+<a class="pill pill-scope pill-scope-code" href="../architecture/#carte-des-echelles">Échelle · Code</a> <a class="pill pill-scope pill-scope-app" href="../architecture/#carte-des-echelles">Échelle · Application</a>
+
+Un chiffre de la donnée n'a de valeur que si je peux le recalculer : pour comparer deux versions d'un modèle, pour expliquer un tableau de bord à un auditeur, pour relancer le traitement d'hier après une panne. Le socle (graine, horloge, ordre) est dans [Déterminisme](determinisme.md) ; voici ce qui est propre aux calculs sur des données.
+
+### Entraîner un modèle de façon rejouable
+
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
+
+Je change une variable d'entrée de mon modèle de prévision des ventes, et la précision passe de 81 % à 83 %. Si je relance l'entraînement sans rien changer et que j'obtiens 79 %, puis 82 %, je ne sais pas si mon changement a servi à quelque chose ou si c'est le hasard. Un entraînement tire au hasard à plusieurs endroits : le découpage entre entraînement et test, l'initialisation des poids, l'ordre des lots, le choix des algorithmes sur GPU.
+
+``` { .python .ex-bad title="À éviter" }
+# À éviter : aucune graine, le découpage et l'initialisation changent à chaque lancement
+train, test = train_test_split(df)
+model = RandomForestRegressor().fit(train[X], train[y])
+```
+
+``` { .python .ex-good title="Recommandé" }
+# Bien : une graine passée explicitement à chaque étape qui tire au hasard, et notée avec le résultat
+SEED = 20261126
+train, test = train_test_split(df, random_state=SEED)
+model = RandomForestRegressor(random_state=SEED).fit(train[X], train[y])
+log_run(seed=SEED, data_version="sales@2026-11-25", score=model.score(test[X], test[y]))
+```
+
+Avec PyTorch, il faut en plus fixer `torch.manual_seed`, désactiver le choix automatique d'algorithme de cuDNN (`torch.backends.cudnn.benchmark = False`), demander `torch.use_deterministic_algorithms(True)` (une erreur signale chaque opération qui n'a pas de version déterministe), et donner une graine aux processus qui chargent les lots (`worker_init_fn` et `generator` du `DataLoader`). La documentation de PyTorch prévient que des résultats identiques ne sont garantis ni entre deux versions de PyTorch, ni entre CPU et GPU, ni entre deux plateformes.
+
+Plutôt qu'un seul entraînement à graine fixe, je compare deux versions sur plusieurs graines (5 ou 10) et je regarde l'écart entre elles : un gain de 2 points qui tient sur toutes les graines est réel, un gain qui n'apparaît que sur une graine ne l'est pas.
+
+**Quand.** Toute comparaison entre deux modèles, et tout modèle qu'un régulateur ou un auditeur peut demander de justifier. **Pourquoi.** La différence mesurée vient du changement, pas du hasard ; et un modèle en production peut être reconstruit à l'identique. **Risques.** Le mode déterministe ralentit l'entraînement sur GPU ; et la graine ne suffit pas si les données ont changé entre-temps : je note la version des données avec la graine (outil de versionnement de données ou date du lot).
+
+:material-book-open-variant: Doc de référence : [PyTorch, Reproducibility](https://pytorch.org/docs/stable/notes/randomness.html) (consultée en novembre 2026)
+{ .doc-ref }
+
+### Calcul parallèle et sommes de flottants
+
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
+
+Le même total de ventes, calculé sur 8 ou sur 64 cœurs, ne donne pas le même dernier chiffre. Ce n'est pas un bug du moteur : avec des nombres à virgule flottante, l'addition n'est pas associative. Additionner dans un autre ordre donne un autre arrondi, et le calcul parallèle découpe la somme différemment selon le nombre de machines.
+
+``` { .python .ex-ref title="Référence · Python" }
+# Exemple : la même liste, deux ordres d'addition, deux résultats
+from functools import reduce
+from operator import add
+
+print(reduce(add, [1e16, 1.0, -1e16]))   # 0.0 : le 1.0 est absorbé par 1e16
+print(reduce(add, [1e16, -1e16, 1.0]))   # 1.0
+print(0.1 + 0.2 + 0.3 == 0.1 + (0.2 + 0.3))  # False
+```
+
+Ce qui change selon l'ordre de calcul : les sommes réparties dans Spark, les réductions MPI en calcul scientifique, les agrégats calculés sur GPU. Les parades, de la moins chère à la plus coûteuse :
+
+- **comparer avec une tolérance** et non à l'égalité stricte, dans les tests comme dans les contrôles (`math.isclose`, `pytest.approx`) ;
+- **fixer l'ordre** : trier avant de sommer, ou un découpage fixe qui ne dépend pas du nombre de machines ;
+- **sommer plus précisément** : `math.fsum` donne la somme exacte arrondie une seule fois ; depuis Python 3.12, `sum()` utilise lui-même une sommation compensée sur les flottants ;
+- **ne pas utiliser de flottants** pour ce qui doit être exact : les montants d'argent en décimaux ou en centimes entiers (voir [Calculs exacts et rapports rejouables](reporting-reglementaire.md#calculs-exacts-et-rapports-rejouables)).
+
+**Quand.** Dès qu'un résultat flottant est comparé entre deux exécutions, deux environnements ou deux moteurs. **Pourquoi.** Un écart au quinzième chiffre n'est pas une erreur métier, mais un test d'égalité stricte en fait un faux rouge, et un contrôle de réconciliation une fausse alerte. **Risques.** Une tolérance trop large cache un vrai écart : je la fixe d'après la précision métier (un centime, un millième de degré), pas au hasard.
+
+:material-book-open-variant: Doc de référence : [Python, math.fsum](https://docs.python.org/3/library/math.html#math.fsum) (consultée en novembre 2026) ; [David Goldberg, What Every Computer Scientist Should Know About Floating-Point Arithmetic](https://docs.oracle.com/cd/E19957-01/806-3568/ncg_goldberg.html) (ACM Computing Surveys, 1991)
+{ .doc-ref }
+
+### Rejouer un pipeline de données
+
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
+
+Le traitement des ventes du 25 novembre a planté à mi-chemin. Je le relance : si le traitement ajoute les lignes au lieu de remplacer celles du jour, le 25 novembre compte deux fois une partie des ventes. Et s'il calcule « hier » à partir de l'heure actuelle, relancer le 28 le traitement du 25 traite le 27. Un traitement rejouable produit le même résultat pour la même date logique, autant de fois que je le relance.
+
+``` { .sql .ex-bad title="À éviter" }
+-- À éviter : la date vient de l'horloge, et une relance ajoute les lignes une deuxième fois
+INSERT INTO sales_daily
+SELECT CURRENT_DATE - 1 AS day, store_id, SUM(amount_cents)
+FROM sales WHERE sold_at::date = CURRENT_DATE - 1
+GROUP BY store_id;
+```
+
+``` { .sql .ex-good title="Recommandé" }
+-- Bien : la date logique est un paramètre, et la partition du jour est remplacée en entier
+BEGIN;
+DELETE FROM sales_daily WHERE day = :run_date;
+INSERT INTO sales_daily
+SELECT :run_date AS day, store_id, SUM(amount_cents)
+FROM sales WHERE sold_at::date = :run_date
+GROUP BY store_id;
+COMMIT;
+```
+
+Les orchestrateurs donnent cette date logique à chaque exécution (Airflow la fournit comme intervalle de données de l'exécution, un rattrapage passe donc les bonnes dates) ; les entrepôts offrent l'équivalent du remplacement de partition (`INSERT OVERWRITE`, `MERGE`). Les sources externes lues en direct (un taux de change « du jour ») cassent la rejouabilité : je copie la valeur utilisée avec le lot.
+
+**Risques.** Remplacer la partition efface aussi les corrections faites à la main dans la table : toute correction passe par la source ou par une table de corrections rejouée avec le reste.
+
+:material-book-open-variant: Doc de référence : [Maxime Beauchemin, Functional Data Engineering: a modern paradigm for batch data processing](https://maximebeauchemin.medium.com/functional-data-engineering-a-modern-paradigm-for-batch-data-processing-2327ec32c42a) (2018) ; [Apache Airflow, Best practices](https://airflow.apache.org/docs/apache-airflow/stable/best-practices.html) (consultée en novembre 2026)
+{ .doc-ref }
+
+!!! maturity "Mesurer la maturité"
+    | Niveau | Ce que j'observe dans l'équipe |
+    |---|---|
+    | N1 | les graines des entraînements et les dates des lots sont notées à la main avec les résultats |
+    | N2 | chaque entraînement enregistre graine, version des données et version du code ; chaque traitement prend une date logique en paramètre et remplace sa partition |
+    | N3 | la CI relance un traitement deux fois sur la même date et vérifie que la table est identique ; les comparaisons de modèles se font sur plusieurs graines automatiquement |
+    | N4 | l'équipe suit le nombre de relances qui ont changé un chiffre déjà publié, et vise zéro |
+
+    **Je mesure** : la part des traitements dont deux exécutions sur la même date donnent une table identique, lue dans un test de CI ; le nombre de chiffres publiés modifiés par une relance, par trimestre.
+
 ## Coûts et économies
 
 <a class="pill pill-scope pill-scope-infra" href="../architecture/#carte-des-echelles">Échelle · Infrastructure</a> <a class="pill pill-scope pill-scope-enterprise" href="../architecture/#carte-des-echelles">Échelle · Entreprise</a> <span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
@@ -1182,6 +1287,7 @@ Je sais que les solutions de cette page marchent quand les chiffres sur lesquels
 
 | Solution ou situation | Indicateur de succès (SLI) | SLO probable | SLA probable |
 |---|---|---|---|
+| entraînement rejouable et pipeline rejouable ([Reproductibilité des calculs](#reproductibilite-des-calculs)) | part des traitements dont deux exécutions sur la même date donnent une table identique | 100 % des traitements publiés | sans objet : pas de contrat externe |
 | rapport des ventes de la veille calculé par un batch nocturne | part des jours où les chiffres sont prêts avant 9 h | 99 % des jours ouvrés, soit au plus deux retards par trimestre | 97 % des jours, si ce rapport est fourni à des vendeurs partenaires, avec un avoir en cas de manque ; sinon sans objet : pas de contrat externe |
 | alerte en flux sur le paiement (time to insight court) | délai entre le début d'une panne du paiement et l'alerte | 95 % des pannes détectées en moins de 5 minutes, parce que chaque minute perd des ventes | sans objet : pas de contrat externe (le SLA porte sur le paiement lui-même, pas sur sa détection) |
 | blocage de fraude en temps réel | délai entre le paiement et la décision du flux | 99 % des décisions en moins de 2 secondes, parce qu'au-delà le client attend devant l'écran | 99 % en moins de 5 secondes, si un partenaire de paiement attend cette réponse |
@@ -1217,6 +1323,7 @@ Je sais que les solutions de cette page marchent quand les chiffres sur lesquels
 
 Les questions typiques :
 
+- « Comment t'assures-tu qu'un modèle est vraiment meilleur, ou qu'une relance du pipeline ne change pas les chiffres d'hier ? » Pour répondre : graine et version des données notées, comparaison sur plusieurs graines ; date logique en paramètre et partition remplacée ; tolérance fixée d'après la précision métier pour les flottants ([Reproductibilité des calculs](#reproductibilite-des-calculs)).
 - « Comment décides-tu à partir de données sans te faire piéger ? », « Corrélation ou causalité, comment fais-tu la différence ? » Pour répondre : j'écris la question et la règle de décision avant de regarder, et je rappelle que seule une expérience contrôlée prouve un effet ([Décider avec les données](#decider-avec-les-donnees)).
 - « Comment mènes-tu un A/B test, et quand peux-tu conclure ? », « Que veut dire p = 0,07 ? » Pour répondre : je calcule la taille d'échantillon avant, je refuse de m'arrêter au premier bon résultat, et je regarde si l'intervalle de confiance contient 0 ([A/B testing](#ab-testing)).
 - « A/B test ou canary, quelle différence ? » Pour répondre : je distingue le canary, qui vérifie en quelques heures qu'une version ne casse rien, de l'A/B test, qui mesure en quelques semaines si elle fait mieux ([A/B testing](#ab-testing), [Déploiement progressif](livraison.md#deploiement-progressif) et [Tester un déploiement canary](qualite.md#tester-un-deploiement-canary)).
@@ -1236,6 +1343,7 @@ Les questions par métier, avec des réponses plus détaillées et des exercices
 
 | Situation | J'utilise |
 |---|---|
+| je relance le traitement des ventes d'hier après une panne et les chiffres ne doivent pas bouger | date logique en paramètre, partition remplacée dans une transaction |
 | je dois décider à partir de chiffres, comme lancer ou non le paiement en un clic | la question et la règle de décision écrites avant de regarder les chiffres |
 | je veux savoir en quelques minutes qu'un parcours est cassé, comme le paiement par carte étrangère après une mise en production | métrique en flux + alerte (time to insight court) |
 | la direction veut un rapport mensuel, comme le chiffre d'affaires du mois | batch nocturne |
@@ -1276,3 +1384,7 @@ Les questions par métier, avec des réponses plus détaillées et des exercices
 - [Documentation de Streamlit (date de publication non indiquée, à vérifier)](https://docs.streamlit.io/)
 - [Documentation de MLflow (date de publication non indiquée, à vérifier)](https://mlflow.org/docs/latest/)
 - D. Sculley et al., « Hidden Technical Debt in Machine Learning Systems », NeurIPS (2015)
+- [PyTorch, Reproducibility (consultée en novembre 2026)](https://pytorch.org/docs/stable/notes/randomness.html)
+- [David Goldberg, What Every Computer Scientist Should Know About Floating-Point Arithmetic (1991)](https://docs.oracle.com/cd/E19957-01/806-3568/ncg_goldberg.html)
+- [Maxime Beauchemin, Functional Data Engineering (2018)](https://maximebeauchemin.medium.com/functional-data-engineering-a-modern-paradigm-for-batch-data-processing-2327ec32c42a)
+

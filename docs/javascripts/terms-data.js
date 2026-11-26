@@ -7790,6 +7790,186 @@ window.REMINDER_TERMS = {
    "definition": "Canaux Slack partagés entre plusieurs entreprises, où chacune garde ses propres comptes.",
    "example": "Le canal #proj-agence relie acme.example et son agence de design pendant la durée de la mission.",
    "example_is_code": false
+  },
+  "determinism": {
+   "term": "Déterminisme",
+   "definition": "Propriété d’un programme qui, avec les mêmes entrées, donne toujours la même sortie et passe par les mêmes états.",
+   "example": "add(2, 3) renvoie toujours 5 ; une fonction qui lit l’heure ne l’est pas, sauf si l’heure devient un paramètre.",
+   "example_is_code": false
+  },
+  "desync": {
+   "term": "Désynchronisation",
+   "definition": "Divergence entre deux simulations censées rester identiques, par exemple les machines de deux joueurs ou un replay et la partie d’origine.",
+   "example": "Sur l’écran d’ada, la flèche touche l’ennemi ; sur celui de grace, elle le rate : la partie est désynchronisée.",
+   "example_is_code": false
+  },
+  "prng": {
+   "term": "Générateur pseudo-aléatoire",
+   "definition": "Algorithme qui produit une suite de nombres d’apparence aléatoire, entièrement calculée à partir d’un nombre de départ, la graine.",
+   "example": "rng = random.Random(42)\nrng.randint(1, 6)  # toujours 6 au premier tirage",
+   "example_is_code": true
+  },
+  "random-seed": {
+   "term": "Graine (seed)",
+   "definition": "Nombre de départ d’un générateur pseudo-aléatoire. La même graine redonne la même suite de nombres.",
+   "example": "pytest --randomly-seed=1553614239 rejoue le même ordre de tests et les mêmes tirages.",
+   "example_is_code": false
+  },
+  "injected-clock": {
+   "term": "Horloge injectée",
+   "definition": "Le code reçoit l’heure (ou un objet qui la donne) en paramètre au lieu de lire l’horloge du système, ce qui permet de la fixer en test.",
+   "example": "def is_promo_active(ends_at, now):\n    return now < ends_at",
+   "example_is_code": true
+  },
+  "state-hash": {
+   "term": "Hash d’état",
+   "definition": "Empreinte courte calculée sur tout l’état d’une simulation. Deux états identiques ont le même hash, ce qui permet de comparer deux machines sans tout envoyer.",
+   "example": "Au tour 42, les deux joueurs échangent 88c752e4 : hash égaux, pas de désynchronisation.",
+   "example_is_code": false
+  },
+  "test-order-dependency": {
+   "term": "Dépendance d’ordre",
+   "definition": "Un test qui ne passe que si un autre test a tourné avant lui (ou pas), parce qu’il ne prépare pas lui-même tout son état.",
+   "example": "test_delete_user passe seul, mais échoue après test_create_user qui laisse un utilisateur en base.",
+   "example_is_code": false
+  },
+  "deterministic-simulation-testing": {
+   "term": "Simulation déterministe (DST)",
+   "definition": "Faire tourner tout un système distribué dans un seul processus, avec horloge, réseau et pannes simulés et pilotés par une seule graine, pour rejouer chaque bug trouvé.",
+   "example": "La graine 48213 provoque une écriture perdue quand le serveur 2 redémarre au pas 312 ; elle la rejoue à chaque lancement.",
+   "example_is_code": false
+  },
+  "http-cassette": {
+   "term": "Cassette (enregistrement HTTP)",
+   "definition": "Fichier qui enregistre les requêtes et réponses réelles d’un premier lancement, puis les rejoue sans réseau dans les lancements suivants.",
+   "example": "@pytest.mark.vcr\ndef test_forecast():\n    assert get_forecast(\"Paris\").city == \"Paris\"",
+   "example_is_code": true
+  },
+  "reproducible-build": {
+   "term": "Build reproductible",
+   "definition": "Deux builds des mêmes sources donnent un artefact identique au bit près, quelle que soit la machine ou l’heure du build.",
+   "example": "SOURCE_DATE_EPOCH=1767225600 remplace l’heure du build dans les archives, donc deux builds ont le même SHA-256.",
+   "example_is_code": false
+  },
+  "fixed-timestep": {
+   "term": "Boucle à pas fixe",
+   "definition": "Boucle de jeu qui fait avancer la simulation par pas de durée constante, quelle que soit la vitesse d’affichage de la machine.",
+   "example": "while accumulator >= STEP:\n    world.step(STEP)\n    accumulator -= STEP",
+   "example_is_code": true
+  },
+  "lockstep": {
+   "term": "Lockstep déterministe",
+   "definition": "Technique de jeu en réseau où seules les commandes des joueurs circulent : chaque machine applique les mêmes commandes à la même simulation déterministe.",
+   "example": "Un jeu de stratégie envoie « ces 12 unités vont en (80, 40) » au lieu des positions de 1 500 unités.",
+   "example_is_code": false
+  },
+  "rollback-netcode": {
+   "term": "Rollback",
+   "definition": "Technique de jeu en réseau qui avance en prédisant l’entrée de l’adversaire, puis revient à l’état sauvegardé et recalcule quand l’entrée réelle diffère.",
+   "example": "Le jeu suppose que grace garde la garde haute ; son coup bas arrive 3 images plus tard, il recalcule ces 3 images en une seule.",
+   "example_is_code": false
+  },
+  "fixed-point-arithmetic": {
+   "term": "Virgule fixe",
+   "definition": "Représenter des nombres à virgule par des entiers à échelle fixe, pour que les calculs soient identiques sur toutes les machines.",
+   "example": "x = 12_500  # 12,5 pixels stockés en millièmes de pixel",
+   "example_is_code": true
+  },
+  "procedural-generation": {
+   "term": "Génération procédurale",
+   "definition": "Fabriquer un contenu (carte, niveau, galaxie) par un algorithme plutôt qu’à la main, souvent à partir d’une graine.",
+   "example": "Avec la graine 42, tous les joueurs explorent la même île, sans que le jeu ait stocké la carte.",
+   "example_is_code": false
+  },
+  "input-replay": {
+   "term": "Replay par entrées",
+   "definition": "Rejouer une partie à partir de la version du jeu, de la graine et des entrées des joueurs, sans enregistrer les images.",
+   "example": "{\"seed\": 1234, \"inputs\": [[\"right\"], [], [\"open_chest\"]]}",
+   "example_is_code": true
+  },
+  "snapshot-test": {
+   "term": "Test par snapshot",
+   "definition": "Test qui compare une sortie entière (JSON, HTML, capture d’écran) à une version enregistrée et relue auparavant.",
+   "example": "await expect(page).toHaveScreenshot('tableau-de-bord.png')",
+   "example_is_code": true
+  },
+  "pass-at-k": {
+   "term": "pass@k et pass^k",
+   "definition": "Deux mesures d’une eval sur k essais : pass@k, au moins un essai réussit ; pass^k, tous les essais réussissent.",
+   "example": "Avec 75 % de réussite par essai, pass^3 vaut environ 42 % : la skill échoue au moins une fois sur trois lancements plus d’une fois sur deux.",
+   "example_is_code": false
+  },
+  "state-machine-replication": {
+   "term": "Réplication par machine à états",
+   "definition": "Chaque copie d’un service applique les mêmes commandes dans le même ordre ; si l’application est déterministe, toutes les copies arrivent au même état.",
+   "example": "etcd réplique chaque écriture sur trois serveurs via Raft : chacun applique le même journal, dans le même ordre.",
+   "example_is_code": false
+  },
+  "smart-contract": {
+   "term": "Smart contract",
+   "definition": "Programme stocké sur une blockchain, exécuté de la même façon par chaque nœud du réseau, qui doit donc être entièrement déterministe.",
+   "example": "Un contrat Solidity qui garde des fonds jusqu’à ce que deux signatures sur trois les libèrent.",
+   "example_is_code": false
+  },
+  "decimal-arithmetic": {
+   "term": "Nombre décimal (Decimal)",
+   "definition": "Type numérique qui stocke un nombre en base 10, exactement comme il est écrit, au lieu d’une approximation en base 2 comme les flottants.",
+   "example": "Decimal(\"0.1\") + Decimal(\"0.2\") == Decimal(\"0.3\")  # True",
+   "example_is_code": true
+  },
+  "bitemporal-data": {
+   "term": "Données bitemporelles",
+   "definition": "Données qui gardent deux dates pour chaque version : la période où le fait est vrai, et le moment où le système l’a appris. Elles permettent de recalculer ce qu’on savait à une date passée.",
+   "example": "Le statut du LEI valable au 31 mars, tel qu’il était connu le 1er avril, même s’il a été corrigé en mai.",
+   "example_is_code": false
+  },
+  "hard-real-time": {
+   "term": "Temps réel dur",
+   "definition": "Système où rater une échéance est une défaillance, même si le résultat calculé est juste.",
+   "example": "Le calcul de pression d’un frein ABS doit finir en moins de 10 ms à chaque cycle, sinon la roue se bloque.",
+   "example_is_code": false
+  },
+  "wcet": {
+   "term": "WCET",
+   "definition": "Worst-Case Execution Time : le temps d’exécution le plus long possible d’une tâche sur un processeur donné, toutes entrées confondues. Ce n’est pas le maximum observé en test.",
+   "example": "La tâche frein met 2 ms en moyenne, 4,2 ms au maximum observé, et son WCET calculé est 6,8 ms.",
+   "example_is_code": false
+  },
+  "timing-jitter": {
+   "term": "Gigue (jitter temporel)",
+   "definition": "Variation du moment où une tâche périodique démarre ou finit, d’un cycle à l’autre.",
+   "example": "La tâche de 1 ms démarre entre 0,998 et 1,047 ms après la précédente : la gigue est de 49 µs.",
+   "example_is_code": false
+  },
+  "rtos": {
+   "term": "RTOS",
+   "definition": "Système d’exploitation temps réel, dont l’ordonnanceur garantit qu’une tâche prête de plus haute priorité prend le processeur dans un délai borné.",
+   "example": "FreeRTOS sur un microcontrôleur qui gère le capteur, le frein et la télémétrie comme trois tâches à priorités fixes.",
+   "example_is_code": false
+  },
+  "rate-monotonic": {
+   "term": "Rate monotonic",
+   "definition": "Règle d’ordonnancement à priorités fixes : plus la période d’une tâche est courte, plus sa priorité est haute.",
+   "example": "Le frein (toutes les 10 ms) passe avant le capteur (20 ms), qui passe avant le journal (50 ms).",
+   "example_is_code": false
+  },
+  "priority-inversion": {
+   "term": "Inversion de priorité",
+   "definition": "Une tâche haute attend un verrou tenu par une tâche basse, elle-même empêchée de tourner par une tâche moyenne : la tâche haute attend donc la tâche moyenne.",
+   "example": "Mars Pathfinder (1997) redémarrait parce que la tâche du bus attendait un verrou tenu par la tâche météo.",
+   "example_is_code": false
+  },
+  "hil-testing": {
+   "term": "Test HIL (hardware in the loop)",
+   "definition": "Test où le vrai calculateur est branché à un banc qui simule en temps réel ses capteurs et ses actionneurs.",
+   "example": "Le calculateur de freinage reçoit d’un banc les signaux de quatre roues simulées, dont une qui patine.",
+   "example_is_code": false
+  },
+  "mc-dc": {
+   "term": "MC/DC",
+   "definition": "Modified Condition/Decision Coverage : chaque condition d’une décision doit avoir montré, dans un test, qu’elle change à elle seule le résultat. Exigée par DO-178C au niveau le plus critique.",
+   "example": "Pour (pédale ET vitesse) OU urgence, 4 tests suffisent à montrer l’effet de chaque condition.",
+   "example_is_code": false
   }
  },
  "en": {
@@ -15579,6 +15759,186 @@ window.REMINDER_TERMS = {
    "term": "Slack Connect",
    "definition": "Slack channels shared between several companies, each keeping its own accounts.",
    "example": "The #proj-agency channel links acme.example and its design agency for the length of the engagement.",
+   "example_is_code": false
+  },
+  "determinism": {
+   "term": "Determinism",
+   "definition": "A program is deterministic when the same inputs always give the same output and go through the same states.",
+   "example": "add(2, 3) always returns 5; a function that reads the clock is not, unless the time becomes a parameter.",
+   "example_is_code": false
+  },
+  "desync": {
+   "term": "Desync",
+   "definition": "Divergence between two simulations that should stay identical, such as two players' machines or a replay and the original game.",
+   "example": "On ada's screen the arrow hits the enemy; on grace's it misses: the game is out of sync.",
+   "example_is_code": false
+  },
+  "prng": {
+   "term": "Pseudo-random number generator",
+   "definition": "An algorithm that produces numbers that look random but are fully computed from a starting number, the seed.",
+   "example": "rng = random.Random(42)\nrng.randint(1, 6)  # always 6 on the first draw",
+   "example_is_code": true
+  },
+  "random-seed": {
+   "term": "Seed",
+   "definition": "The starting number of a pseudo-random generator. The same seed gives the same sequence of numbers again.",
+   "example": "pytest --randomly-seed=1553614239 replays the same test order and the same draws.",
+   "example_is_code": false
+  },
+  "injected-clock": {
+   "term": "Injected clock",
+   "definition": "The code receives the time (or an object that gives it) as a parameter instead of reading the system clock, so a test can fix it.",
+   "example": "def is_promo_active(ends_at, now):\n    return now < ends_at",
+   "example_is_code": true
+  },
+  "state-hash": {
+   "term": "State hash",
+   "definition": "A short fingerprint computed over the whole state of a simulation. Two identical states have the same hash, so two machines can be compared without sending everything.",
+   "example": "At turn 42 both players exchange 88c752e4: equal hashes, no desync.",
+   "example_is_code": false
+  },
+  "test-order-dependency": {
+   "term": "Order dependency",
+   "definition": "A test that only passes if another test ran before it (or did not), because it does not set up all its own state.",
+   "example": "test_delete_user passes alone but fails after test_create_user, which leaves a user in the database.",
+   "example_is_code": false
+  },
+  "deterministic-simulation-testing": {
+   "term": "Deterministic simulation testing (DST)",
+   "definition": "Running a whole distributed system in a single process, with simulated clock, network and faults driven by one seed, so every bug found can be replayed.",
+   "example": "Seed 48213 loses a write when server 2 restarts at step 312; it replays that on every run.",
+   "example_is_code": false
+  },
+  "http-cassette": {
+   "term": "Cassette (HTTP recording)",
+   "definition": "A file that records the real requests and responses of a first run, then replays them without network on the next runs.",
+   "example": "@pytest.mark.vcr\ndef test_forecast():\n    assert get_forecast(\"Paris\").city == \"Paris\"",
+   "example_is_code": true
+  },
+  "reproducible-build": {
+   "term": "Reproducible build",
+   "definition": "Two builds of the same sources give a bit-for-bit identical artifact, whatever the machine or the build time.",
+   "example": "SOURCE_DATE_EPOCH=1767225600 replaces the build time inside archives, so two builds have the same SHA-256.",
+   "example_is_code": false
+  },
+  "fixed-timestep": {
+   "term": "Fixed timestep",
+   "definition": "A game loop that advances the simulation in steps of constant length, whatever the machine's frame rate.",
+   "example": "while accumulator >= STEP:\n    world.step(STEP)\n    accumulator -= STEP",
+   "example_is_code": true
+  },
+  "lockstep": {
+   "term": "Deterministic lockstep",
+   "definition": "A multiplayer technique where only the players' commands travel: each machine applies the same commands to the same deterministic simulation.",
+   "example": "A strategy game sends \"these 12 units move to (80, 40)\" instead of the positions of 1,500 units.",
+   "example_is_code": false
+  },
+  "rollback-netcode": {
+   "term": "Rollback",
+   "definition": "A multiplayer technique that moves on by predicting the opponent's input, then goes back to the saved state and recomputes when the real input differs.",
+   "example": "The game assumes grace keeps blocking high; her low kick arrives 3 frames later, so it recomputes those 3 frames in one.",
+   "example_is_code": false
+  },
+  "fixed-point-arithmetic": {
+   "term": "Fixed-point arithmetic",
+   "definition": "Representing fractional numbers as integers with a fixed scale, so the computations are identical on every machine.",
+   "example": "x = 12_500  # 12.5 pixels stored in thousandths of a pixel",
+   "example_is_code": true
+  },
+  "procedural-generation": {
+   "term": "Procedural generation",
+   "definition": "Building content (map, level, galaxy) with an algorithm rather than by hand, often from a seed.",
+   "example": "With seed 42 every player explores the same island, and the game never stored the map.",
+   "example_is_code": false
+  },
+  "input-replay": {
+   "term": "Input replay",
+   "definition": "Replaying a game from the game version, the seed and the players' inputs, without recording any frame.",
+   "example": "{\"seed\": 1234, \"inputs\": [[\"right\"], [], [\"open_chest\"]]}",
+   "example_is_code": true
+  },
+  "snapshot-test": {
+   "term": "Snapshot test",
+   "definition": "A test that compares a whole output (JSON, HTML, screenshot) to a version recorded and reviewed earlier.",
+   "example": "await expect(page).toHaveScreenshot('dashboard.png')",
+   "example_is_code": true
+  },
+  "pass-at-k": {
+   "term": "pass@k and pass^k",
+   "definition": "Two measures of an eval over k trials: pass@k, at least one trial succeeds; pass^k, every trial succeeds.",
+   "example": "With a 75% success rate per trial, pass^3 is about 42%: the skill fails at least once in three runs more than half the time.",
+   "example_is_code": false
+  },
+  "state-machine-replication": {
+   "term": "State machine replication",
+   "definition": "Every copy of a service applies the same commands in the same order; if applying is deterministic, all copies reach the same state.",
+   "example": "etcd replicates each write on three servers through Raft: each applies the same log, in the same order.",
+   "example_is_code": false
+  },
+  "smart-contract": {
+   "term": "Smart contract",
+   "definition": "A program stored on a blockchain, run the same way by every node of the network, so it must be fully deterministic.",
+   "example": "A Solidity contract that holds funds until two signatures out of three release them.",
+   "example_is_code": false
+  },
+  "decimal-arithmetic": {
+   "term": "Decimal number",
+   "definition": "A numeric type that stores a number in base 10, exactly as written, instead of a base-2 approximation like floats.",
+   "example": "Decimal(\"0.1\") + Decimal(\"0.2\") == Decimal(\"0.3\")  # True",
+   "example_is_code": true
+  },
+  "bitemporal-data": {
+   "term": "Bitemporal data",
+   "definition": "Data that keeps two dates for each version: the period when the fact is true, and the moment the system learned it. It lets me recompute what was known at a past date.",
+   "example": "The LEI status valid on March 31, as it was known on April 1, even though it was corrected in May.",
+   "example_is_code": false
+  },
+  "hard-real-time": {
+   "term": "Hard real time",
+   "definition": "A system where missing a deadline is a failure, even if the computed result is right.",
+   "example": "An ABS brake's pressure computation must finish in under 10 ms on every cycle, otherwise the wheel locks.",
+   "example_is_code": false
+  },
+  "wcet": {
+   "term": "WCET",
+   "definition": "Worst-Case Execution Time: the longest possible execution time of a task on a given processor, across all inputs. It is not the maximum observed in tests.",
+   "example": "The brake task takes 2 ms on average, 4.2 ms at the observed maximum, and its computed WCET is 6.8 ms.",
+   "example_is_code": false
+  },
+  "timing-jitter": {
+   "term": "Jitter (timing)",
+   "definition": "Variation of the moment a periodic task starts or ends, from one cycle to the next.",
+   "example": "The 1 ms task starts between 0.998 and 1.047 ms after the previous one: the jitter is 49 µs.",
+   "example_is_code": false
+  },
+  "rtos": {
+   "term": "RTOS",
+   "definition": "Real-time operating system, whose scheduler guarantees that a ready task of higher priority takes the processor within a bounded delay.",
+   "example": "FreeRTOS on a microcontroller running the sensor, the brake and telemetry as three fixed-priority tasks.",
+   "example_is_code": false
+  },
+  "rate-monotonic": {
+   "term": "Rate monotonic",
+   "definition": "A fixed-priority scheduling rule: the shorter a task's period, the higher its priority.",
+   "example": "The brake (every 10 ms) goes before the sensor (20 ms), which goes before the log (50 ms).",
+   "example_is_code": false
+  },
+  "priority-inversion": {
+   "term": "Priority inversion",
+   "definition": "A high task waits for a lock held by a low task, which a medium task keeps from running: the high task ends up waiting for the medium one.",
+   "example": "Mars Pathfinder (1997) kept resetting because the bus task waited for a lock held by the weather task.",
+   "example_is_code": false
+  },
+  "hil-testing": {
+   "term": "HIL testing (hardware in the loop)",
+   "definition": "A test where the real controller is plugged into a bench that simulates its sensors and actuators in real time.",
+   "example": "The braking controller receives from a bench the signals of four simulated wheels, one of them slipping.",
+   "example_is_code": false
+  },
+  "mc-dc": {
+   "term": "MC/DC",
+   "definition": "Modified Condition/Decision Coverage: each condition of a decision must have shown, in a test, that it alone changes the result. Required by DO-178C at the most critical level.",
+   "example": "For (pedal AND speed) OR emergency, 4 tests are enough to show the effect of each condition.",
    "example_is_code": false
   }
  }

@@ -659,6 +659,8 @@ For QA, the shift is clear: I do not compare the output with an exact expected v
 - **Evals**: a fixed set of cases, replayed on every change of prompt, skill or model, like a <span class="term" data-term="regression">regression</span> suite.
 - **<span class="term" data-term="llm-as-judge">LLM as a judge</span> (LLM-as-a-judge)**: a second model scores the answer against a written grid. Useful to judge a text, but itself non-deterministic: a human checks its scores on a sample.
 
+For a skill, the level-by-level method (files, scripts, recorded responses, then evals) is in [Testing a skill](#testing-a-skill).
+
 ``` { .text .ex-illus title="Illustration" }
 eval: "make test_login pass", 10 runs
   pytest passes                        9/10
@@ -1093,6 +1095,345 @@ When to use it: watching something slow (CI, deployment), or a repetitive report
 
     **I measure**: the number of confirmations asked per session and the number of calls refused by permissions or a hook, read in the agent's telemetry; the team plugin version installed by each person, checked at the retro.
 
+## Testing a skill
+
+<a class="pill pill-scope pill-scope-code" href="../architecture/#map-of-scales">Scale · Code</a> <a class="pill pill-scope pill-scope-app" href="../architecture/#map-of-scales">Scale · Application</a>
+
+An agent <span class="term" data-term="agent-skill">skill</span> is a folder: a `SKILL.md` (a header with `name` and `description`, then instructions), and often scripts. What it is and how to write one is in [Skill](#skill), and the general evaluation method in [Testing an agent-based system](#testing-an-agent-based-system). Here, I want to test it like code, even though part of its behavior depends on a model that never answers the same way twice.
+
+### Separate the deterministic part from the rest
+
+<span class="pill pill-status pill-status-ok" title="Still valid, checked November 2026">Current · 11/2026</span>
+
+A skill mixes three things that are not tested the same way:
+
+```mermaid
+flowchart TB
+  subgraph det["Deterministic: classic unit tests, on every MR"]
+    F["skill files<br/>header, links to scripts"]
+    S["scripts<br/>collect_commits.py"]
+    P["code that reads the model response<br/>parsing, validation"]
+  end
+  subgraph nondet["Non-deterministic: evals, success rate"]
+    D["triggering<br/>does the model pick the skill?"]
+    B["behavior<br/>does it follow the steps?"]
+  end
+  F --> D
+  S --> B
+  P --> B
+```
+
+| Level | What I test | Tool | Deterministic? | When |
+|---|---|---|---|---|
+| 1. files | the header is valid, every script it mentions exists | pytest | yes | every MR |
+| 2. scripts | each script, with fixed inputs | pytest, throwaway git repository | yes | every MR |
+| 3. recorded response | the code that reads the model response, on recorded responses | pytest, response files | yes | every MR |
+| 4. evals | the skill triggers when it should and follows its steps | real model runs, N times | no: success rate | at night, or before publishing the skill |
+
+The rule is the one from [Push non-determinism to the edges](determinisme.md#push-non-determinism-to-the-edges): everything that can leave `SKILL.md` for a tested script goes there. A step "list the commits since the last tag" written as a sentence will be carried out differently from one run to the next; written as a script, it is tested once and for all.
+
+### Level 1: validate the skill's files
+
+<span class="pill pill-status pill-status-ok" title="Still valid, checked November 2026">Current · 11/2026</span>
+
+`SKILL.md` is a configuration file: I validate it as such. According to Anthropic's documentation (accessed November 2026), `name` is at most 64 characters, lowercase letters, digits and hyphens, and `description` is non-empty and at most 1,024 characters.
+
+``` { .text .ex-illus title="Illustration · tree" }
+skills/release-notes/
+├─ SKILL.md
+└─ scripts/collect_commits.py
+tests/
+├─ test_skill_files.py
+├─ test_collect_commits.py
+└─ cassettes/review_ok.txt
+```
+
+``` { .python .ex-good title="Recommended · tests/test_skill_files.py" }
+# Good: every skill in the repository is checked, without calling any model
+import re
+from pathlib import Path
+
+import pytest
+import yaml
+
+SKILLS = sorted(Path("skills").glob("*/SKILL.md"))
+NAME = re.compile(r"^[a-z0-9-]{1,64}$")
+SCRIPT_REF = re.compile(r"scripts/[\w.-]+")
+
+
+# Example: reads the YAML header between the two --- lines
+def frontmatter(path: Path) -> dict:
+    _, header, _ = path.read_text().split("---", 2)
+    return yaml.safe_load(header)
+
+
+# Good: valid name, same as the folder, description non-empty and not too long
+@pytest.mark.parametrize("skill", SKILLS, ids=lambda p: p.parent.name)
+def test_frontmatter_is_valid(skill):
+    meta = frontmatter(skill)
+    assert NAME.match(meta["name"])
+    assert meta["name"] == skill.parent.name
+    assert 0 < len(meta["description"]) <= 1024
+
+
+# Good: a script mentioned in the instructions really exists
+@pytest.mark.parametrize("skill", SKILLS, ids=lambda p: p.parent.name)
+def test_referenced_scripts_exist(skill):
+    for ref in SCRIPT_REF.findall(skill.read_text()):
+        assert (skill.parent / ref).is_file(), f"{ref} is missing"
+```
+
+**Risks.** This level says nothing about the quality of the instructions: a valid description may never trigger the skill. It only prevents the silly failure (renamed script, broken header) that would make the skill fail every time.
+
+:material-book-open-variant: Reference docs: [Claude Docs, Agent Skills overview](https://docs.claude.com/en/docs/agents-and-tools/agent-skills/overview) (accessed November 2026); [Claude Docs, Skill authoring best practices](https://docs.anthropic.com/en/docs/agents-and-tools/agent-skills/best-practices) (accessed November 2026)
+{ .doc-ref }
+
+### Level 2: test the skill's scripts
+
+<span class="pill pill-status pill-status-ok" title="Still valid, checked November 2026">Current · 11/2026</span>
+
+Scripts are ordinary code, and that is where most of the tests go. The `release-notes` skill's script reads the git history, keeps `feat` and `fix` commits since the last tag and groups them by type:
+
+``` { .python .ex-illus title="Illustration · skills/release-notes/scripts/collect_commits.py" }
+"""Group the commits since the last tag by conventional commit type, as JSON."""
+import json
+import re
+import subprocess
+import sys
+
+KEPT_TYPES = ("feat", "fix")
+PATTERN = re.compile(r"^(?P<type>[a-z]+)(\([^)]*\))?!?: (?P<subject>.+)$")
+
+
+# Example: the commit subjects between the last tag and HEAD, oldest first
+def commits_since_last_tag(repo: str) -> list[str]:
+    tag = subprocess.run(
+        ["git", "-C", repo, "describe", "--tags", "--abbrev=0"],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    log = subprocess.run(
+        ["git", "-C", repo, "log", "--reverse", "--format=%s", f"{tag}..HEAD"],
+        capture_output=True, text=True, check=True,
+    ).stdout
+    return log.splitlines()
+
+
+# Example: keeps feat and fix, grouped by type, in commit order
+def group(subjects: list[str]) -> dict[str, list[str]]:
+    groups: dict[str, list[str]] = {t: [] for t in KEPT_TYPES}
+    for subject in subjects:
+        match = PATTERN.match(subject)
+        if match and match["type"] in KEPT_TYPES:
+            groups[match["type"]].append(match["subject"])
+    return groups
+
+
+if __name__ == "__main__":
+    print(json.dumps(group(commits_since_last_tag(sys.argv[1])), indent=2))
+```
+
+The test builds a real throwaway git repository. To make it identical on every run, I pin everything git reads from the environment: author and committer name, email and **dates**, and I ignore the machine's git configuration. Without those dates, every commit would get a different SHA on every run.
+
+``` { .python .ex-bad title="Avoid" }
+# Avoid: the test reads the skill's own repository, its result changes with every commit
+def test_groups_commits():
+    result = group(commits_since_last_tag("."))
+    assert "feat" in result
+```
+
+``` { .python .ex-good title="Recommended · tests/test_collect_commits.py" }
+# Good: a throwaway repository, built identically on every run
+import subprocess
+
+import pytest
+
+from collect_commits import commits_since_last_tag, group
+
+FIXED_ENV = {
+    "GIT_AUTHOR_NAME": "ada", "GIT_AUTHOR_EMAIL": "ada@example.com",
+    "GIT_COMMITTER_NAME": "ada", "GIT_COMMITTER_EMAIL": "ada@example.com",
+    "GIT_AUTHOR_DATE": "2026-01-01T10:00:00+00:00",
+    "GIT_COMMITTER_DATE": "2026-01-01T10:00:00+00:00",
+    "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1",
+}
+
+
+# Example: creates the repository, a tag, three commits, and returns the HEAD SHA
+def make_repo(path, monkeypatch):
+    for key, value in FIXED_ENV.items():
+        monkeypatch.setenv(key, value)
+
+    def git(*args):
+        return subprocess.run(["git", "-C", str(path), *args],
+                              check=True, capture_output=True, text=True).stdout.strip()
+
+    path.mkdir(exist_ok=True)
+    git("init", "-q", "-b", "main")
+    git("commit", "--allow-empty", "-m", "chore: init")
+    git("tag", "v1.2.0")
+    for message in ["feat: export to CSV", "chore: bump deps", "fix(api): 404 on empty cart"]:
+        git("commit", "--allow-empty", "-m", message)
+    return git("rev-parse", "HEAD")
+
+
+@pytest.fixture
+def repo(tmp_path, monkeypatch):
+    make_repo(tmp_path, monkeypatch)
+    return str(tmp_path)
+
+
+# Good: the exact expected result, chore ignored, scope removed from the subject
+def test_groups_commits_since_last_tag(repo):
+    assert group(commits_since_last_tag(repo)) == {
+        "feat": ["export to CSV"],
+        "fix": ["404 on empty cart"],
+    }
+
+
+# Good: the test repository itself is deterministic, down to the SHA
+def test_fixture_repo_is_identical_on_every_run(tmp_path, monkeypatch):
+    assert make_repo(tmp_path / "a", monkeypatch) == make_repo(tmp_path / "b", monkeypatch)
+```
+
+**Risks.** A script that calls the network or reads the machine's configuration (the forge token, the time zone) in its test becomes flaky again: I pass these values as arguments, as for business code.
+
+:material-book-open-variant: Reference docs: [Git, Environment Variables](https://git-scm.com/book/en/v2/Git-Internals-Environment-Variables) (Pro Git, 2nd edition, 2014); [pytest, tmp_path](https://docs.pytest.org/en/stable/how-to/tmp_path.html) (accessed November 2026)
+{ .doc-ref }
+
+### Level 3: replay a recorded model response
+
+<span class="pill pill-status pill-status-ok" title="Still valid, checked November 2026">Current · 11/2026</span>
+
+When the skill (or the tool around it) contains code that **reads** the model response, for example to post each review remark as an MR comment, that code is tested without a model. I keep real responses, recorded once, in files: it is a cassette, as for the network. I add the damaged responses the model sometimes produces: a sentence before the JSON, a line that is not in the diff.
+
+``` { .text .ex-illus title="Illustration · tests/cassettes/review_ok.txt" }
+Here is my review:
+[{"file": "src/cart.py", "line": 12, "message": "Empty cart returns 404, expected 200 with an empty list"},
+ {"file": "src/cart.py", "line": 99, "message": "Line not in the diff"}]
+```
+
+``` { .python .ex-good title="Recommended · tests/test_review.py" }
+# Good: the model response is replayed from a file, the test is deterministic
+from pathlib import Path
+
+from review import Comment, parse_review
+
+CHANGED = {("src/cart.py", 12)}
+
+
+def test_keeps_only_comments_on_changed_lines():
+    raw = Path("tests/cassettes/review_ok.txt").read_text()
+    assert parse_review(raw, CHANGED) == [
+        Comment("src/cart.py", 12, "Empty cart returns 404, expected 200 with an empty list"),
+    ]
+```
+
+The test checks the code around the model: it tolerates the text before the JSON, and drops the remark on an invented line. A <span class="term" data-term="structured-output">structured output</span> reduces these cases, without removing the need to validate the content.
+
+**Risks.** A recorded model response ages like an HTTP cassette: a new model phrases things differently, and the code breaks in production while the test stays green. I add a recent real response on every model change, and level 4 covers the rest.
+
+### Level 4: measure behavior with evals
+
+<span class="pill pill-status pill-status-ok" title="Still valid, checked November 2026">Current · 11/2026</span>
+
+What remains is what only the model decides: does it pick the skill when I say "write the release notes", and not when I say "fix this test"? Does it follow the steps, without publishing? This cannot be tested in one run: I measure a **success rate** over N runs, with an <span class="term" data-term="llm-eval">eval</span>.
+
+- **positive and negative cases**: sentences that must trigger the skill, and others, close to them, that must not;
+- **properties checked by code**, not an exact text: `RELEASE_NOTES.md` exists, it mentions every `feat` commit, no publishing command was run;
+- **a frozen sample repository** (the same throwaway repository as level 2), so that only the model varies;
+- an <span class="term" data-term="llm-as-judge">LLM judge</span> only for what code cannot judge (is the text understandable for a user?), and reviewed by a human on a sample.
+
+``` { .python .ex-illus title="Illustration · evals/run_release_notes_eval.py" }
+# Example: each case runs N times in non-interactive mode, on a copy of the frozen repository
+import json
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+RUNS = 10
+FIXTURE_REPO = Path("evals/fixture_repo")
+CASES = [
+    {"prompt": "write the release notes since v1.2.0", "should_trigger": True},
+    {"prompt": "fix test_cart.py", "should_trigger": False},
+]
+
+
+# Example: runs the agent once and returns the session's JSON events
+def run_agent(prompt: str, workdir: Path) -> list[dict]:
+    out = subprocess.run(
+        ["claude", "-p", prompt, "--output-format", "stream-json", "--verbose",
+         "--allowedTools", "Skill,Read,Write,Bash(python3 *)"],
+        cwd=workdir, capture_output=True, text=True, timeout=300,
+    ).stdout
+    return [json.loads(line) for line in out.splitlines() if line.strip()]
+
+
+# Example: was the skill loaded during the session (event format to check)
+def used_skill(events: list[dict], name: str) -> bool:
+    return any(
+        block.get("type") == "tool_use" and block.get("input", {}).get("skill") == name
+        for event in events if event.get("type") == "assistant"
+        for block in event["message"]["content"]
+    )
+
+
+# Example: success = expected triggering, and on a positive case, the expected file exists
+def passed(case: dict, events: list[dict], workdir: Path) -> bool:
+    if used_skill(events, "release-notes") != case["should_trigger"]:
+        return False
+    return not case["should_trigger"] or (workdir / "RELEASE_NOTES.md").exists()
+
+
+for case in CASES:
+    ok = 0
+    for _ in range(RUNS):
+        with tempfile.TemporaryDirectory() as tmp:
+            workdir = Path(shutil.copytree(FIXTURE_REPO, Path(tmp) / "repo"))
+            ok += passed(case, run_agent(case["prompt"], workdir), workdir)
+    print(f"{ok}/{RUNS}  {case['prompt']}")
+```
+
+``` { .text .ex-illus title="Illustration · output" }
+10/10  write the release notes since v1.2.0
+ 8/10  fix test_cart.py        <- the skill triggers 2 times out of 10 for no reason
+```
+
+Two measures say different things (Anthropic's article on agent evals, January 2026): **pass@k**, the probability that at least one of k trials succeeds, useful when a human picks among several proposals; **<span class="term" data-term="pass-at-k">pass^k</span>**, the probability that all k trials succeed, useful when the skill runs alone and must work every time. With a 75% success rate per trial, pass^3 drops to about 42%.
+
+To reduce variation without pretending to remove it: I pin the exact model version in the eval, move mechanical steps into scripts (level 2), enforce an output format, and do not count on temperature 0 (see [Determinism: where to put it](#determinism-where-to-put-it)).
+
+**When.** Before publishing a skill, on every change to its description or instructions, and on every model change. **Why.** It is the only way to know whether a description change improves triggering or degrades it. **Risks.** Ten runs do not tell 85% from 95%: 9 out of 10 and 10 out of 10 are compatible with the same real rate. I compare two versions over enough runs, or more cases, before concluding; and every run costs tokens, hence this level runs at night, not on every MR.
+
+:material-book-open-variant: Reference docs: [Anthropic, Demystifying evals for AI agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents) (January 2026); [Thinking Machines, Defeating Nondeterminism in LLM Inference](https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/) (September 2025)
+{ .doc-ref }
+
+### Where to run each level
+
+<span class="pill pill-status pill-status-ok" title="Still valid, checked November 2026">Current · 11/2026</span>
+
+```mermaid
+flowchart LR
+  MR["MR on the skill"] --> N123["levels 1, 2, 3<br/>pytest, a few seconds<br/>deterministic, blocking"]
+  N123 --> M["merge"]
+  M --> NIGHT["level 4 at night<br/>N runs per case"]
+  NIGHT --> CMP{"rate against<br/>the previous version"}
+  CMP -- "same or better" --> PUB["publish the skill"]
+  CMP -- "worse" --> READ["read the transcripts<br/>of the failures"]
+```
+
+Levels 1 to 3 block the MR, because a red there means a real defect. Level 4 never blocks an MR on a single failure: it compares a rate with that of the previous version.
+
+!!! maturity "Measuring maturity"
+    | Level | What I see in the team |
+    |---|---|
+    | N1 | skills are tried by hand after each change |
+    | N2 | the files and scripts of every skill have pytest tests run on every MR |
+    | N3 | recorded responses cover the code that reads the model, and a nightly eval compares each version with the previous one with no human action |
+    | N4 | a skill is only published if its triggering and success rate reach the set threshold, measured on the exact model version in use |
+
+    **I measure**: the share of each skill's mechanical steps moved into a tested script, and the eval success rate per skill version (read in the eval history).
+
 ## Measuring success
 
 I know a capability added to the agent works when it is really used and lets nothing dangerous through, not when I have installed many MCP servers or skills. Before adding one (MCP server, skill, hook, permissions, non-interactive job), I record a baseline over two to four weeks: for example the number of confirmations asked per session, or the time spent reviewing each MR by hand. I take the same measure over the same duration after the change. The guard metric is the number of forbidden actions executed (force push, reading a secret): if the agent becomes more autonomous but that number is no longer zero, the gain is fake.
@@ -1103,6 +1444,8 @@ I know a capability added to the agent works when it is really used and lets not
 | automatic review of every MR in non-interactive mode | delay between MR opening and the bot's comment, and share of remarks the author finds useful | comment in under 10 minutes for 95% of MRs, at least 6 useful remarks out of 10 | n/a internally; if the bot is sold to customers: comment in under an hour for 95% of MRs over the month, with a credit otherwise |
 | MCP server plugged into an external tool | share of tool calls that succeed, and response time | 99.5% of calls succeed, response in under 2 s for 95% of them | n/a internally; for an MCP server sold to customers: 99% of calls succeed over the month, with a penalty otherwise |
 | team skill distributed by a plugin | share of matching requests where the skill triggers on its own, on a sample of reviewed sessions | 8 requests out of 10 trigger the right skill without typing the command | n/a: no external contract |
+| skill tests (files, scripts, recorded responses) on every MR | share of skill failures caused by a broken file or script, per month | 0 | n/a: no external contract |
+| skill eval over N runs | correct triggering rate on positive and negative cases, pass^3 | at least 90% | n/a: no external contract |
 | read-only reviewer sub-agent | share of its remarks confirmed when I review the diff | at least 7 remarks out of 10 confirmed, otherwise I tighten its prompt and output format | n/a: no external contract |
 
 [Take with caution: example orders of magnitude, to set with the business]
@@ -1118,6 +1461,7 @@ I know a capability added to the agent works when it is really used and lets not
 | **Allowing everything in the shell**: I allow `Bash(*)` so I am no longer bothered. | `git push --force` goes through without confirmation and `cat .env` reads the file the `Read(.env)` rule was supposed to protect. | I allow reading and tests command by command, and I keep confirmation for anything that changes shared state ([Permissions](#permissions)). |
 | **A catch-all MCP tool**: I expose an `orders` tool with a free `action` parameter and an `env` field with no list of values. | The model guesses the values and nothing stops it from sending `env: "production"`. | I write one tool per action, with a description written for the AI and a schema that bounds the values ([What an MCP server exposes](#what-an-mcp-server-exposes-tools)). |
 | **A skill with a vague description**: I write `description: Helper for releases.` in my skill. | The agent never triggers it, and when I run it by hand it improvises. | I put in the description the sentences I would naturally say, then numbered steps with a guardrail like "publish nothing" ([Skill](#skill)). |
+| **A skill tested by a single run**: I try it once, it works, I publish. | It triggers wrongly two times out of ten for others. | Deterministic tests on every MR, then an eval over N runs ([Testing a skill](#testing-a-skill)). |
 | **A hook that blocks nothing**: my commit hook exits with code 1 and writes to standard output. | The commit goes through anyway and the model never sees the message. | To block, I exit with code 2 and write the reason to standard error (codes to check in the hooks docs), then I test the hook on its own with a sample JSON ([Hook](#hook)). |
 | **A non-interactive job with every right**: I run the agent in CI with a production token, no tool list and no turn limit. | A hidden instruction in a diff can make it push code, and an agent going in circles burns tokens up to the job timeout. | I give a short tool list, a token with no rights on production and a bounded number of turns ([Non-interactive mode](#non-interactive-mode-headless)). |
 | **An unknown marketplace**: I add a marketplace found online and install its plugins for the whole team. | Its hooks and MCP servers run with our rights on every machine. | I only add marketplaces whose maintainers I know, and I try each update in `local` scope before moving it to `project` ([Plugin and marketplace](#plugin-and-marketplace)). |
@@ -1128,6 +1472,7 @@ The typical questions:
 
 - "What is MCP?", "What is the difference between a tool and a skill?" How I answer: I say that the tool performs an action, and that the skill says what to do and in which order ([MCP](#mcp-model-context-protocol), [Skills and tools](#skills-and-tools-how-they-combine)).
 - "How do you test an LLM-based system when its answers vary?", "Does temperature 0 make the model deterministic?" How I answer: I talk about checked properties, pass rates over several runs and evals ([Testing an agent-based system](#testing-an-agent-based-system), [Determinism: where to put it](#determinism-where-to-put-it)).
+- "How do you test an agent skill when the model never answers the same way?" To answer: I separate the deterministic part (files, scripts, code that reads the response), tested on every MR, from the model's behavior, measured as a success rate by evals, with pass@k or pass^k depending on the need ([Separate the deterministic part](#separate-the-deterministic-part-from-the-rest), [Level 4](#level-4-measure-behavior-with-evals)).
 - "What is the difference between an instruction written in CLAUDE.md, a permission and a hook?" How I answer: the model can forget the instruction, the permission denies a tool whatever the model decides, the hook runs every time without the model choosing; I give the example of formatting and force push ([Permissions](#permissions), [Hook](#hook)).
 - "When do you launch a sub-agent, and what do you check afterwards?" How I answer: for a search that reads many files or a fresh look, with limited tools, a scope, a budget and an output format; then I double-check its negative conclusions ([Sub-agent](#sub-agent)).
 - "How do you run an agent in CI safely?" How I answer: nobody approves, so permissions are the protection; a short tool list, a token with no rights on production, a bounded number of turns, and output reviewed like an MR ([Non-interactive mode](#non-interactive-mode-headless)).
@@ -1191,3 +1536,7 @@ What is always true in a repo (CLAUDE.md) and what the agent learns along the wa
 - [Claude Code, "Common workflows" (accessed November 2026)](https://code.claude.com/docs/en/common-workflows)
 - [Anthropic, "How we built our multi-agent research system" (June 2025)](https://www.anthropic.com/engineering/multi-agent-research-system)
 - [Claude Code, "Headless mode" (accessed November 2026)](https://code.claude.com/docs/en/headless)
+- [Claude Docs, Agent Skills overview (accessed November 2026)](https://docs.claude.com/en/docs/agents-and-tools/agent-skills/overview)
+- [Claude Docs, Skill authoring best practices (accessed November 2026)](https://docs.anthropic.com/en/docs/agents-and-tools/agent-skills/best-practices)
+- [Git, Environment Variables, Pro Git 2nd edition (2014)](https://git-scm.com/book/en/v2/Git-Internals-Environment-Variables)
+- [pytest, tmp_path (accessed November 2026)](https://docs.pytest.org/en/stable/how-to/tmp_path.html)

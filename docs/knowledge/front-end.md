@@ -694,12 +694,99 @@ Les gains de vitesse annoncés vont souvent de « 10 fois plus rapide » à bien
 
     **Je mesure** : le LCP et l'INP au 75e centile des vrais utilisateurs, lus dans l'outil de mesure terrain ; le poids JavaScript compressé par route, lu dans le rapport du bundler en CI.
 
+## Rendu déterministe et hydratation
+
+<a class="pill pill-scope pill-scope-code" href="../architecture/#carte-des-echelles">Échelle · Code</a> <a class="pill pill-scope pill-scope-app" href="../architecture/#carte-des-echelles">Échelle · Application</a>
+
+Avec le rendu serveur ([SSR](#strategies-de-rendu)), un composant React est rendu deux fois : une fois sur le serveur pour produire le HTML, puis une fois dans le navigateur, qui doit retrouver exactement le même résultat pour s'y rattacher pendant l'<span class="term" data-term="hydration">hydratation</span>. Si le composant lit l'heure, tire un nombre au hasard ou formate une date selon le fuseau de la machine, les deux rendus diffèrent. Le socle (graine, horloge, fuseau) est dans [Déterminisme](determinisme.md).
+
+### Un rendu identique côté serveur et côté navigateur
+
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
+
+La carte d'une commande affiche « il y a 3 min » et un identifiant tiré au hasard pour relier le titre à la section. Le serveur rend « il y a 3 min » et `card-0.41`, le navigateur rend une seconde plus tard « il y a 4 min » et `card-0.87`. React signale une erreur d'hydratation, jette le HTML du serveur pour ce morceau et le refait : la page clignote, et le lecteur d'écran perd le lien entre le titre et la section.
+
+``` { .tsx .ex-bad title="À éviter" }
+// À éviter : l'heure et un identifiant aléatoire calculés pendant le rendu, différents sur le serveur et dans le navigateur
+export function OrderCard({ order }: { order: Order }) {
+  const id = `card-${Math.random()}`;
+  const minutes = Math.round((Date.now() - order.createdAt) / 60_000);
+  return (
+    <section aria-labelledby={id}>
+      <h2 id={id}>Commande {order.number}</h2>
+      <p>Il y a {minutes} min</p>
+    </section>
+  );
+}
+```
+
+``` { .tsx .ex-good title="Recommandé" }
+// Bien : useId donne le même identifiant des deux côtés, la date est formatée avec un fuseau fixé, l'heure relative arrive après l'hydratation
+const DATE_FORMAT = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' });
+
+export function OrderCard({ order }: { order: Order }) {
+  const id = useId();
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => setNow(Date.now()), []);
+  const label = now === null
+    ? DATE_FORMAT.format(order.createdAt)
+    : `Il y a ${Math.round((now - order.createdAt) / 60_000)} min`;
+  return (
+    <section aria-labelledby={id}>
+      <h2 id={id}>Commande {order.number}</h2>
+      <p>{label}</p>
+    </section>
+  );
+}
+```
+
+Les règles qui en découlent :
+
+- le rendu d'un composant est une fonction pure de ses props et de son état : pas de `Date.now()`, `Math.random()`, `localStorage` ni `window` pendant le rendu ;
+- ce qui dépend du navigateur (heure courante, taille d'écran, préférences) se lit dans un `useEffect`, après l'hydratation ;
+- un identifiant pour l'accessibilité vient de `useId` (React 18, 2022) ;
+- une date affichée au premier rendu est formatée avec une locale et un fuseau explicites, sinon le serveur en UTC et le navigateur à Paris écrivent deux heures différentes ;
+- `suppressHydrationWarning` ne sert que pour un texte qui doit vraiment différer, comme un horodatage, sur un seul élément.
+
+Le mode strict de React (`StrictMode`) appelle chaque composant deux fois en développement pour révéler les rendus impurs avant la production.
+
+Pour le tester, je fais échouer les tests E2E sur toute erreur d'hydratation dans la console :
+
+``` { .typescript .ex-good title="Recommandé" }
+// Bien : un test E2E échoue si la page signale une erreur d'hydratation
+test('la liste des commandes s\'hydrate sans écart', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
+  await page.goto('/orders');
+  await expect(page.getByRole('heading', { name: /Commande/ }).first()).toBeVisible();
+  expect(errors.filter(text => /hydrat/i.test(text))).toEqual([]);
+});
+```
+
+Lancé avec un fuseau de navigateur différent de celui du serveur (`timezoneId: 'America/Los_Angeles'` dans la configuration Playwright), ce test attrape aussi les dates formatées sans fuseau.
+
+**Quand.** Toute application en SSR ou en génération statique qui hydrate : Next.js, Remix, Nuxt, Astro avec des îlots. **Pourquoi.** Une hydratation sans écart garde le gain du rendu serveur ; un écart le perd et casse parfois l'accessibilité. **Risques.** Tout repousser dans `useEffect` fait apparaître le contenu après l'hydratation, donc plus tard, et décale la mise en page : je garde au premier rendu une version déterministe (la date absolue) de même taille.
+
+:material-book-open-variant: Doc de référence : [React, hydrateRoot](https://react.dev/reference/react-dom/client/hydrateRoot) (consultée en novembre 2026) ; [React, useId](https://react.dev/reference/react/useId) (consultée en novembre 2026) ; [React, Keeping Components Pure](https://react.dev/learn/keeping-components-pure) (consultée en novembre 2026) ; [Next.js, Text content does not match server-rendered HTML](https://nextjs.org/docs/messages/react-hydration-error) (consultée en novembre 2026)
+{ .doc-ref }
+
+!!! maturity "Mesurer la maturité"
+    | Niveau | Ce que j'observe dans l'équipe |
+    |---|---|
+    | N1 | les erreurs d'hydratation sont corrigées quand quelqu'un les voit dans la console |
+    | N2 | `StrictMode` est actif en développement, les identifiants viennent de `useId` et les dates du premier rendu ont un fuseau explicite |
+    | N3 | les tests E2E échouent sur toute erreur d'hydratation, dans un fuseau différent de celui du serveur |
+    | N4 | les erreurs d'hydratation remontées par le suivi des erreurs en production sont comptées par page, et l'équipe vise zéro |
+
+    **Je mesure** : le nombre d'erreurs d'hydratation par jour en production, lu dans l'outil de suivi des erreurs du navigateur.
+
 ## Mesurer le succès
 
 Une solution front-end marche quand un chiffre vu par l'utilisateur bouge dans le bon sens sans qu'un autre se dégrade. Avant de changer quoi que ce soit, je relève une base : le LCP et l'INP au 75e centile des vrais utilisateurs, le poids JavaScript par route ou la durée du build des quatre dernières semaines, par exemple. Après le changement, je relève la même mesure, de la même façon, sur une fenêtre de même durée, pour ne pas comparer une semaine de soldes à une semaine creuse. Et je choisis une métrique de garde qui ne doit pas bouger : passer en micro front-ends ne doit pas alourdir les pages, changer de bundler ne doit pas faire grossir le bundle, une page en ISR ne doit pas afficher un prix plus vieux que le délai promis.
 
 | Solution ou situation | Indicateur de succès (SLI) | SLO probable | SLA probable |
 |---|---|---|---|
+| rendu déterministe ([Rendu déterministe et hydratation](#rendu-deterministe-et-hydratation)) | erreurs d'hydratation par jour en production | 0 | sans objet : pas de contrat externe |
 | stratégie de rendu des pages publiques ([Stratégies de rendu](#strategies-de-rendu)) | LCP au 75e centile des vrais utilisateurs | sous 2,5 s, le seuil « bon » des Core Web Vitals | sans objet : pas de contrat externe |
 | interface React du panier ([React](#react-et-les-interfaces-a-composants)) | INP au 75e centile des vrais utilisateurs sur les pages panier | sous 200 ms, le seuil « bon » des Core Web Vitals | sans objet : pas de contrat externe |
 | PWA sur mobile ([Application web sur mobile, PWA et iPhone](#application-web-sur-mobile-pwa-et-iphone)) | part des ouvertures sans réseau qui affichent le dernier panier au lieu d'une page d'erreur | 99 % sur 30 jours glissants | sans objet : pas de contrat externe |
@@ -726,6 +813,7 @@ Une solution front-end marche quand un chiffre vu par l'utilisateur bouge dans l
 
 Les questions typiques :
 
+- « Qu'est-ce qu'une erreur d'hydratation, et comment l'évites-tu ? » Pour répondre : le rendu du serveur et le premier rendu du navigateur diffèrent ; je garde le rendu pur (pas d'heure ni de hasard), `useId` pour les identifiants, un fuseau explicite pour les dates, et un test E2E qui échoue sur l'erreur ([Rendu déterministe et hydratation](#rendu-deterministe-et-hydratation)).
 - « Une PWA peut-elle remplacer une appli native sur iPhone ? », « Pourquoi ce composant React ne se met pas à jour ? » Pour répondre : je cite les limites d'iOS (WebKit imposé, installation manuelle, notifications depuis iOS 16.4) et l'état modifié sans nouvel objet ([Application web sur mobile, PWA et iPhone](#application-web-sur-mobile-pwa-et-iphone), [React](#react-et-les-interfaces-a-composants)).
 - « Quand passerais-tu à des micro front-ends ? », « Comment évites-tu de charger React trois fois ? » Pour répondre : je pars du nombre d'équipes qui s'attendent pour livrer, je découpe par domaine, je compare les quatre façons d'assembler, puis je partage React en singleton avec Module Federation ([Micro front-ends](#micro-front-ends)).
 - « CSR, SSR, SSG ou ISR pour une boutique en ligne ? » Pour répondre : je classe les pages selon trois questions (référencée, personnalisée, fréquence de changement), je choisis route par route, et je cite le piège de la page personnalisée mise en cache par le CDN ([Stratégies de rendu](#strategies-de-rendu)).
@@ -739,6 +827,7 @@ Ce qui fait une bonne réponse : elle nomme le compromis, ce que le choix apport
 
 | Situation | J'utilise |
 |---|---|
+| ma page rendue par le serveur clignote et la console signale une erreur d'hydratation | rendu pur, `useId`, fuseau explicite, lecture du navigateur dans `useEffect` |
 | mon panier affiche le nombre d'articles à trois endroits de la page, et ils finissent par ne plus être d'accord après quelques clics | React (ou Vue, Svelte), l'écran décrit pour un état donné |
 | je dois rendre ma boutique utilisable sur iPhone, avec une icône sur l'écran d'accueil et le dernier panier hors ligne | PWA, testée sur un vrai iPhone |
 | plusieurs équipes se bloquent sur un même front : une seule mise en production commune, une file d'attente de merge requests | micro front-ends découpés par domaine, shell et contrat versionné |
@@ -772,3 +861,6 @@ Ce qui fait une bonne réponse : elle nomme le compromis, ce que le choix apport
 - [React, « Quick Start » (version 19, consultée en novembre 2026)](https://react.dev/learn)
 - [web.dev, « Learn PWA » (consultée en novembre 2026)](https://web.dev/learn/pwa)
 - [WebKit, « Web Push for Web Apps on iOS and iPadOS » (2023)](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/)
+- [React, hydrateRoot (consultée en novembre 2026)](https://react.dev/reference/react-dom/client/hydrateRoot)
+- [React, Keeping Components Pure (consultée en novembre 2026)](https://react.dev/learn/keeping-components-pure)
+

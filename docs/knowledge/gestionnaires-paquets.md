@@ -613,6 +613,58 @@ Sortie illustrative. Le SBOM se génère depuis le lockfile ou l'image (`syft`, 
 
     **Je mesure** : le temps entre une alerte publique sur un paquet et la réponse « touché ou pas » pour tous les services, lu dans les SBOM ; la taille de la liste blanche des scripts.
 
+## Builds reproductibles
+
+<a class="pill pill-scope pill-scope-code" href="../architecture/#carte-des-echelles">Échelle · Code</a> <a class="pill pill-scope pill-scope-infra" href="../architecture/#carte-des-echelles">Échelle · Infrastructure</a> <span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
+
+Un lockfile garantit que j'installe les mêmes dépendances. Il ne garantit pas que le **binaire** que je publie soit le même d'un build à l'autre. Un <span class="term" data-term="reproducible-build">build reproductible</span> donne un artefact identique au bit près à partir des mêmes sources, quelle que soit la machine ou l'heure du build. C'est ce qui permet à quelqu'un d'autre de reconstruire mon paquet et de vérifier que le binaire publié vient bien de ces sources, et pas d'une machine de build compromise.
+
+Je construis deux fois la même archive, à une minute d'écart, et les empreintes diffèrent :
+
+``` { .text .ex-illus title="Illustration" }
+build 1  sha256 3b1f...e07   my-api-1.4.0.tar.gz
+build 2  sha256 9ac2...41d   my-api-1.4.0.tar.gz
+
+diffoscope my-api-1.4.0.tar.gz (build 1) my-api-1.4.0.tar.gz (build 2)
+  file list order : build/b.js, build/a.js   |   build/a.js, build/b.js
+  mtime           : 2026-11-26 10:41:07      |   2026-11-26 10:42:13
+  gzip header     : timestamp 1795689667     |   timestamp 1795689733
+```
+
+Les sources classiques de différence : l'heure du build écrite dans l'archive ou le binaire, l'ordre des fichiers renvoyé par le système de fichiers, le chemin du dossier de build, l'utilisateur, la locale, et un identifiant aléatoire généré pendant le build.
+
+``` { .bash .ex-bad title="À éviter" }
+# À éviter : l'archive garde l'heure de chaque fichier, l'ordre du disque et l'heure de compression
+tar -czf my-api-1.4.0.tar.gz build
+```
+
+``` { .bash .ex-good title="Recommandé" }
+# Bien : l'heure vient du dernier commit, les fichiers sont triés, le propriétaire et l'en-tête gzip sont neutres
+export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+tar --sort=name --mtime="@${SOURCE_DATE_EPOCH}" --owner=0 --group=0 --numeric-owner \
+    -cf my-api-1.4.0.tar build
+gzip -n my-api-1.4.0.tar
+```
+
+La variable `SOURCE_DATE_EPOCH` est une convention lue par de nombreux outils (compilateurs, générateurs de documentation, BuildKit pour les images Docker) : ils l'utilisent à la place de l'heure courante. GNU Tar trie les noms avec `--sort=name` depuis sa version 1.28, et `gzip -n` n'écrit ni nom ni heure dans l'en-tête.
+
+Pour aller plus loin, deux outils construisent dans un environnement **hermétique** (sans accès au réseau ni aux outils de la machine) : Nix, où chaque paquet est décrit par l'empreinte de toutes ses entrées, et Bazel, qui isole chaque étape du build. Pour vérifier, `diffoscope` montre la différence exacte entre deux artefacts, et `reprotest` construit deux fois en faisant varier l'environnement (heure, locale, chemin) pour trouver ce qui fuit.
+
+**Quand.** Paquets et images que d'autres installent : bibliothèques publiques, images de base, outils distribués en interne ; c'est aussi une exigence des niveaux élevés de SLSA. **Pourquoi.** Une compromission du serveur de build se voit, puisque la reconstruction indépendante ne donne pas la même empreinte ; et un artefact identique évite des redéploiements inutiles. **Risques.** La reproductibilité se casse sans bruit à la mise à jour d'un outil : sans un job de CI qui construit deux fois et compare, je ne le vois pas. Elle ne dit rien de la sûreté du code source : un build reproductible d'un code malveillant reste malveillant.
+
+:material-book-open-variant: Doc de référence : [Reproducible Builds, SOURCE_DATE_EPOCH](https://reproducible-builds.org/docs/source-date-epoch/) (consultée en novembre 2026) ; [Reproducible Builds, Archive metadata](https://reproducible-builds.org/docs/archives/) (consultée en novembre 2026) ; [Docker, Reproducible builds with GitHub Actions](https://docs.docker.com/build/ci/github-actions/reproducible-builds/) (consultée en novembre 2026)
+{ .doc-ref }
+
+!!! maturity "Mesurer la maturité"
+    | Niveau | Ce que j'observe dans l'équipe |
+    |---|---|
+    | N1 | l'équipe sait si deux builds des mêmes sources donnent le même artefact, pour au moins un paquet |
+    | N2 | `SOURCE_DATE_EPOCH` est fixé dans la CI, les archives sont triées, et l'image de base est épinglée par digest |
+    | N3 | un job de CI construit deux fois et bloque la publication si les empreintes diffèrent |
+    | N4 | une reconstruction indépendante (autre machine, autre équipe) vérifie les artefacts publiés, et chaque écart est traité comme un incident de sécurité |
+
+    **Je mesure** : la part des artefacts publiés dont deux builds donnent la même empreinte, lue dans le job de comparaison de la CI.
+
 ## Mettre à jour les dépendances
 
 <a class="pill pill-scope pill-scope-app" href="../architecture/#carte-des-echelles">Échelle · Application</a> <span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
@@ -667,6 +719,7 @@ Je sais que ma gestion des dépendances marche quand les installations sont rapi
 
 | Solution | Indicateur de succès (SLI) | SLO probable | SLA probable |
 |---|---|---|---|
+| build reproductible ([Builds reproductibles](#builds-reproductibles)) | part des artefacts publiés dont deux builds donnent la même empreinte | 100 % des paquets publics | sans objet : pas de contrat externe |
 | lockfile figé en CI | part des pipelines rouges sans changement de code ni de lockfile | moins de 1 % par mois | sans objet : pas de contrat externe |
 | cache des téléchargements en CI | durée de l'étape d'installation | moins de 60 s dans 95 % des pipelines | sans objet : pas de contrat externe |
 | registre d'entreprise en miroir | part des pipelines bloqués par une panne d'un registre public | 0 par trimestre | sans objet : pas de contrat externe |
@@ -692,6 +745,7 @@ Je sais que ma gestion des dépendances marche quand les installations sont rapi
 
 Les questions typiques :
 
+- « Un lockfile suffit-il pour que deux builds donnent le même binaire ? » Pour répondre : non, il fixe les dépendances, pas l'heure, l'ordre des fichiers ni le chemin écrits dans l'artefact ; je fixe `SOURCE_DATE_EPOCH`, je trie les archives et je compare deux builds en CI ([Builds reproductibles](#builds-reproductibles)).
 - « À quoi sert un lockfile ? Faut-il le commiter ? » Pour répondre : le manifeste dit ce que j'accepte, le lockfile ce qui a été choisi ; oui pour une application, oui aussi pour la CI d'une bibliothèque, en sachant que ses utilisateurs ne le lisent pas ([Manifeste et lockfile](#manifeste-et-lockfile)).
 - « Quelle différence entre `npm install` et `npm ci` ? » Pour répondre : `install` peut réécrire le lockfile, `ci` l'installe exactement et échoue s'il ne correspond plus ([Manifeste et lockfile](#manifeste-et-lockfile)).
 - « Que veulent dire `^` et `~` ? Et SemVer ? » Pour répondre : majeur, mineur, correctif, puis les plages, avec le piège des versions 0.x ([Versions et plages](#versions-et-plages)).
@@ -709,6 +763,7 @@ Les questions par métier, avec des réponses plus détaillées et des exercices
 
 | Situation | J'utilise |
 |---|---|
+| je publie une bibliothèque ou une image que d'autres installent, et je veux qu'ils puissent vérifier qu'elle vient bien de mes sources | build reproductible, `SOURCE_DATE_EPOCH`, double build comparé en CI |
 | je démarre un projet Python et je veux un lockfile, un environnement virtuel et la bonne version de Python sans trois outils | uv |
 | mon projet Python a besoin de bibliothèques non Python, comme CUDA pour un modèle ou GDAL pour des cartes | conda (ou pixi), puis pip ou uv pour le reste |
 | je démarre un projet JavaScript seul, sans contrainte particulière | npm, déjà livré avec Node |
@@ -733,3 +788,7 @@ Les questions par métier, avec des réponses plus détaillées et des exercices
 - [Alex Birsan, Dependency Confusion (février 2021)](https://medium.com/@alex.birsan/dependency-confusion-4a5d60fec610)
 - [CycloneDX, spécification SBOM (date de publication non indiquée)](https://cyclonedx.org/specification/overview/)
 - [SLSA, niveaux de sécurité de la chaîne de build (version 1.0, avril 2023)](https://slsa.dev/spec/v1.0/)
+- [Reproducible Builds, SOURCE_DATE_EPOCH (consultée en novembre 2026)](https://reproducible-builds.org/docs/source-date-epoch/)
+- [Reproducible Builds, Archive metadata (consultée en novembre 2026)](https://reproducible-builds.org/docs/archives/)
+- [diffoscope (consultée en novembre 2026)](https://diffoscope.org/)
+

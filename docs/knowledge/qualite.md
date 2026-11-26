@@ -2053,6 +2053,8 @@ J'enchaîne des paliers `health_check`, `smoke`, puis `regression`, en espérant
 3. Chercher la cause : données partagées, attente fixe, ressource saturée, ordre des tests.
 4. Pas de relance silencieuse : une relance doit laisser une trace, sinon le problème devient invisible.
 
+Comment supprimer chaque cause (hasard, heure, ordre, réseau, environnement) au lieu de la contourner : [Déterminisme](determinisme.md#la-carte-des-sources).
+
 ```mermaid
 flowchart TD
   A[test instable repéré] --> Q["quarantaine : hors du chemin bloquant<br/>ticket, propriétaire, date limite"]

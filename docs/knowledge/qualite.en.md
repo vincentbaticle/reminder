@@ -2053,6 +2053,8 @@ I chain `health_check`, `smoke`, then `regression` tiers, hoping to go faster. T
 3. Look for the cause: shared data, fixed wait, saturated resource, test order.
 4. No silent retry: a retry must leave a trace, otherwise the problem becomes invisible.
 
+How to remove each cause (randomness, time, order, network, environment) instead of working around it: [Determinism](determinisme.md#the-map-of-sources).
+
 ```mermaid
 flowchart TD
   A[flaky test spotted] --> Q["quarantine: off the blocking path<br/>ticket, owner, deadline"]

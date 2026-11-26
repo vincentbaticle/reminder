@@ -93,7 +93,7 @@ hide:
 
     Carte des échelles (code, application, système, infrastructure, entreprise), styles d'architecture, architecture hexagonale (quand, pourquoi, comment), urbanisation du SI et TOGAF, DDD, CAP et PACELC, réplication et quorum, sagas, CQRS, résilience (retry, circuit breaker), haute disponibilité, RTO et RPO, estimation de capacité, C4 et fitness functions, tech radar d'entreprise.
 
-    *:material-calendar-check: Mis à jour le 17/11/2026*
+    *:material-calendar-check: Mis à jour le 26/11/2026*
 
     [:octicons-arrow-right-24: Ouvrir](knowledge/architecture.md)
 
@@ -103,7 +103,7 @@ hide:
 
     React, application web sur mobile et PWA (iPhone, service worker), micro front-ends et Module Federation, design system et Storybook, stratégies de rendu (CSR, SSR, SSG, ISR), bundlers.
 
-    *:material-calendar-check: Mis à jour le 16/11/2026*
+    *:material-calendar-check: Mis à jour le 26/11/2026*
 
     [:octicons-arrow-right-24: Ouvrir](knowledge/front-end.md)
 
@@ -116,6 +116,26 @@ hide:
     *:material-calendar-check: Mis à jour le 23/11/2026*
 
     [:octicons-arrow-right-24: Ouvrir](knowledge/sql.md)
+
+-   :material-gamepad-variant-outline:{ .lg .middle } **Déterminisme dans le jeu vidéo**
+
+    ---
+
+    Boucle à pas fixe, flottants et virgule fixe, lockstep et rollback, hash d'état et désynchronisation, génération procédurale par graine, replays, tester un jeu déterministe.
+
+    *:material-calendar-check: Mis à jour le 26/11/2026*
+
+    [:octicons-arrow-right-24: Ouvrir](knowledge/determinisme-jeu-video.md)
+
+-   :material-chip:{ .lg .middle } **Systèmes embarqués et temps réel**
+
+    ---
+
+    Temps réel dur et souple, WCET, code analysable (MISRA C), rate monotonic et temps de réponse, inversion de priorité, exécutif cyclique et ARINC 653, Linux PREEMPT_RT, SIL, HIL et MC/DC.
+
+    *:material-calendar-check: Mis à jour le 26/11/2026*
+
+    [:octicons-arrow-right-24: Ouvrir](knowledge/temps-reel.md)
 
 </div>
 
@@ -231,7 +251,7 @@ hide:
 
     pyramide, trophée, nid d'abeille, quadrants, ISO/IEC 25010, niveaux de test, tests synthétiques, Testcontainers, contrats, Gherkin, couverture, quality gates, CI, tests canary et blue-green, A/B test, mutation testing, écoles de Londres et de Detroit, tests instables, revue.
 
-    *:material-calendar-check: Mis à jour le 17/11/2026*
+    *:material-calendar-check: Mis à jour le 26/11/2026*
 
     [:octicons-arrow-right-24: Ouvrir](knowledge/qualite.md)
 
@@ -245,13 +265,23 @@ hide:
 
     [:octicons-arrow-right-24: Ouvrir](knowledge/conception-tests.md)
 
+-   :material-dice-multiple-outline:{ .lg .middle } **Déterminisme**
+
+    ---
+
+    Sources de variation, graine et générateur, horloge injectée, ordre et concurrence, cassettes, suite de tests déterministe, et la carte des domaines : jeu vidéo, temps réel, réplication, workflows durables, données, finance, builds, front-end, agents.
+
+    *:material-calendar-check: Mis à jour le 26/11/2026*
+
+    [:octicons-arrow-right-24: Ouvrir](knowledge/determinisme.md)
+
 -   :material-tools:{ .lg .middle } **Panorama des outils techniques**
 
     ---
 
     RabbitMQ, Kafka, Pub/Sub, Redis, PostgreSQL, BigQuery, Kubernetes, Argo CD, CI, observabilité, Playwright, k6, Checkly : mini benchmarks et pourquoi l'un ou l'autre, et les tech radars (Thoughtworks, CNCF, Zalando, BYOR).
 
-    *:material-calendar-check: Mis à jour le 23/11/2026*
+    *:material-calendar-check: Mis à jour le 26/11/2026*
 
     [:octicons-arrow-right-24: Ouvrir](knowledge/outils.md)
 
@@ -261,7 +291,7 @@ hide:
 
     Système, versions d'outils et langage, manifeste et lockfile, SemVer et plages, résolution des conflits, npm, pnpm, yarn, Bun, uv, Poetry, Composer, Maven, workspaces, registres privés, sécuriser l'installation, mises à jour.
 
-    *:material-calendar-check: Mis à jour le 17/11/2026*
+    *:material-calendar-check: Mis à jour le 26/11/2026*
 
     [:octicons-arrow-right-24: Ouvrir](knowledge/gestionnaires-paquets.md)
 
@@ -271,7 +301,7 @@ hide:
 
     Décisions pilotées par les données, time to insight, temps réel, A/B testing, visualisation, gouvernance des données, contrôle de la qualité (dimensions, réconciliation, cause racine, pandas), data science, IA prédictive et générative, FinOps.
 
-    *:material-calendar-check: Mis à jour le 23/11/2026*
+    *:material-calendar-check: Mis à jour le 26/11/2026*
 
     [:octicons-arrow-right-24: Ouvrir](knowledge/donnees-decision.md)
 
@@ -281,7 +311,7 @@ hide:
 
     EMIR, MiFIR, SFTR, MMSR, chaîne d'un rapport transactionnel, LEI et UTI, rejets et corrections, évaluer l'impact d'une anomalie, dispositif de contrôle.
 
-    *:material-calendar-check: Mis à jour le 23/11/2026*
+    *:material-calendar-check: Mis à jour le 26/11/2026*
 
     [:octicons-arrow-right-24: Ouvrir](knowledge/reporting-reglementaire.md)
 
@@ -317,7 +347,7 @@ hide:
 
     Donner des capacités à un agent de code et les encadrer : outils, permissions, MCP, skills, sub-agents, hooks, plugins, mods, mode non interactif, workflows multi-agents.
 
-    *:material-calendar-check: Mis à jour le 17/11/2026*
+    *:material-calendar-check: Mis à jour le 26/11/2026*
 
     [:octicons-arrow-right-24: Ouvrir](knowledge/ia-capacites.md)
 
@@ -487,7 +517,7 @@ Pour chaque métier, les questions posées avec une piste de réponse et des lie
 
     Les expressions françaises les plus courantes, leur sens et leur vrai équivalent anglais, avec un exemple. Page bilingue.
 
-    *:material-calendar-check: Mis à jour le 23/11/2026*
+    *:material-calendar-check: Mis à jour le 26/11/2026*
 
     [:octicons-arrow-right-24: Ouvrir](knowledge/expressions.md)
 
@@ -497,7 +527,7 @@ Pour chaque métier, les questions posées avec une piste de réponse et des lie
 
     Pourquoi, quand et comment faire sa veille, et les sources à suivre pour l'architecte, la DevX et la plateforme, la QA, le développeur, le workplace et le product manager.
 
-    *:material-calendar-check: Mis à jour le 23/11/2026*
+    *:material-calendar-check: Mis à jour le 26/11/2026*
 
     [:octicons-arrow-right-24: Ouvrir](knowledge/veille.md)
 

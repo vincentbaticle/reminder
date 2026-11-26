@@ -181,7 +181,7 @@ En entretien QA, beaucoup de questions demandent en réalité « raconte-moi le 
 - Un `sleep` ou des relances automatiques cachent le problème, et parfois un vrai bug.
 - Pour une suite lente, je découpe en <span class="term" data-term="test-shard">shards</span> par compte et par tag, je prépare l'état par l'API, et je descends les vérifications qui n'ont rien à faire en E2E.
 
-**À relire** : [Stratégie face à un test instable](../../knowledge/qualite.md#strategie-face-a-un-test-instable), [Causes d'instabilité qui ne sont pas des bugs de test](../../knowledge/qualite.md#causes-dinstabilite-qui-ne-sont-pas-des-bugs-de-test), [Outils de diagnostic](../../knowledge/qualite.md#outils-de-diagnostic-ce-quils-montrent-vraiment), [Paralléliser sans casser](../../knowledge/qualite.md#paralleliser-sans-casser), [Mettre en quarantaine sans bloquer](../../knowledge/qualite.md#mettre-en-quarantaine-sans-bloquer)
+**À relire** : [Stratégie face à un test instable](../../knowledge/qualite.md#strategie-face-a-un-test-instable), [Causes d'instabilité qui ne sont pas des bugs de test](../../knowledge/qualite.md#causes-dinstabilite-qui-ne-sont-pas-des-bugs-de-test), [Outils de diagnostic](../../knowledge/qualite.md#outils-de-diagnostic-ce-quils-montrent-vraiment), [Paralléliser sans casser](../../knowledge/qualite.md#paralleliser-sans-casser), [Mettre en quarantaine sans bloquer](../../knowledge/qualite.md#mettre-en-quarantaine-sans-bloquer), [La carte des sources de non-déterminisme](../../knowledge/determinisme.md#la-carte-des-sources), [Journaliser la graine](../../knowledge/determinisme.md#journaliser-la-graine-pour-rejouer-un-echec)
 
 ## Tests d'API, de contrat et de performance
 
@@ -364,9 +364,10 @@ En entretien QA, beaucoup de questions demandent en réalité « raconte-moi le 
 
 - Je ne compare pas un texte exact : je vérifie des propriétés (format, champs présents, refus attendu), je mesure un taux de réussite sur plusieurs passages, et je garde un jeu d'évaluations rejoué à chaque changement de prompt ou de modèle.
 - La température 0 ne rend pas le modèle déterministe : je mets le déterminisme dans le code qui entoure le modèle.
+- Pour une skill d'agent, je teste à chaque MR ce qui est déterministe (l'en-tête du `SKILL.md`, les scripts, le code qui lit la réponse, sur des réponses enregistrées), et je mesure le reste par une eval de N lancements, en pass@k ou pass^k selon le besoin.
 - Pour l'AI Act, je situe l'usage dans les quatre niveaux de risque et je distingue fournisseur et déployeur : un assistant de code n'est en général pas un système à haut risque.
 
-**À relire** : [Tester un système à base d'agents](../../knowledge/ia-capacites.md#tester-un-systeme-a-base-dagents), [Ce que ça change pour une équipe de dev et de QA](../../knowledge/ia-entreprise.md#ce-que-ca-change-pour-une-equipe-de-dev-et-de-qa)
+**À relire** : [Tester un système à base d'agents](../../knowledge/ia-capacites.md#tester-un-systeme-a-base-dagents), [Tester une skill](../../knowledge/ia-capacites.md#tester-une-skill), [Ce que ça change pour une équipe de dev et de QA](../../knowledge/ia-entreprise.md#ce-que-ca-change-pour-une-equipe-de-dev-et-de-qa)
 
 ### « Comment restes-tu à jour sur les outils de test ? Quel livre t'a marqué ? »
 

@@ -315,12 +315,86 @@ On top of these come format and consistency checks (an end date after the start 
 
     **I measure**: the share of issues found by our checks rather than by the repository or the regulator, from the tracking tool; the false positive rate per check.
 
+## Exact computations and replayable reports
+
+A regulatory report is deterministic twice over: every amount must be **exact** to the cent under a written rounding rule, and a report sent a year ago must be **recomputable identically** when an auditor asks. The core (seed, clock, order) is in [Determinism](determinisme.md); here is what is specific to regulatory figures.
+
+### Exact amounts: decimals and the rounding rule
+
+<span class="pill pill-status pill-status-ok" title="Still valid, checked November 2026">Current · 11/2026</span>
+
+I compute a position's notional amount with floats: `0.1 + 0.2` is `0.30000000000000004`, and a sum of thousands of transactions ends up one cent away from the value the counterparty computes. The two reports no longer match, and the trade repository's reconciliation flags a break. A floating-point number is stored in base 2: most decimal amounts have no exact representation. A <span class="term" data-term="decimal-arithmetic">decimal number</span> (`Decimal` in Python, `BigDecimal` in Java, `NUMERIC` in SQL) stores the amount in base 10, exactly as it is written.
+
+``` { .python .ex-bad title="Avoid" }
+# Avoid: floats and implicit rounding, 2.675 becomes 2.67 because 2.675 does not exist in base 2
+fee = 2.675
+print(round(fee, 2))  # 2.67
+```
+
+``` { .python .ex-good title="Recommended" }
+# Good: amount as a decimal built from a string, rounding rule named and applied only once
+from decimal import Decimal, ROUND_HALF_UP
+
+CENT = Decimal("0.01")
+fee = Decimal("2.675")
+print(fee.quantize(CENT, rounding=ROUND_HALF_UP))  # 2.68
+```
+
+The rounding rule is not a technical detail: "round half up" (`ROUND_HALF_UP`) or "round half to even", known as banker's rounding (`ROUND_HALF_EVEN`, which gives `2.66` for `2.665`), and when I round (each line then the sum, or the sum only) change the total. I take the rule from the regime's text or the validation specification, write it in the code under an explicit name, and test it on its boundary values.
+
+**Risks.** A `Decimal(2.675)` built from a float keeps the float's error: I always build from a string or an integer. A hidden conversion to float (a dataframe library, a JSON export) brings the difference back: I test the amount at the file output, not only in the computation.
+
+:material-book-open-variant: Reference docs: [Python, decimal, Decimal fixed-point and floating-point arithmetic](https://docs.python.org/3/library/decimal.html) (accessed November 2026)
+{ .doc-ref }
+
+### Recomputing a past report identically
+
+<span class="pill pill-status pill-status-ok" title="Still valid, checked November 2026">Current · 11/2026</span>
+
+In November, an auditor asks me to justify the March 31 report, sent on April 1. If I rerun the computation today, it reads today's reference data: an LEI changed status in June, an exchange rate was corrected in May. The total no longer matches the file sent, and I can no longer prove where it came from. The recomputation needs two dates: the date **on which** the facts apply (March 31) and the date **at which** I knew them (April 1). This is the <span class="term" data-term="bitemporal-data">bitemporal</span> model.
+
+``` { .sql .ex-bad title="Avoid" }
+-- Avoid: today's reference data, the recomputed March report changes over time
+SELECT t.uti, t.notional, c.lei_status
+FROM trades t JOIN counterparties c ON c.lei = t.counterparty_lei
+WHERE t.trade_date <= DATE '2026-03-31';
+```
+
+``` { .sql .ex-good title="Recommended" }
+-- Good: the reference data version valid on March 31, as it was known when the report was sent on April 1
+SELECT t.uti, t.notional, c.lei_status
+FROM trades t JOIN counterparties_history c
+  ON c.lei = t.counterparty_lei
+ AND c.valid_from <= DATE '2026-03-31' AND DATE '2026-03-31' < c.valid_to
+ AND c.recorded_at <= TIMESTAMP '2026-04-01 06:00:00'
+ AND (c.superseded_at IS NULL OR c.superseded_at > TIMESTAMP '2026-04-01 06:00:00')
+WHERE t.trade_date <= DATE '2026-03-31';
+```
+
+With every report sent, I also keep the version of the code that produced it and a hash (SHA-256) of the file. The file itself is generated deterministically: rows sorted on a unique key (the UTI), number and date formats fixed, no generation time in the content. The recomputation is validated when it gives the same hash again.
+
+**When.** Any report a regulator or an auditor may ask me to justify, and any correction of a past report. **Why.** I can prove where every declared figure comes from, and a later correction is computed on the right basis. **Risks.** Bitemporal history costs storage and complicates every query: I keep it for the reference data that feeds a report, and hide the complexity in tested "as-of" views.
+
+:material-book-open-variant: Reference docs: [Martin Fowler, Bitemporal History](https://martinfowler.com/articles/bitemporal-history.html) (2021); [Basel Committee, BCBS 239, Principles for effective risk data aggregation and risk reporting](https://www.bis.org/publ/bcbs239.htm) (January 2013)
+{ .doc-ref }
+
+!!! maturity "Measuring maturity"
+    | Level | What I see in the team |
+    |---|---|
+    | N1 | amounts are decimals and the rounding rule is known, but a past report is recomputed by hand, with no guarantee |
+    | N2 | the rounding rule is written in the code and tested; reference data used in reports is historized; every report sent keeps its code version and its hash |
+    | N3 | a job regularly recomputes a sample of past reports and compares the hash with the file sent, with no intervention |
+    | N4 | the team tracks rounding breaks reported by counterparties or the trade repository and recomputations that do not give the same hash, and aims for zero |
+
+    **I measure**: the share of past reports whose recomputation gives the same hash, read in the control job; the number of rounding breaks at reconciliation, per month.
+
 ## Measuring success
 
 I know the framework works when errors are found by us, early, and fixed at the source. Before changing something (a new check, a mapping fix), I record a **baseline** over a month: for example the first-time acceptance rate and the number of issues found by the repository rather than by our checks. I take **the same measure** the following month. The **guardrail metric** is the false positive rate: a check that finds more issues by crying wolf every day is not progress.
 
 | Solution | Success indicator (SLI) | Likely SLO | Likely SLA |
 |---|---|---|---|
+| exact amounts and replayable reports ([Exact computations and replayable reports](#exact-computations-and-replayable-reports)) | share of past reports whose recomputation gives the same hash | 100% on the checked sample | n/a between the bank and the regulator: the obligation is regulatory, not contractual |
 | checks before sending | share of reports accepted first time | at least 99.5% [Take with caution: example value, depends on the regime and the volume] | not applicable: the obligation comes from the law, not from a contract |
 | completeness check | share of eligible trades reported and accepted at T+1 | at least 99.9% [Take with caution: example value] | not applicable: no external contract |
 | NACK handling | share of rejections fixed and resent within the deadline | at least 95% [Take with caution: example value] | not applicable: no external contract |
@@ -344,6 +418,7 @@ I know the framework works when errors are found by us, early, and fixed at the 
 
 Typical questions:
 
+- "An auditor asks you to justify a report sent six months ago: what do you do?" How to answer: I recompute with the reference data as it was known on the sending date (bitemporal), with the code version of the time, and compare the hash with the file sent; amounts are decimals with a written rounding rule ([Exact computations and replayable reports](#exact-computations-and-replayable-reports)).
 - "Why must banks report their transactions?" How to answer: the 2008 crisis, the 2009 G20, what the regulator does with the data (risk, market abuse, statistics) ([Why these reports exist](#why-these-reports-exist)).
 - "What is the difference between EMIR and MiFIR?", "What are SFTR, MMSR?" How to answer: what, to whom, which deadline, dual or single-sided, event or living contract ([The main regimes](#the-main-regimes)).
 - "What is a LEI, a UTI? Why does a report get rejected?" How to answer: I define each identifier, I cite the most frequent rejections and the MOD 97-10 check digit test ([The identifiers](#the-identifiers-that-get-reports-rejected)).
@@ -359,6 +434,7 @@ Questions by role, with more detailed answers and worked exercises: [Data Analys
 
 | Situation | I use |
 |---|---|
+| an auditor asks to recompute the March 31 report, and reference data has changed since | bitemporal query, code version and hash kept with every report |
 | I receive 37 NACKs this morning and I want to know which ones to handle before the deadline | the error code of each rejection, then the qualification grid |
 | a check flags strange notionals on part of the swaps | the report's path, step by step, on one trade in error |
 | I must prove that everything that had to be reported was reported | a completeness check that starts from the source |
@@ -379,3 +455,6 @@ Questions by role, with more detailed answers and worked exercises: [Data Analys
 - [FCA, Transaction reporting (accessed November 2026)](https://www.fca.org.uk/markets/transaction-reporting)
 - [Basel Committee, BCBS 239, Principles for effective risk data aggregation and risk reporting (January 2013)](https://www.bis.org/publ/bcbs239.htm)
 - [GLEIF, Introducing the Legal Entity Identifier (accessed November 2026)](https://www.gleif.org/en/about-lei/introducing-the-legal-entity-identifier-lei)
+- [Python, decimal (accessed November 2026)](https://docs.python.org/3/library/decimal.html)
+- [Martin Fowler, Bitemporal History (2021)](https://martinfowler.com/articles/bitemporal-history.html)
+

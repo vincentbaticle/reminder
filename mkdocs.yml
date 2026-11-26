@@ -97,6 +97,9 @@ plugins:
             Agilité, Scrum et Kanban: Agile, Scrum and Kanban
             Front-end et applications web: Front end and web apps
             Concevoir les tests: Designing tests
+            Déterminisme: Determinism
+            Déterminisme dans le jeu vidéo: Determinism in video games
+            Systèmes embarqués et temps réel: Embedded and real-time systems
             "Agents : outils, MCP, skills et hooks": "Agents: tools, MCP, skills and hooks"
 
 markdown_extensions:
@@ -142,6 +145,8 @@ nav:
           - Architecture et systèmes distribués: knowledge/architecture.md
           - Front-end et applications web: knowledge/front-end.md
           - SQL: knowledge/sql.md
+          - Déterminisme dans le jeu vidéo: knowledge/determinisme-jeu-video.md
+          - Systèmes embarqués et temps réel: knowledge/temps-reel.md
       - API et sécurité:
           - API REST et asynchrone: knowledge/api-rest-async.md
           - Sécurité: knowledge/securite.md
@@ -156,6 +161,7 @@ nav:
       - Qualité et outils:
           - Qualité et tests: knowledge/qualite.md
           - Concevoir les tests: knowledge/conception-tests.md
+          - Déterminisme: knowledge/determinisme.md
           - Panorama des outils techniques: knowledge/outils.md
           - Gestionnaires de paquets: knowledge/gestionnaires-paquets.md
           - Données et décision: knowledge/donnees-decision.md

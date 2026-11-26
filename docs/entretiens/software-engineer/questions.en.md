@@ -142,7 +142,7 @@ The sources quoted in the outlines are dated: quoting them shows I know the stat
 - I wait for a state, never a fixed delay.
 - A <span class="term" data-term="flaky-test">flaky test</span> is a bug: I quarantine it with a ticket, then find out whether the test is wrong or reveals a real race in the code (FIRST principles, quoted in "Clean Code", 2008).
 
-**Read next**: [Flaky test](../../knowledge/qualite.md#flaky-test), [Strategy for a flaky test](../../knowledge/qualite.md#strategy-for-a-flaky-test), [Test data](../../knowledge/conception-tests.md#test-data-builder-object-mother-isolation), [DAMP rather than DRY in tests](../../knowledge/conception-tests.md#damp-over-dry-in-tests).
+**Read next**: [Flaky test](../../knowledge/qualite.md#flaky-test), [Strategy for a flaky test](../../knowledge/qualite.md#strategy-for-a-flaky-test), [Test data](../../knowledge/conception-tests.md#test-data-builder-object-mother-isolation), [DAMP rather than DRY in tests](../../knowledge/conception-tests.md#damp-over-dry-in-tests), [Push non-determinism to the edges](../../knowledge/determinisme.md#push-non-determinism-to-the-edges), [Injected clock](../../knowledge/determinisme.md#injected-clock).
 
 ### "Is code coverage a good indicator? Is 100% enough?"
 
@@ -158,6 +158,14 @@ The sources quoted in the outlines are dated: quoting them shows I know the stat
 - I also test the message received twice and the message that ends up in the dead letter queue.
 
 **Read next**: [Testing asynchronous flows](../../knowledge/api-rest-async.md#testing-asynchronous-flows).
+
+### "What is deterministic code, and where is it essential?"
+
+- Deterministic: the same inputs give the same output; time, randomness, order and network come in as parameters instead of being read by the core of the code.
+- In tests, it removes flaky tests; in some domains, it is a condition for working at all: a durable workflow's replay, state machine replication, a networked game's lockstep, recomputing a regulatory report.
+- In real-time embedded work, determinism is also about time: meeting the deadline in the worst case.
+
+**Read next**: [Determinism](../../knowledge/determinisme.md), [Determinism by domain](../../knowledge/determinisme.md#determinism-by-domain), [Determinism and replay](../../knowledge/architecture.md#determinism-and-replay), [Determinism in video games](../../knowledge/determinisme-jeu-video.md), [Embedded and real-time systems](../../knowledge/temps-reel.md).
 
 ## Existing code, refactoring and technical debt
 

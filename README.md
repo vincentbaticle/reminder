@@ -15,6 +15,8 @@ Mes pense-bêtes, à lire en ligne sur **[vincentbaticle.github.io/reminder](htt
 - [Architecture et systèmes distribués](docs/knowledge/architecture.md) : carte des échelles, styles, architecture hexagonale, urbanisation du SI et TOGAF, DDD, CAP et PACELC, sagas, CQRS, résilience, haute disponibilité, RTO et RPO, estimation de capacité, C4, tech radar d'entreprise
 - [Front-end et applications web](docs/knowledge/front-end.md) : React, application web sur mobile et PWA, micro front-ends, design system, stratégies de rendu, bundlers
 - [SQL](docs/knowledge/sql.md) : requêtes, jointures, transactions, index, faire grandir une base (vertical ou horizontal), migrer un schéma sans interruption, pièges, injection, SQL pour la QA
+- [Déterminisme dans le jeu vidéo](docs/knowledge/determinisme-jeu-video.md) : boucle à pas fixe, flottants et virgule fixe, lockstep et rollback, hash d'état, génération procédurale, replays, tester un jeu déterministe
+- [Systèmes embarqués et temps réel](docs/knowledge/temps-reel.md) : temps réel dur, WCET, rate monotonic, inversion de priorité, exécutif cyclique, Linux PREEMPT_RT, SIL, HIL et MC/DC
 
 ### API et sécurité
 
@@ -35,6 +37,7 @@ Mes pense-bêtes, à lire en ligne sur **[vincentbaticle.github.io/reminder](htt
 
 - [Qualité et tests](docs/knowledge/qualite.md) : pyramide, trophée, nid d'abeille, quadrants, ISO/IEC 25010, niveaux de test, tests synthétiques, Testcontainers, contrats, Gherkin, couverture, quality gates, CI, tests canary et blue-green, A/B test, mutation testing, écoles de Londres et de Detroit, tests instables, revue de code
 - [Concevoir les tests](docs/knowledge/conception-tests.md) : stratégie par les risques, critères de sortie, techniques de conception de tests, test exploratoire, données de test, TDD et code legacy, rapport de bug, expression de besoin et recette, accessibilité
+- [Déterminisme](docs/knowledge/determinisme.md) : sources de variation, graine, horloge injectée, ordre et concurrence, cassettes, suite de tests déterministe, carte des domaines où le déterminisme est une condition de fonctionnement
 - [Panorama des outils techniques](docs/knowledge/outils.md) : RabbitMQ, Kafka, Pub/Sub, Redis, bases, Kubernetes, CI, observabilité, tests, Checkly, tech radars, avec mini benchmarks et quoi choisir
 - [Gestionnaires de paquets](docs/knowledge/gestionnaires-paquets.md) : système, versions d'outils et langage, lockfile, SemVer, résolution des conflits, npm, pnpm, yarn, Bun, uv, Poetry, Composer, Maven, workspaces, registres privés, sécuriser l'installation
 - [Developer Experience et plateforme](docs/knowledge/devx.md) : boucle interne et externe, CI rapide, platform engineering, golden paths, portail, documentation, onboarding, migrations à grande échelle

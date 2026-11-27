@@ -355,7 +355,7 @@ hide:
 
     ---
 
-    Pourquoi un modèle ne répond jamais pareil, l'IA à la conception et le déterminisme à l'exécution, écrire et enregistrer des tests, documentation et assistants, jeu vidéo (pas fixe, lockstep, rollback, replays, IA dans le jeu), médical (algorithme verrouillé, PCCP), finance, juridique, support, extraction, revue de code.
+    Pourquoi un modèle ne répond jamais pareil, l'IA à la conception et le déterminisme à l'exécution, écrire et enregistrer des tests, documentation et assistants, jeu vidéo (pas fixe, lockstep, rollback, replays, dialogues de personnages, intentions du joueur, quêtes générées, ennemis à réseau de neurones, agents de test), médical (algorithme verrouillé, PCCP), finance, juridique, support, extraction, revue de code.
 
     *:material-calendar-check: Mis à jour le 27/11/2026*
 

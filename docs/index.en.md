@@ -355,7 +355,7 @@ hide:
 
     ---
 
-    Why a model never answers the same way, AI at design time and determinism at run time, writing and recording tests, documentation and assistants, video games (fixed timestep, lockstep, rollback, replays, AI in the game), medicine (locked algorithm, PCCP), finance, legal, support, extraction, code review.
+    Why a model never answers the same way, AI at design time and determinism at run time, writing and recording tests, documentation and assistants, video games (fixed timestep, lockstep, rollback, replays, character dialogues, player intents, generated quests, neural network enemies, test agents), medicine (locked algorithm, PCCP), finance, legal, support, extraction, code review.
 
     *:material-calendar-check: Updated on 2026-11-27*
 

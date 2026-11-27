@@ -1,0 +1,10 @@
+title.fr = "Refactorer une fonction longue sans changer son comportement"
+title.en = "Refactor a long function without changing its behavior"
+page = "entretiens/software-engineer/exercices"
+anchor.fr = "exercice-1-refactorer-une-fonction-longue-sans-changer-son-comportement"
+anchor.en = "exercise-1-refactor-a-long-function-without-changing-its-behavior"
+runtime = "browser"
+packages = []
+
+[[steps]]
+run = "pytest"

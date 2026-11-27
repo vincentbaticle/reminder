@@ -1,0 +1,10 @@
+title.fr = "Réconcilier la source et le rapport en SQL"
+title.en = "Reconciling the source and the report in SQL"
+page = "entretiens/data-analyst/exercices"
+anchor.fr = "exercice-1-reconcilier-la-source-et-le-rapport-en-sql"
+anchor.en = "exercise-1-reconciling-the-source-and-the-report-in-sql"
+runtime = "browser"
+packages = ["duckdb"]
+
+[[steps]]
+run = "pytest"

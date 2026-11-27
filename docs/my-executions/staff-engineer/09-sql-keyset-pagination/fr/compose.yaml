@@ -1,0 +1,26 @@
+# Exemple : un vrai MySQL 8, et les tests qui partagent son réseau et attendent qu'il soit prêt
+name: staff-engineer-09-fr
+services:
+  db:
+    image: mysql:8.4.3
+    network_mode: bridge
+    environment:
+      MYSQL_ROOT_PASSWORD: exercise-only
+      MYSQL_DATABASE: shop
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-pexercise-only"]
+      interval: 2s
+      retries: 60
+  tests:
+    build: .
+    network_mode: "service:db"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: 127.0.0.1
+      DB_PASSWORD: exercise-only
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./:/exercise:ro
+    command: ["pytest", "-q", "-p", "no:cacheprovider"]

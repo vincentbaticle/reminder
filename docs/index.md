@@ -93,7 +93,7 @@ hide:
 
     Carte des échelles (code, application, système, infrastructure, entreprise), styles d'architecture, architecture hexagonale (quand, pourquoi, comment), urbanisation du SI et TOGAF, DDD, CAP et PACELC, réplication et quorum, sagas, CQRS, résilience (retry, circuit breaker), haute disponibilité, RTO et RPO, estimation de capacité, C4 et fitness functions, tech radar d'entreprise.
 
-    *:material-calendar-check: Mis à jour le 26/11/2026*
+    *:material-calendar-check: Mis à jour le 27/11/2026*
 
     [:octicons-arrow-right-24: Ouvrir](knowledge/architecture.md)
 
@@ -520,6 +520,16 @@ Pour chaque métier, les questions posées avec une piste de réponse et des lie
 ## Divers
 
 <div class="grid cards group-misc" markdown>
+
+-   :material-play-circle-outline:{ .lg .middle } **Mes exécutions**
+
+    ---
+
+    Lancer le code des exercices d'entretien : dans le navigateur avec Pyodide, sans rien installer, ou en local après un clone, avec Docker pour ceux qui ont besoin d'un vrai service.
+
+    *:material-calendar-check: Mis à jour le 27/11/2026*
+
+    [:octicons-arrow-right-24: Ouvrir](my-executions/index.md)
 
 -   :material-translate:{ .lg .middle } **Expressions courantes (multilingue)**
 

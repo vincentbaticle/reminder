@@ -1,0 +1,14 @@
+title.fr = "Lire le résultat d'un A/B test"
+title.en = "Read the result of an A/B test"
+page = "entretiens/product-manager/exercices"
+anchor.fr = "exercice-5-lire-le-resultat-dun-ab-test"
+anchor.en = "exercise-5-read-the-result-of-an-ab-test"
+runtime = "browser"
+packages = []
+
+[[steps]]
+run = "pytest"
+
+[[steps]]
+run = "python ab_read.py"
+expect = "output.txt"

@@ -1,0 +1,13 @@
+title.fr = "Déboguer un double paiement"
+title.en = "Debug a double payment"
+page = "entretiens/software-engineer/exercices"
+anchor.fr = "exercice-7-deboguer-un-double-paiement"
+anchor.en = "exercise-7-debug-a-double-payment"
+runtime = "docker"
+requires = "Postgres"
+
+[[steps]]
+run = "docker compose run --rm --build tests"
+
+[[steps]]
+run = "docker compose down -v"

@@ -1,0 +1,27 @@
+-- Example: 100,100 orders for the large customer 123, one every 3 minutes;
+-- orders 98431 and 98430 fall on the same second, at the boundary of page 2,001
+INSERT INTO orders (id, customer_id, created_at, status)
+WITH RECURSIVE seq (p) AS (
+    SELECT 1
+    UNION ALL
+    SELECT p + 1 FROM seq WHERE p < 100100
+)
+SELECT
+    198431 - p,
+    123,
+    CASE
+        WHEN p = 100001 THEN TIMESTAMP '2026-03-14 10:22:05'
+        ELSE TIMESTAMP '2026-03-14 10:22:05' + INTERVAL 3 * (100000 - p) MINUTE
+    END,
+    ELT(1 + p % 3, 'paid', 'shipped', 'delivered')
+FROM seq;
+
+-- Example: other customers, so that the filter on customer_id matters
+INSERT INTO orders (id, customer_id, created_at, status)
+WITH RECURSIVE seq (p) AS (
+    SELECT 1
+    UNION ALL
+    SELECT p + 1 FROM seq WHERE p < 5000
+)
+SELECT 300000 + p, 1000 + p % 50, TIMESTAMP '2026-03-14 10:22:05' + INTERVAL p MINUTE, 'paid'
+FROM seq;

@@ -1,0 +1,10 @@
+title.fr = "Conception : un limiteur de débit pour une API"
+title.en = "Design: a rate limiter for an API"
+page = "entretiens/software-engineer/exercices"
+anchor.fr = "exercice-8-conception-un-limiteur-de-debit-pour-une-api"
+anchor.en = "exercise-8-design-a-rate-limiter-for-an-api"
+runtime = "browser"
+packages = []
+
+[[steps]]
+run = "pytest"

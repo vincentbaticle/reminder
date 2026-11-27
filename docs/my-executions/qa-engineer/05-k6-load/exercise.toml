@@ -1,0 +1,16 @@
+title.fr = "Écrire un test de charge avec k6"
+title.en = "Writing a load test with k6"
+page = "entretiens/qa-engineer/exercices"
+anchor.fr = "exercice-5-ecrire-un-test-de-charge-avec-k6"
+anchor.en = "exercise-5-writing-a-load-test-with-k6"
+runtime = "docker"
+requires = "k6"
+
+[[steps]]
+run = "docker compose run --rm load"
+
+[[steps]]
+run = "docker compose run --rm load-slow"
+
+[[steps]]
+run = "docker compose down -v"

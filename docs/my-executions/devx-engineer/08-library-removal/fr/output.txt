@@ -1,0 +1,4 @@
+2 dépôts utilisent legacy_config
+  load                 2 usages
+  _parse_env           1 usages
+  get_secret           1 usages

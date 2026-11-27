@@ -1,0 +1,14 @@
+title.fr = "Concevoir le départ côté SaaS, avec transfert des données"
+title.en = "Designing SaaS offboarding with data transfer"
+page = "entretiens/workplace-engineer/exercices"
+anchor.fr = "exercice-8-concevoir-le-depart-cote-saas-avec-transfert-des-donnees"
+anchor.en = "exercise-8-designing-saas-offboarding-with-data-transfer"
+runtime = "browser"
+packages = []
+
+[[steps]]
+run = "pytest"
+
+[[steps]]
+run = "python grace_plan.py"
+expect = "output.txt"

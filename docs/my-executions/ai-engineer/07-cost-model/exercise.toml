@@ -1,0 +1,14 @@
+title.fr = "Chiffrer le coût d'une fonctionnalité LLM"
+title.en = "Estimate the cost of an LLM feature"
+page = "entretiens/ai-engineer/exercices"
+anchor.fr = "exercice-7-chiffrer-le-cout-dune-fonctionnalite-llm"
+anchor.en = "exercise-7-estimate-the-cost-of-an-llm-feature"
+runtime = "browser"
+packages = []
+
+[[steps]]
+run = "pytest"
+
+[[steps]]
+run = "python cost.py"
+expect = "output.txt"

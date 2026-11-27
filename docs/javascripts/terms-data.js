@@ -8036,6 +8036,24 @@ window.REMINDER_TERMS = {
    "definition": "Réponse écrite et relue par l’équipe responsable, renvoyée telle quelle à tout le monde sur un sujet sensible, au lieu d’une réponse rédigée par le modèle.",
    "example": "Toute question sur le report des congés payés reçoit le même paragraphe validé par les RH, avec le lien vers la note officielle.",
    "example_is_code": false
+  },
+  "webassembly": {
+   "term": "WebAssembly",
+   "definition": "Format de programme compact que les navigateurs exécutent presque aussi vite que du code natif. Il permet de faire tourner dans une page un programme écrit en C, en Rust ou un interpréteur Python.",
+   "example": "L’interpréteur Python compilé en WebAssembly lance les tests pytest d’un exercice directement dans l’onglet, sans serveur.",
+   "example_is_code": false
+  },
+  "pyodide": {
+   "term": "Pyodide",
+   "definition": "L’interpréteur Python (CPython) compilé en WebAssembly, livré avec des bibliothèques comme pytest, pandas ou DuckDB, pour exécuter du Python dans le navigateur.",
+   "example": "const pyodide = await loadPyodide();\nawait pyodide.loadPackage(\"pytest\");\npyodide.runPython(\"import pytest; pytest.main(['-q'])\");",
+   "example_is_code": true
+  },
+  "duckdb": {
+   "term": "DuckDB",
+   "definition": "Base de données SQL embarquée dans une bibliothèque, sans serveur, pensée pour l’analyse, avec un SQL proche de PostgreSQL.",
+   "example": "import duckdb\ncon = duckdb.connect()\ncon.execute(\"CREATE TABLE t AS SELECT 1 AS id\")\nprint(con.execute(\"SELECT count(*) FROM t\").fetchone())",
+   "example_is_code": true
   }
  },
  "en": {
@@ -16072,6 +16090,24 @@ window.REMINDER_TERMS = {
    "definition": "An answer written and reviewed by the team in charge, returned as is to everyone on a sensitive topic, instead of an answer drafted by the model.",
    "example": "Every question about carrying over paid leave gets the same paragraph approved by HR, with the link to the official note.",
    "example_is_code": false
+  },
+  "webassembly": {
+   "term": "WebAssembly",
+   "definition": "A compact program format that browsers run almost as fast as native code. It lets a page run a program written in C, in Rust, or a Python interpreter.",
+   "example": "The Python interpreter compiled to WebAssembly runs an exercise’s pytest tests right in the tab, with no server.",
+   "example_is_code": false
+  },
+  "pyodide": {
+   "term": "Pyodide",
+   "definition": "The Python interpreter (CPython) compiled to WebAssembly, shipped with libraries such as pytest, pandas or DuckDB, to run Python in the browser.",
+   "example": "const pyodide = await loadPyodide();\nawait pyodide.loadPackage(\"pytest\");\npyodide.runPython(\"import pytest; pytest.main(['-q'])\");",
+   "example_is_code": true
+  },
+  "duckdb": {
+   "term": "DuckDB",
+   "definition": "An SQL database embedded in a library, with no server, built for analytics, with an SQL dialect close to PostgreSQL.",
+   "example": "import duckdb\ncon = duckdb.connect()\ncon.execute(\"CREATE TABLE t AS SELECT 1 AS id\")\nprint(con.execute(\"SELECT count(*) FROM t\").fetchone())",
+   "example_is_code": true
   }
  }
 };

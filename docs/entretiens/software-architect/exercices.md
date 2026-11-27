@@ -143,31 +143,8 @@ def new_code(counter) -> str:
 
 La version retenue : des codes aléatoires et une contrainte d'unicité.
 
-``` { .python .ex-good title="Recommandé" }
-import secrets
-
-ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
-CODE_LENGTH = 7
-MAX_ATTEMPTS = 5
-
-
-# Bien : 7 caractères tirés au hasard, non devinables
-def new_code() -> str:
-    return "".join(secrets.choice(ALPHABET) for _ in range(CODE_LENGTH))
-
-
-# Bien : insérer, et retirer un code seulement en cas de collision
-def create_link(db, long_url: str, owner_id: int) -> str:
-    for _ in range(MAX_ATTEMPTS):
-        code = new_code()
-        inserted = db.execute(
-            "INSERT INTO links (code, long_url, owner_id) VALUES (%s, %s, %s) "
-            "ON CONFLICT (code) DO NOTHING",
-            (code, long_url, owner_id),
-        ).rowcount
-        if inserted == 1:
-            return code
-    raise RuntimeError("could not allocate a unique code")
+``` { .python .ex-good title="Recommandé · shortener.py" }
+--8<-- "software-architect/01-url-shortener/fr/shortener.py"
 ```
 
 #### 6. Tenir la charge en lecture
@@ -201,6 +178,8 @@ flowchart LR
 #### Réponse orale possible
 
 > « Je commence par les exigences : la redirection est le chemin critique, elle doit être rapide et disponible, les statistiques peuvent être en retard. À 100 millions de liens par mois, ça fait 40 écritures et 4 000 lectures par seconde : un système de lecture. Je génère des codes aléatoires de 7 caractères en Base62 avec une contrainte d’unicité, parce qu’ils sont non devinables et que les collisions restent rares. Je réponds en 302 pour compter les clics, je mets un cache devant la base et j’envoie les clics dans une file pour ne pas ralentir la redirection. Je ne partitionne pas la base tant que les chiffres ne le demandent pas. »
+
+<div class="exec-run" data-exercise="software-architect/01-url-shortener"></div>
 
 ---
 
@@ -282,40 +261,20 @@ Le schéma de chaque catégorie est un JSON Schema versionné dans le dépôt et
 
 #### 5. Ce que la décision donne en SQL
 
-``` { .sql .ex-illus title="Illustration · le catalogue en SQL" }
--- Exemple : colonnes typées pour les champs communs, JSONB pour le reste
-CREATE TABLE products (
-    id          BIGINT PRIMARY KEY,
-    name        TEXT          NOT NULL,
-    category    TEXT          NOT NULL,
-    price_cents INTEGER       NOT NULL CHECK (price_cents >= 0),
-    attributes  JSONB         NOT NULL DEFAULT '{}'::jsonb,
-    CHECK (jsonb_typeof(attributes) = 'object')
-);
--- Exemple : un index GIN qui sert l'opérateur @>
-CREATE INDEX products_attributes_gin ON products USING GIN (attributes jsonb_path_ops);
+``` { .sql .ex-illus title="Illustration · le catalogue en SQL · catalog.sql" }
+--8<-- "software-architect/02-product-catalog/fr/catalog.sql"
+```
 
--- Exemple : les t-shirts rouges en taille M
-SELECT id, name
-FROM products
-WHERE category = 'tshirt'
-  AND attributes @> '{"color": "red", "size": "M"}';
+``` { .sql .ex-illus title="Illustration · les t-shirts rouges en M · red_m_tshirts.sql" }
+--8<-- "software-architect/02-product-catalog/fr/red_m_tshirts.sql"
 ```
 
 L’<span class="term" data-term="gin-index">index GIN</span> avec `jsonb_path_ops` sert l’opérateur de contenance `@>`, plus compact que l’option par défaut mais limité à cet usage (documentation PostgreSQL, à vérifier pour la version utilisée). JSONB existe depuis PostgreSQL 9.4 (2014).
 
 Le <span class="term" data-term="json-schema">JSON Schema</span> cité dans l’ADR : un document JSON qui décrit la forme attendue d’un autre document JSON (champs obligatoires, types, valeurs permises), ici dans sa version 2020-12. Celui de la catégorie `tshirt`, vérifié par l’application avant l’`INSERT` :
 
-``` { .json .ex-ref title="Référence · JSON Schema de la catégorie tshirt" }
-{
-  "type": "object",
-  "required": ["color", "size"],
-  "properties": {
-    "color": {"type": "string"},
-    "size": {"enum": ["S", "M", "L", "XL"]}
-  },
-  "additionalProperties": false
-}
+``` { .json .ex-ref title="Référence · JSON Schema de la catégorie tshirt · tshirt.schema.json" }
+--8<-- "software-architect/02-product-catalog/fr/tshirt.schema.json"
 ```
 
 Les attributs `{"color": "red", "size": "XXL"}` sont refusés avant d’atteindre la base, avec le message `'XXL' is not one of ['S', 'M', 'L', 'XL']` (bibliothèque Python `jsonschema`). Un champ inconnu, comme `{"colour": "red", ...}`, est refusé aussi grâce à `additionalProperties: false` : c’est ce qui évite qu’une faute de frappe crée un nouvel attribut en silence.
@@ -330,6 +289,8 @@ Les attributs `{"color": "red", "size": "XXL"}` sont refusés avant d’atteindr
 #### Réponse orale possible
 
 > « Je pose d’abord les critères et leurs poids avec les deux équipes, avant de noter les options, pour que le débat porte sur ce qui compte. Le schéma variable est réel, mais JSONB le couvre, et la recherche à facettes est déjà dans le moteur de recherche. Ce qui fait pencher vers PostgreSQL, c’est l’exploitation existante et les transactions avec le prix et le stock. J’écris l’ADR avec les options écartées, les conséquences négatives assumées et des seuils de révision mesurables : au-delà, on rouvre la décision. »
+
+<div class="exec-run" data-exercise="software-architect/02-product-catalog"></div>
 
 ---
 
@@ -460,18 +421,8 @@ def book(db, provider_id: int, during) -> None:
 
 La version qui tient : la base l'empêche, pas le cache ni le code applicatif.
 
-``` { .sql .ex-good title="Recommandé" }
--- Bien : btree_gist permet de combiner = et && dans une contrainte
-CREATE EXTENSION IF NOT EXISTS btree_gist;
-
--- Bien : la base refuse deux réservations actives qui se chevauchent
-CREATE TABLE bookings (
-    id          BIGINT PRIMARY KEY,
-    provider_id BIGINT    NOT NULL,
-    during      TSTZRANGE NOT NULL,
-    status      TEXT      NOT NULL,
-    EXCLUDE USING gist (provider_id WITH =, during WITH &&) WHERE (status <> 'cancelled')
-);
+``` { .sql .ex-good title="Recommandé · bookings.sql" }
+--8<-- "software-architect/03-booking-overlap/fr/bookings.sql"
 ```
 
 La <span class="term" data-term="exclusion-constraint">contrainte d’exclusion</span> refuse deux réservations actives qui se chevauchent pour le même prestataire, même si deux instances de l’API écrivent en même temps.
@@ -492,6 +443,8 @@ La <span class="term" data-term="exclusion-constraint">contrainte d’exclusion<
 #### Réponse orale possible
 
 > « Je dessine d’abord la vue de contexte : trois types d’utilisateurs, quatre systèmes externes. Elle sert au métier et montre tout de suite nos dépendances critiques, comme le paiement. Puis la vue de conteneurs : une API, une base PostgreSQL source de vérité, un cache, et deux workers derrière un courtier de messages pour sortir les e-mails et la synchronisation d’agenda du chemin de réservation. Chaque flèche a un verbe et un protocole. La double réservation est empêchée par une contrainte d’exclusion dans la base, pas par le cache. Je ne descends au niveau composants que si on me le demande. »
+
+<div class="exec-run" data-exercise="software-architect/03-booking-overlap"></div>
 
 ---
 
@@ -637,113 +590,8 @@ Réserver le stock d’abord (facile à annuler, avec expiration automatique de 
 
 Les <span class="term" data-term="state-machine">états possibles</span> et les transitions autorisées sont explicites : une transition interdite lève une erreur au lieu de corrompre la commande.
 
-``` { .python .ex-good title="Recommandé" }
-from collections.abc import Callable
-from dataclasses import dataclass, field
-from enum import Enum
-
-
-# Bien : les états de la saga, nommés
-class SagaState(str, Enum):
-    STARTED = "started"
-    STOCK_RESERVED = "stock_reserved"
-    PAID = "paid"
-    COMPLETED = "completed"
-    COMPENSATING = "compensating"
-    CANCELLED = "cancelled"
-
-
-# Bien : les transitions permises, tout le reste est refusé
-ALLOWED = {
-    SagaState.STARTED: {SagaState.STOCK_RESERVED, SagaState.COMPENSATING},
-    SagaState.STOCK_RESERVED: {SagaState.PAID, SagaState.COMPENSATING},
-    SagaState.PAID: {SagaState.COMPLETED, SagaState.COMPENSATING},
-    SagaState.COMPENSATING: {SagaState.CANCELLED},
-}
-
-
-# Bien : un refus métier définitif, distinct d'un délai dépassé
-class StepRejected(Exception):
-    """Definitive business refusal: no retry, compensate."""
-
-
-# Bien : une transition interdite lève une erreur
-class InvalidTransition(Exception):
-    pass
-
-
-# Bien : l'état persistant d'une commande et les étapes déjà faites
-@dataclass
-class Saga:
-    order_id: str
-    amount_cents: int
-    state: SagaState = SagaState.STARTED
-    done: list[str] = field(default_factory=list)
-
-    # Bien : refuser une transition non prévue
-    def move_to(self, new_state: SagaState) -> None:
-        if new_state not in ALLOWED.get(self.state, set()):
-            raise InvalidTransition(f"{self.state} -> {new_state}")
-        self.state = new_state
-
-
-# Bien : une étape, sa compensation et l'état atteint
-@dataclass(frozen=True)
-class Step:
-    name: str
-    action: Callable[[Saga, str], None]
-    compensation: Callable[[Saga, str], None] | None
-    reached: SagaState
-
-
-# Bien : l'orchestrateur, l'étape la plus dure à annuler en dernier
-class OrderSaga:
-    def __init__(self, stock, payment, shipping, store) -> None:
-        self._store = store
-        self._steps = [
-            Step("reserve_stock",
-                 lambda s, k: stock.reserve(s.order_id, key=k),
-                 lambda s, k: stock.release(s.order_id, key=k),
-                 SagaState.STOCK_RESERVED),
-            Step("charge_payment",
-                 lambda s, k: payment.charge(s.order_id, s.amount_cents, key=k),
-                 lambda s, k: payment.refund(s.order_id, key=k),
-                 SagaState.PAID),
-            Step("create_shipment",
-                 lambda s, k: shipping.create(s.order_id, key=k),
-                 None,
-                 SagaState.COMPLETED),
-        ]
-
-    # Bien : reprendre où la saga s'est arrêtée, compenser sur un refus
-    def run(self, saga: Saga) -> Saga:
-        if saga.state == SagaState.COMPENSATING:
-            return self._compensate(saga)
-        for step in self._steps:
-            if step.name in saga.done:
-                continue
-            try:
-                step.action(saga, f"{saga.order_id}:{step.name}")
-            except StepRejected:
-                saga.move_to(SagaState.COMPENSATING)
-                self._store.save(saga)
-                return self._compensate(saga)
-            saga.done.append(step.name)
-            saga.move_to(step.reached)
-            event = "OrderConfirmed" if step.reached == SagaState.COMPLETED else None
-            self._store.save(saga, event=event)
-        return saga
-
-    # Bien : compenser dans l'ordre inverse, puis publier OrderCancelled
-    def _compensate(self, saga: Saga) -> Saga:
-        by_name = {step.name: step for step in self._steps}
-        for name in reversed(saga.done):
-            step = by_name[name]
-            if step.compensation is not None:
-                step.compensation(saga, f"{saga.order_id}:{name}:undo")
-        saga.move_to(SagaState.CANCELLED)
-        self._store.save(saga, event="OrderCancelled")
-        return saga
+``` { .python .ex-good title="Recommandé · saga.py" }
+--8<-- "software-architect/05-order-saga/fr/saga.py"
 ```
 
 Deux types d’erreur, deux traitements : `StepRejected` (carte refusée, stock épuisé) est une réponse définitive, on compense. Un délai dépassé ne dit pas si l’étape a eu lieu : l’exception remonte, l’état sauvegardé reste celui d’avant, et une tâche de reprise relance `run` plus tard avec la même clé.
@@ -752,15 +600,8 @@ Deux types d’erreur, deux traitements : `StepRejected` (carte refusée, stock 
 
 Chaque appel porte une <span class="term" data-term="idempotency-key">clé d’idempotence</span> stable (`o-42:charge_payment`). Le participant la stocke avec une contrainte d’unicité et renvoie le résultat déjà enregistré si la clé revient :
 
-``` { .sql .ex-good title="Recommandé" }
--- Bien : la clé d'idempotence est la clé primaire
-CREATE TABLE charges (
-    idempotency_key TEXT PRIMARY KEY,
-    order_id        TEXT    NOT NULL,
-    amount_cents    INTEGER NOT NULL,
-    status          TEXT    NOT NULL
-);
--- Bien : INSERT ... ON CONFLICT (idempotency_key) DO NOTHING, puis relire la ligne et renvoyer son statut
+``` { .sql .ex-good title="Recommandé · charges.sql" }
+--8<-- "software-architect/05-order-saga/fr/charges.sql"
 ```
 
 Les compensations suivent la même règle, et doivent accepter « rien à annuler » : rembourser un paiement qui n’a jamais eu lieu répond succès sans rien faire.
@@ -778,13 +619,8 @@ def save(db, broker, saga, event) -> None:
 
 Avec le <span class="term" data-term="outbox-pattern">pattern outbox</span>, `store.save` fait les deux dans une seule transaction locale :
 
-``` { .sql .ex-good title="Recommandé" }
--- Bien : l'état et l'événement dans la même transaction locale
-BEGIN;
-UPDATE sagas SET state = 'completed', done = '{reserve_stock,charge_payment,create_shipment}'
-WHERE order_id = 'o-42';
-INSERT INTO outbox (event_id, type, payload) VALUES (gen_random_uuid(), 'OrderConfirmed', '{"order_id": "o-42"}');
-COMMIT;
+``` { .sql .ex-good title="Recommandé · outbox.sql" }
+--8<-- "software-architect/05-order-saga/fr/outbox.sql"
 ```
 
 Un relais lit `outbox` et publie. Il peut publier deux fois après un arrêt : la livraison est <span class="term" data-term="at-least-once">au moins une fois</span>, les consommateurs dédoublonnent sur `event_id`.
@@ -823,32 +659,11 @@ Sans clé d’idempotence, t4 débiterait le client deux fois.
 
 #### 8. Les tests
 
-``` { .python .ex-good title="Recommandé" }
-# Bien : un paiement refusé libère le stock et publie OrderCancelled
-def test_declined_payment_releases_the_stock():
-    saga_runner, journal, store = build(reject_payment=True)
-    saga = saga_runner.run(Saga("o-2", 4990))
-    assert saga.state == SagaState.CANCELLED
-    assert journal == ["stock.reserve", "stock.release"]
-    assert store.outbox == ["OrderCancelled"]
-
-
-# Bien : les compensations passent dans l'ordre inverse
-def test_shipping_failure_compensates_in_reverse_order():
-    saga_runner, journal, _ = build(reject_shipping=True)
-    saga_runner.run(Saga("o-3", 4990))
-    assert journal[-2:] == ["payment.refund", "stock.release"]
-
-
-# Bien : une reprise après arrêt ne refait pas les étapes finies
-def test_resume_after_crash_does_not_redo_finished_steps():
-    saga_runner, journal, _ = build()
-    saga = Saga("o-4", 4990, state=SagaState.STOCK_RESERVED, done=["reserve_stock"])
-    saga_runner.run(saga)
-    assert journal == ["payment.charge", "shipping.create"]
+``` { .python .ex-good title="Recommandé · test_saga.py" }
+--8<-- "software-architect/05-order-saga/fr/test_saga.py"
 ```
 
-`build` assemble l’orchestrateur avec des faux services qui journalisent chaque appel et ignorent une clé déjà vue, et un faux stockage qui garde les événements de l’outbox.
+`build` (dans `fakes.py`) assemble l’orchestrateur avec des faux services qui journalisent chaque appel réussi et ignorent une clé déjà vue, et un faux stockage qui garde les événements de l’outbox.
 
 #### Ce qu’un Software Architect doit ajouter
 
@@ -860,6 +675,8 @@ def test_resume_after_crash_does_not_redo_finished_steps():
 #### Réponse orale possible
 
 > « Pas de transaction distribuée possible, donc une saga orchestrée : un orchestrateur, une machine à états explicite, l’étape la plus dure à annuler en dernier. Une réponse métier négative déclenche les compensations dans l’ordre inverse ; un délai dépassé ne prouve rien, donc on réessaie plus tard avec la même clé d’idempotence, et chaque participant ignore une clé déjà vue. L’état et l’événement de fin sont écrits dans la même transaction grâce à l’outbox, et les consommateurs dédoublonnent. Le scénario que je teste en priorité : un arrêt entre l’appel au paiement et la sauvegarde de l’état. »
+
+<div class="exec-run" data-exercise="software-architect/05-order-saga"></div>
 
 **Voir aussi** : [Entretien Staff Engineer : les exercices](../staff-engineer/exercices.md), pour l'idempotence d'une API de création et la double soumission.
 
@@ -919,138 +736,8 @@ def get_price(product_id: str) -> int:
 
 La version qui tient :
 
-``` { .python .ex-good title="Recommandé" }
-import random
-import time
-from collections.abc import Callable
-from typing import TypeVar
-
-T = TypeVar("T")
-
-
-# Bien : seules les erreurs passagères sont réessayées
-class TransientError(Exception):
-    """Timeout, connection reset, 503: the call may succeed if repeated."""
-
-
-# Bien : le disjoncteur refuse sans appeler la dépendance
-class CircuitOpenError(Exception):
-    """The breaker refuses the call without contacting the dependency."""
-
-
-# Bien : fermé, ouvert ou mi-ouvert selon les échecs et le temps
-class CircuitBreaker:
-    # Bien : seuil, délai de réouverture et horloge injectée
-    def __init__(
-        self,
-        failure_threshold: int = 5,
-        reset_timeout: float = 30.0,
-        clock: Callable[[], float] = time.monotonic,
-    ) -> None:
-        self._threshold = failure_threshold
-        self._reset_timeout = reset_timeout
-        self._clock = clock
-        self._failures = 0
-        self._opened_at: float | None = None
-
-    # Bien : l'état se déduit de l'heure d'ouverture
-    @property
-    def state(self) -> str:
-        if self._opened_at is None:
-            return "closed"
-        if self._clock() - self._opened_at >= self._reset_timeout:
-            return "half_open"
-        return "open"
-
-    # Bien : refuser tant que le disjoncteur est ouvert
-    def allow_request(self) -> bool:
-        return self.state != "open"
-
-    # Bien : un succès referme le disjoncteur
-    def record_success(self) -> None:
-        self._failures = 0
-        self._opened_at = None
-
-    # Bien : un échec en mi-ouvert rouvre, sinon il est compté
-    def record_failure(self) -> None:
-        if self.state == "half_open":
-            self._opened_at = self._clock()
-            return
-        self._failures += 1
-        if self._failures >= self._threshold:
-            self._opened_at = self._clock()
-
-
-# Bien : des retries plafonnés à une part du trafic
-class RetryBudget:
-    """Each request earns `ratio` token, each retry spends one."""
-
-    # Bien : le budget part plein
-    def __init__(self, ratio: float = 0.1, max_tokens: float = 10.0) -> None:
-        self._ratio = ratio
-        self._max = max_tokens
-        self._tokens = max_tokens
-
-    # Bien : chaque requête rapporte une fraction de jeton
-    def record_request(self) -> None:
-        self._tokens = min(self._max, self._tokens + self._ratio)
-
-    # Bien : un retry coûte un jeton, plus de jeton, plus de retry
-    def try_spend(self) -> bool:
-        if self._tokens < 1:
-            return False
-        self._tokens -= 1
-        return True
-
-
-# Bien : jitter complet sous un plafond exponentiel
-def backoff_delay(attempt: int, base: float, cap: float, rng: random.Random) -> float:
-    """Full jitter: a random delay between 0 and the exponential ceiling."""
-    return rng.uniform(0, min(cap, base * 2**attempt))
-
-
-# Bien : délai d'attente, retries bornés, budget et disjoncteur réunis
-class ResilientClient:
-    # Bien : sleep et hasard injectés pour des tests sans attente
-    def __init__(
-        self,
-        breaker: CircuitBreaker,
-        budget: RetryBudget,
-        timeout: float = 0.5,
-        max_attempts: int = 3,
-        base_delay: float = 0.1,
-        max_delay: float = 2.0,
-        sleep: Callable[[float], None] = time.sleep,
-        rng: random.Random | None = None,
-    ) -> None:
-        self._breaker = breaker
-        self._budget = budget
-        self._timeout = timeout
-        self._max_attempts = max_attempts
-        self._base = base_delay
-        self._cap = max_delay
-        self._sleep = sleep
-        self._rng = rng or random.Random()
-
-    # Bien : un seul essai si l'appel n'est pas idempotent
-    def call(self, operation: Callable[[float], T], *, idempotent: bool) -> T:
-        self._budget.record_request()
-        attempts = self._max_attempts if idempotent else 1
-        for attempt in range(attempts):
-            if not self._breaker.allow_request():
-                raise CircuitOpenError("dependency marked as down")
-            try:
-                result = operation(self._timeout)
-            except TransientError:
-                self._breaker.record_failure()
-                is_last = attempt == attempts - 1
-                if is_last or not self._budget.try_spend():
-                    raise
-                self._sleep(backoff_delay(attempt, self._base, self._cap, self._rng))
-                continue
-            self._breaker.record_success()
-            return result
-        raise AssertionError("unreachable")
+``` { .python .ex-good title="Recommandé · resilient_client.py" }
+--8<-- "software-architect/06-resilient-client/fr/resilient_client.py"
 ```
 
 Choix à expliquer : `operation` reçoit le délai d’attente et le passe au client HTTP ; seules les erreurs passagères comptent pour le disjoncteur (un `400` est une erreur de l’appelant, pas une panne de la dépendance) ; l’horloge, le `sleep` et le générateur aléatoire sont injectés pour des tests sans attente réelle. Le jitter « complet » vient de Marc Brooker, « Exponential Backoff And Jitter », AWS Architecture Blog (2015).
@@ -1073,63 +760,11 @@ Ouvert, le client échoue tout de suite sans appeler : `orders-service` peut ré
 
 #### 5. Les tests
 
-``` { .python .ex-good title="Recommandé" }
-import pytest
-
-
-# Bien : un appel idempotent est réessayé avec des délais croissants et bornés
-def test_idempotent_call_is_retried_with_growing_bounded_delays():
-    sleeps, now = [], [0.0]
-    client, _ = make_client(sleeps, now)
-    dependency = FlakyDependency(failures=2)
-
-    assert client.call(dependency, idempotent=True) == "ok"
-    assert dependency.calls == 3
-    assert 0 <= sleeps[0] <= 0.1
-    assert 0 <= sleeps[1] <= 0.2
-
-
-# Bien : un appel non idempotent n'est jamais réessayé
-def test_non_idempotent_call_is_never_retried():
-    sleeps, now = [], [0.0]
-    client, _ = make_client(sleeps, now)
-    dependency = FlakyDependency(failures=1)
-
-    with pytest.raises(TransientError):
-        client.call(dependency, idempotent=False)
-    assert dependency.calls == 1
-
-
-# Bien : le disjoncteur s'ouvre, puis laisse passer un essai
-def test_breaker_opens_then_lets_a_trial_through():
-    sleeps, now = [], [0.0]
-    client, breaker = make_client(sleeps, now, threshold=2)
-    always_down = FlakyDependency(failures=100)
-    for _ in range(2):
-        with pytest.raises(TransientError):
-            client.call(always_down, idempotent=False)
-
-    with pytest.raises(CircuitOpenError):
-        client.call(always_down, idempotent=False)
-    assert always_down.calls == 2
-
-    now[0] = 31.0
-    assert client.call(FlakyDependency(failures=0), idempotent=True) == "ok"
-    assert breaker.state == "closed"
-
-
-# Bien : un budget vide arrête les retries
-def test_empty_budget_stops_retries():
-    sleeps, now = [], [0.0]
-    client, _ = make_client(sleeps, now, budget=RetryBudget(ratio=0.1, max_tokens=0))
-    dependency = FlakyDependency(failures=1)
-
-    with pytest.raises(TransientError):
-        client.call(dependency, idempotent=True)
-    assert dependency.calls == 1
+``` { .python .ex-good title="Recommandé · test_resilient_client.py" }
+--8<-- "software-architect/06-resilient-client/fr/test_resilient_client.py"
 ```
 
-`FlakyDependency(failures=n)` échoue `n` fois puis répond `"ok"` ; `make_client` injecte une liste pour `sleep`, une horloge modifiable et un générateur aléatoire à graine fixe.
+`FlakyDependency(failures=n)` (dans `fakes.py`) échoue `n` fois puis répond `"ok"` ; `make_client` injecte une liste pour `sleep`, une horloge modifiable et un générateur aléatoire à graine fixe.
 
 #### 6. Les tempêtes de retries
 
@@ -1153,6 +788,8 @@ Les parades se combinent :
 #### Réponse orale possible
 
 > « La panne vient de l’absence de délai d’attente : les threads ont attendu, et la lenteur s’est propagée. Je mets un délai calé sur le p99.9 de la dépendance, des retries uniquement sur les appels idempotents, avec backoff exponentiel et jitter complet, plafonnés par un budget de 10 %. Un disjoncteur coupe les appels après plusieurs échecs et laisse passer un essai après 30 secondes. Je ne réessaie qu’à un seul niveau de la pile, sinon trois couches de trois retries font 64 fois la charge sur la dépendance malade. Et je décide avec le produit ce qu’on affiche quand le disjoncteur est ouvert. »
+
+<div class="exec-run" data-exercise="software-architect/06-resilient-client"></div>
 
 ---
 
@@ -1434,41 +1071,16 @@ La solution est le pattern <span class="term" data-term="expand-contract">expand
 
 Étape 1, ajout de la colonne :
 
-``` { .sql .ex-good title="Recommandé" }
--- Bien : ajouter la colonne, en abandonnant après 3 s si un verrou bloque
-SET lock_timeout = '3s';
-ALTER TABLE users ADD COLUMN email text;
+``` { .sql .ex-good title="Recommandé · 01_expand.sql" }
+--8<-- "software-architect/09-rename-column/fr/01_expand.sql"
 ```
 
 Sans valeur par défaut, l’ajout ne réécrit pas la table : c’est une modification des métadonnées. Mais `ALTER TABLE` prend quand même un verrou exclusif : si une longue transaction tient la table, l’`ALTER` attend, et toutes les requêtes suivantes attendent derrière lui. Le `lock_timeout` fait échouer la migration au bout de 3 secondes au lieu de bloquer la production. On la relance plus tard.
 
 Étape 3, le <span class="term" data-term="backfill">backfill</span> par lots, lancé **seulement quand 100 % des instances sont en v2** (sinon une instance v1 écrit `mail` sans `email` après le passage du lot) :
 
-``` { .python .ex-good title="Recommandé" }
-import time
-
-BATCH_SIZE = 5_000
-PAUSE_SECONDS = 0.2
-
-# Bien : un lot par plage d'id, qui saute les lignes déjà copiées
-BACKFILL_BATCH = """
-    UPDATE users
-    SET email = mail
-    WHERE id > %s AND id <= %s
-      AND email IS DISTINCT FROM mail
-"""
-
-
-# Bien : des lots courts avec une pause, reprenables
-def backfill_email(conn) -> None:
-    max_id = conn.execute("SELECT max(id) FROM users").fetchone()[0] or 0
-    last_id = 0
-    while last_id < max_id:
-        upper = last_id + BATCH_SIZE
-        with conn.transaction():
-            conn.execute(BACKFILL_BATCH, (last_id, upper))
-        last_id = upper
-        time.sleep(PAUSE_SECONDS)
+``` { .python .ex-good title="Recommandé · backfill.py" }
+--8<-- "software-architect/09-rename-column/fr/backfill.py"
 ```
 
 - **Lots par plage de `id`** : chaque lot utilise la clé primaire, la transaction est courte, les verrous sont posés sur 5 000 lignes au plus.
@@ -1477,24 +1089,16 @@ def backfill_email(conn) -> None:
 
 Vérification avant de continuer :
 
-``` { .sql .ex-good title="Recommandé" }
--- Bien : compter les lignes encore différentes, le résultat doit être 0
-SELECT count(*) FROM users WHERE email IS DISTINCT FROM mail;
+``` { .sql .ex-good title="Recommandé · check_backfill.sql" }
+--8<-- "software-architect/09-rename-column/fr/check_backfill.sql"
 ```
 
 Le résultat doit être 0.
 
 Étape 4, contraintes sans bloquer :
 
-``` { .sql .ex-good title="Recommandé" }
--- Bien : l'index unique construit sans bloquer les écritures
-CREATE UNIQUE INDEX CONCURRENTLY users_email_key ON users (email);
-
--- Bien : NOT NULL en deux temps, sans verrou long
-ALTER TABLE users ADD CONSTRAINT users_email_not_null
-    CHECK (email IS NOT NULL) NOT VALID;
-ALTER TABLE users VALIDATE CONSTRAINT users_email_not_null;
-ALTER TABLE users ALTER COLUMN email SET NOT NULL;
+``` { .sql .ex-good title="Recommandé · 04_constraints.sql" }
+--8<-- "software-architect/09-rename-column/fr/04_constraints.sql"
 ```
 
 - `CONCURRENTLY` construit l’index sans bloquer les écritures. Il ne peut pas tourner dans une transaction, et s’il échoue il laisse un index invalide à supprimer.
@@ -1502,10 +1106,8 @@ ALTER TABLE users ALTER COLUMN email SET NOT NULL;
 
 Étape 7, retrait de l’ancienne colonne, après une période d’observation (par exemple une release complète) :
 
-``` { .sql .ex-good title="Recommandé" }
--- Bien : retirer l'ancienne colonne, seule étape irréversible, après une sauvegarde
-SET lock_timeout = '3s';
-ALTER TABLE users DROP COLUMN mail;
+``` { .sql .ex-good title="Recommandé · 07_contract.sql" }
+--8<-- "software-architect/09-rename-column/fr/07_contract.sql"
 ```
 
 #### 4. Les pièges côté application
@@ -1536,6 +1138,8 @@ ALTER TABLE users DROP COLUMN mail;
 #### Réponse orale possible
 
 > « Le renommage direct casse pendant le déploiement progressif : l’ancienne et la nouvelle version tournent ensemble, et l’une des deux cherche une colonne qui n’existe pas. J’utiliserais expand / contract : j’ajoute `email`, la v2 écrit les deux colonnes, je recopie l’existant par lots de 5 000 avec une pause et en surveillant la réplication, je vérifie qu’il n’y a plus d’écart, j’ajoute les contraintes sans bloquer. Puis la v3 lit `email`, la v4 n’écrit plus que `email`, et je supprime `mail` une release plus tard. Chaque étape a son retour arrière, sauf la dernière, que je fais après une sauvegarde. »
+
+<div class="exec-run" data-exercise="software-architect/09-rename-column"></div>
 
 ---
 
@@ -1622,56 +1226,16 @@ Comportement des navigateurs à vérifier sur la documentation MDN de chaque en-
 
 La taille maximale doit être imposée **par le stockage**, pas seulement vérifiée par l’API, puisque le fichier ne passe pas par l’API. Avec S3, un « presigned POST » accepte une condition de taille (exemple avec boto3) :
 
-``` { .python .ex-good title="Recommandé" }
-import uuid
-
-# Bien : 20 Mo au plus, trois types permis, URL valable 5 minutes
-MAX_UPLOAD_BYTES = 20 * 1024 * 1024
-ALLOWED_TYPES = {"application/pdf", "image/png", "image/jpeg"}
-UPLOAD_URL_TTL_SECONDS = 300
-
-
-# Bien : la taille maximale imposée par le stockage, pas seulement par l'API
-def create_upload(s3, org_id: str, content_type: str) -> dict:
-    if content_type not in ALLOWED_TYPES:
-        raise ValueError(f"type refusé : {content_type}")
-    key = f"{org_id}/{uuid.uuid4()}"
-    return s3.generate_presigned_post(
-        Bucket="my-api-uploads-quarantine",
-        Key=key,
-        Fields={"Content-Type": content_type},
-        Conditions=[
-            {"Content-Type": content_type},
-            ["content-length-range", 1, MAX_UPLOAD_BYTES],
-        ],
-        ExpiresIn=UPLOAD_URL_TTL_SECONDS,
-    )
+``` { .python .ex-good title="Recommandé · upload.py" }
+--8<-- "software-architect/10-upload-guard/fr/upload.py"
 ```
 
 Une URL présignée en `PUT` ne permet pas de fixer une plage de taille (on peut seulement signer une taille exacte, à vérifier selon le fournisseur) : c’est pour cela que je choisirais le POST ici.
 
 Le scanner ne fait jamais confiance au type déclaré. Il lit les premiers octets du fichier :
 
-``` { .python .ex-good title="Recommandé" }
-# Bien : les premiers octets de chaque type permis
-SIGNATURES = {
-    b"%PDF-": "application/pdf",
-    b"\x89PNG\r\n\x1a\n": "image/png",
-    b"\xff\xd8\xff": "image/jpeg",
-}
-
-
-# Bien : le type réel, lu dans le fichier
-def detect_type(head: bytes) -> str | None:
-    for signature, content_type in SIGNATURES.items():
-        if head.startswith(signature):
-            return content_type
-    return None
-
-
-# Bien : refuser si le type réel diffère du type déclaré
-def is_acceptable(head: bytes, declared_type: str) -> bool:
-    return detect_type(head) == declared_type
+``` { .python .ex-good title="Recommandé · scanner.py" }
+--8<-- "software-architect/10-upload-guard/fr/scanner.py"
 ```
 
 Puis l’antivirus (par exemple ClamAV, logiciel libre), puis la copie dans le bucket sain. Le statut `pending`, `clean` ou `rejected` est stocké en base, et `GET /files/id` refuse tout fichier qui n’est pas `clean`.
@@ -1695,6 +1259,8 @@ Toutes les menaces ne se valent pas. Je classerais par probabilité × impact :
 #### Réponse orale possible
 
 > « Je dessine d’abord le flux : le client demande une URL présignée, envoie le fichier dans un bucket de quarantaine, un worker le scanne et le copie dans un bucket sain, et la lecture passe par l’API qui donne une URL courte. Puis je passe STRIDE sur chaque flèche. Les deux risques prioritaires sont l’accès au fichier d’une autre organisation en changeant l’identifiant, et un fichier actif comme un SVG servi depuis notre domaine. J’impose la taille par le stockage avec un presigned POST, je vérifie le type réel par les premiers octets, et je sers les téléchargements depuis un autre domaine en pièce jointe. Chaque protection devient un test. »
+
+<div class="exec-run" data-exercise="software-architect/10-upload-guard"></div>
 
 ---
 
@@ -1732,47 +1298,14 @@ Une <span class="term" data-term="fitness-function">fitness function</span> (Nea
 
     Avec import-linter, dans `pyproject.toml` :
 
-    ``` { .toml .ex-good title="Recommandé" }
-    # Bien : import-linter analyse le paquet orders et les paquets externes
-    [tool.importlinter]
-    root_package = "orders"
-    include_external_packages = true
-
-    # Bien : les couches ne dépendent que vers le bas
-    [[tool.importlinter.contracts]]
-    name = "Couches dans un seul sens"
-    type = "layers"
-    layers = [
-        "orders.http",
-        "orders.application",
-        "orders.domain",
-    ]
-
-    # Bien : aucune bibliothèque technique dans le domaine
-    [[tool.importlinter.contracts]]
-    name = "Le domaine ne dépend d'aucune technique"
-    type = "forbidden"
-    source_modules = ["orders.domain", "orders.application"]
-    forbidden_modules = [
-        "orders.infrastructure",
-        "sqlalchemy",
-        "requests",
-        "fastapi",
-    ]
+    ``` { .toml .ex-good title="Recommandé · pyproject.toml" }
+    --8<-- "software-architect/11-fitness-function/fr/pyproject.toml"
     ```
 
     Et un test pytest, pour que la règle tourne avec les autres tests et soit visible dans le rapport :
 
-    ``` { .python .ex-good title="Recommandé" }
-    import subprocess
-
-
-    # Bien : la règle tourne avec les autres tests et casse la CI
-    def test_architecture_contracts_are_kept():
-        result = subprocess.run(
-            ["lint-imports"], capture_output=True, text=True, check=False
-        )
-        assert result.returncode == 0, result.stdout
+    ``` { .python .ex-good title="Recommandé · test_architecture.py" }
+    --8<-- "software-architect/11-fitness-function/fr/test_architecture.py"
     ```
 
 === "Java"
@@ -1829,17 +1362,8 @@ Si le code compte déjà 37 violations (exemple), la règle ne peut pas être bl
 
 === "Python"
 
-    ``` { .toml .ex-good title="Recommandé" }
-    # Bien : les violations existantes listées, la liste ne fait que diminuer
-    [[tool.importlinter.contracts]]
-    name = "Le domaine ne dépend d'aucune technique"
-    type = "forbidden"
-    source_modules = ["orders.domain", "orders.application"]
-    forbidden_modules = ["orders.infrastructure", "sqlalchemy"]
-    ignore_imports = [
-        "orders.domain.invoice -> orders.infrastructure.pdf",
-        "orders.application.export -> sqlalchemy",
-    ]
+    ``` { .toml .ex-good title="Recommandé · legacy/pyproject.toml" }
+    --8<-- "software-architect/11-fitness-function/fr/legacy/pyproject.toml"
     ```
 
 === "Java"
@@ -1875,30 +1399,12 @@ def confirm(order, session: Session) -> None:
 
 La correction : le domaine déclare un port, l'infrastructure le fournit.
 
-``` { .python .ex-good title="Recommandé" }
-# orders/domain/ports.py
-from typing import Protocol
+``` { .python .ex-good title="Recommandé · ports.py" }
+--8<-- "software-architect/11-fitness-function/fr/orders/domain/ports.py"
+```
 
-from orders.domain.order import Order
-
-
-# Bien : le port, ce dont le domaine a besoin
-class OrderRepository(Protocol):
-    def save(self, order: Order) -> None: ...
-
-
-# orders/infrastructure/sql_order_repository.py
-from orders.domain.order import Order
-from orders.domain.ports import OrderRepository
-
-
-# Bien : l'adaptateur SQL implémente le port
-class SqlOrderRepository(OrderRepository):
-    def __init__(self, session) -> None:
-        self._session = session
-
-    def save(self, order: Order) -> None:
-        self._session.execute(...)
+``` { .python .ex-good title="Recommandé · sql_order_repository.py" }
+--8<-- "software-architect/11-fitness-function/fr/orders/infrastructure/sql_order_repository.py"
 ```
 
 Le domaine déclare ce dont il a besoin (`OrderRepository`), l’infrastructure le fournit. La flèche d’import va de l’infrastructure vers le domaine, jamais l’inverse.
@@ -1912,6 +1418,8 @@ Le domaine déclare ce dont il a besoin (`OrderRepository`), l’infrastructure 
 #### Réponse orale possible
 
 > « J’écris d’abord la règle en une phrase : le domaine et l’application n’importent rien de technique, et l’infrastructure dépend du domaine, pas l’inverse. En Python, je la traduis en contrats import-linter, lancés par un test pytest en CI ; en Java, en règles ArchUnit. Je vérifie que la règle casse vraiment en ajoutant un import interdit. Si le code a déjà des violations, je les fige dans une liste d’exceptions versionnée qui ne peut que diminuer, et la règle bloque uniquement les nouvelles. Pour corriger une violation, le domaine déclare un port et l’infrastructure fournit l’adaptateur. »
+
+<div class="exec-run" data-exercise="software-architect/11-fitness-function"></div>
 
 ---
 

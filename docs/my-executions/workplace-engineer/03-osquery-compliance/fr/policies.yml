@@ -1,0 +1,32 @@
+# Bien : une règle par contrôle, avec la correction pour le salarié
+policies:
+  - name: macOS - disque chiffré (FileVault)
+    platform: darwin
+    critical: true
+    query: >
+      SELECT 1 FROM mounts AS m
+      JOIN disk_encryption AS d ON m.device_alias = d.name
+      WHERE m.path = '/' AND d.encrypted = 1;
+    description: Le volume racine doit être chiffré.
+    resolution: Ouvrir le portail d'applications et lancer « Activer FileVault ».
+
+  - name: macOS - version 15.6 ou plus récente
+    platform: darwin
+    critical: false
+    query: >
+      SELECT 1 FROM os_version
+      WHERE major > 15 OR (major = 15 AND minor >= 6);
+    description: Le système doit avoir reçu la dernière mise à jour validée.
+    resolution: Menu Pomme, Réglages Système, Mise à jour de logiciels.
+
+  - name: Chrome - version 131 ou plus récente
+    platform: darwin
+    critical: false
+    query: >
+      SELECT 1 WHERE NOT EXISTS (
+        SELECT 1 FROM apps
+        WHERE bundle_identifier = 'com.google.Chrome'
+          AND CAST(split(bundle_short_version, '.', 0) AS INTEGER) < 131
+      );
+    description: Aucune version vulnérable de Chrome ne doit rester installée.
+    resolution: Redémarrer Chrome pour appliquer la mise à jour.

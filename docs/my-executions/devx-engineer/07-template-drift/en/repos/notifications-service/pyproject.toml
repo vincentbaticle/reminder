@@ -1,0 +1,4 @@
+# Example: a service created by hand, without .copier-answers.yml
+[project]
+name = "notifications-service"
+version = "1.0.0"

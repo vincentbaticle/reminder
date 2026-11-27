@@ -1,0 +1,69 @@
+stages:
+  - test
+  - build
+
+# Bien : un nouveau push annule l'ancien pipeline
+default:
+  image: python:3.12-slim
+  interruptible: true
+
+variables:
+  UV_CACHE_DIR: .uv-cache
+
+# Bien : le cache ne change que si le lockfile change
+.python:
+  cache:
+    key:
+      files:
+        - uv.lock
+    paths:
+      - .uv-cache/
+  before_script:
+    - pip install uv==0.4.30
+    - uv sync --frozen
+
+# Bien : needs vide, le lint démarre tout de suite
+lint:
+  stage: test
+  extends: .python
+  needs: []
+  script:
+    - uv run ruff check .
+    - uv run ruff format --check .
+
+# Bien : quatre shards de tests en parallèle, rapport JUnit gardé
+tests:
+  stage: test
+  extends: .python
+  needs: []
+  parallel: 4
+  script:
+    - uv run pytest --splits "$CI_NODE_TOTAL" --group "$CI_NODE_INDEX"
+      --junitxml=report.xml
+  artifacts:
+    when: always
+    reports:
+      junit: report.xml
+
+# Bien : l'image n'est construite que si le code ou les dépendances changent
+build-image:
+  stage: build
+  image: docker:27
+  services:
+    - docker:27-dind
+  needs: []
+  rules:
+    - changes:
+        - Dockerfile
+        - pyproject.toml
+        - uv.lock
+        - src/**/*
+  script:
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+    - docker build
+      --cache-from "$CI_REGISTRY_IMAGE:cache"
+      --build-arg BUILDKIT_INLINE_CACHE=1
+      -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA"
+      -t "$CI_REGISTRY_IMAGE:cache" .
+    - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA"
+    - docker push "$CI_REGISTRY_IMAGE:cache"

@@ -70,13 +70,8 @@ Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus
 
 #### 1. Vérifier la clé avant de joindre
 
-``` { .sql .ex-good title="Recommandé" }
--- Bien : la clé de rapprochement est unique dans la table des déclarations, sinon la jointure multiplie les lignes
-SELECT trade_id, COUNT(*) AS declarations
-FROM reported_trades
-WHERE trade_date = DATE '2026-06-02'
-GROUP BY trade_id
-HAVING COUNT(*) > 1;
+``` { .sql .ex-good title="Recommandé · check_key.sql" }
+--8<-- "data-analyst/01-reconciliation/fr/check_key.sql"
 ```
 
 Si la requête renvoie des lignes (une déclaration en `NACK` puis la même en `ACK`), je ne garde que la dernière déclaration acceptée de chaque transaction avant de rapprocher, sinon une transaction comptera deux fois.
@@ -98,39 +93,7 @@ Ce `<>` a un second défaut : si l'un des deux LEI est `NULL`, la comparaison re
 #### 3. La réconciliation complète
 
 ``` { .sql .ex-good title="Recommandé · reconciliation_2026_06_02.sql" }
--- Bien : on ne rapproche que les déclarations acceptées, une seule par transaction
-WITH accepted AS (
-    SELECT DISTINCT ON (trade_id) trade_id, trade_date, counterparty_lei, notional
-    FROM reported_trades
-    WHERE trade_date = DATE '2026-06-02' AND ack_status = 'ACK'
-    ORDER BY trade_id, received_at DESC
-),
-source_day AS (
-    SELECT trade_id, trade_date, counterparty_lei, notional
-    FROM source_trades
-    WHERE trade_date = DATE '2026-06-02'
-),
--- Bien : jointure externe, un statut par ligne, tolérance d'un centime
-classified AS (
-    SELECT
-        COALESCE(s.trade_id, a.trade_id) AS trade_id,
-        CASE
-            WHEN a.trade_id IS NULL THEN 'manquante'
-            WHEN s.trade_id IS NULL THEN 'en trop'
-            WHEN ABS(s.notional - a.notional) > 0.01 THEN 'écart notionnel'
-            WHEN s.counterparty_lei IS DISTINCT FROM a.counterparty_lei THEN 'écart LEI'
-            ELSE 'ok'
-        END AS status,
-        s.notional AS source_notional,
-        a.notional AS reported_notional
-    FROM source_day s
-    FULL OUTER JOIN accepted a ON a.trade_id = s.trade_id
-)
--- Exemple : le total par statut, la première chose que je montre
-SELECT status, COUNT(*) AS trades
-FROM classified
-GROUP BY status
-ORDER BY trades DESC;
+--8<-- "data-analyst/01-reconciliation/fr/reconciliation_2026_06_02.sql"
 ```
 
 Les filtres de date sont dans les deux CTE, avant la jointure : un `WHERE s.trade_date = ...` après la jointure ferait disparaître les lignes « en trop », dont `s.trade_date` est `NULL`.
@@ -161,6 +124,8 @@ en trop                3
 #### Réponse orale possible
 
 > « Je vérifie d'abord que la clé est unique côté déclarations, et je ne garde que les déclarations acceptées, parce qu'un rejet n'existe pas pour le régulateur. Ensuite une jointure externe entre la source et le rapport, avec un statut par ligne : manquante, en trop, écart de notionnel avec une tolérance d'un centime, écart de LEI avec IS DISTINCT FROM pour ne pas perdre les NULL. Je filtre la date avant la jointure, sinon je perds les lignes en trop. Je montre d'abord le total par statut, puis j'attaque les manquantes, qui sont les plus graves. »
+
+<div class="exec-run" data-exercise="data-analyst/01-reconciliation"></div>
 
 **À relire** : [Réconcilier deux sources](../../knowledge/donnees-decision.md#reconcilier-deux-sources), [Trouver ce qui manque](../../knowledge/sql.md#trouver-ce-qui-manque-left-join-is-null), [NULL ne se compare pas avec =](../../knowledge/sql.md#null-ne-se-compare-pas-avec)
 
@@ -204,33 +169,16 @@ JOIN (SELECT MAX(version) AS v FROM trade_events GROUP BY trade_id) last
 
 #### 2. La dernière version avec une fonction de fenêtre
 
-``` { .sql .ex-good title="Recommandé" }
--- Bien : un rang par transaction, tri stable par version puis horodatage
-WITH ranked AS (
-    SELECT
-        e.*,
-        ROW_NUMBER() OVER (
-            PARTITION BY trade_id
-            ORDER BY version DESC, event_ts DESC
-        ) AS rn
-    FROM trade_events e
-)
-SELECT trade_id, version, event, notional, uti
-FROM ranked
-WHERE rn = 1
-  AND event <> 'TERM';
+``` { .sql .ex-good title="Recommandé · latest_version.sql" }
+--8<-- "data-analyst/02-latest-version/fr/latest_version.sql"
 ```
 
 Sur l'extrait : T-1001 en version 2 (12 000 000), T-1003 en version 1 ; T-1002 est exclue car terminée. Trois transactions en entrée, deux lignes en sortie, je le dis avant d'exécuter.
 
 #### 3. Les UTI partagés par plusieurs transactions
 
-``` { .sql .ex-good title="Recommandé" }
--- Bien : un UTI doit désigner une seule transaction, on compte les transactions distinctes
-SELECT uti, COUNT(DISTINCT trade_id) AS trades, STRING_AGG(DISTINCT trade_id, ', ') AS trade_ids
-FROM trade_events
-GROUP BY uti
-HAVING COUNT(DISTINCT trade_id) > 1;
+``` { .sql .ex-good title="Recommandé · shared_uti.sql" }
+--8<-- "data-analyst/02-latest-version/fr/shared_uti.sql"
 ```
 
 ``` { .text .ex-illus title="Illustration · résultat" }
@@ -248,6 +196,8 @@ UTI-AAA-1002   2       T-1002, T-1003
 #### Réponse orale possible
 
 > « Pour l'état actuel, je numérote les versions de chaque transaction avec ROW_NUMBER, partitionné par trade_id, trié par version puis horodatage pour un résultat stable, et je garde le rang 1 dans une requête englobante, parce que WHERE ne voit pas le rang. J'exclus les transactions terminées si on parle de l'encours. Pour les UTI, je compte les transactions distinctes par UTI, pas les lignes, sinon chaque modification passe pour un doublon. »
+
+<div class="exec-run" data-exercise="data-analyst/02-latest-version"></div>
 
 **À relire** : [Fonctions de fenêtre](../../knowledge/sql.md#fonctions-de-fenetre), [Trouver des doublons](../../knowledge/sql.md#trouver-des-doublons), [COUNT(*) ou COUNT(colonne)](../../knowledge/sql.md#count-ou-countcolonne), [Les identifiants qui font tomber les rapports](../../knowledge/reporting-reglementaire.md#les-identifiants-qui-font-tomber-les-rapports)
 
@@ -297,56 +247,7 @@ Ici, un LEI vide devient `nan`, de longueur 3, donc signalé par chance ; mais u
 #### 2. Un contrôle par règle, vectorisé, testable
 
 ``` { .python .ex-good title="Recommandé · checks.py" }
-"""Pre-submission data quality checks on the daily declarations file."""
-
-import re
-
-import pandas as pd
-
-ALLOWED_CURRENCIES = frozenset({"EUR", "USD", "GBP", "JPY", "CHF"})
-LEI_PATTERN = re.compile(r"^[A-Z0-9]{18}[0-9]{2}$")
-LEI_MOD = 97
-LEI_REMAINDER = 1
-
-
-# Bien : la clé de contrôle du LEI, pas seulement sa longueur
-def lei_is_valid(lei: object) -> bool:
-    """Return True when the value is a LEI with valid ISO 7064 check digits."""
-    if not isinstance(lei, str) or not LEI_PATTERN.match(lei):
-        return False
-    return int("".join(str(int(char, 36)) for char in lei)) % LEI_MOD == LEI_REMAINDER
-
-
-# Bien : types explicites à la lecture, dates et montants convertis avec erreur visible
-def load(path: str) -> pd.DataFrame:
-    """Read the declarations with explicit types."""
-    frame = pd.read_csv(path, dtype={"trade_id": "string", "counterparty_lei": "string", "currency": "string"})
-    frame["notional"] = pd.to_numeric(frame["notional"], errors="coerce")
-    frame["trade_date"] = pd.to_datetime(frame["trade_date"], format="%Y-%m-%d", errors="coerce")
-    frame["maturity_date"] = pd.to_datetime(frame["maturity_date"], format="%Y-%m-%d", errors="coerce")
-    return frame
-
-
-# Bien : une règle par entrée, chaque règle renvoie le masque des lignes en écart
-def run_checks(frame: pd.DataFrame) -> pd.DataFrame:
-    """Return one row per (trade_id, broken rule)."""
-    rules = {
-        "LEI absent ou invalide": ~frame["counterparty_lei"].map(lei_is_valid, na_action=None).astype(bool),
-        "devise non autorisée": ~frame["currency"].isin(ALLOWED_CURRENCIES).fillna(False),
-        "notionnel absent ou non positif": ~(frame["notional"] > 0),
-        "dates absentes ou incohérentes": ~(frame["maturity_date"] > frame["trade_date"]),
-    }
-    breaks = [
-        pd.DataFrame({"trade_id": frame.loc[mask, "trade_id"], "rule": name})
-        for name, mask in rules.items()
-    ]
-    return pd.concat(breaks, ignore_index=True)
-
-
-if __name__ == "__main__":
-    result = run_checks(load("declarations.csv"))
-    print(result["rule"].value_counts())
-    result.to_csv("breaks.csv", index=False)
+--8<-- "data-analyst/03-quality-check/fr/checks.py"
 ```
 
 Chaque règle est écrite comme « la ligne est correcte si... », puis inversée avec `~`. C'est ce qui attrape les valeurs vides : `NaN > 0` est faux, donc `~(NaN > 0)` est vrai, et le notionnel vide est signalé. Une date illisible devient `NaT` grâce à `errors="coerce"`, et la comparaison est fausse, donc signalée aussi.
@@ -354,32 +255,7 @@ Chaque règle est écrite comme « la ligne est correcte si... », puis inversé
 #### 3. Le test qui prouve que le contrôle marche
 
 ``` { .python .ex-good title="Recommandé · test_checks.py" }
-"""Each rule catches its broken case and stays silent on a clean row."""
-
-import pandas as pd
-
-from checks import run_checks
-
-VALID_LEI = "506700GE1G29325QX363"
-
-
-# Bien : une ligne propre et une ligne cassée par règle, le résultat attendu écrit à la main
-def test_each_rule_catches_its_case() -> None:
-    frame = pd.DataFrame({
-        "trade_id": pd.array(["ok", "bad-lei", "bad-ccy", "bad-notional", "bad-dates"], dtype="string"),
-        "counterparty_lei": pd.array([VALID_LEI, "506700GE1G29325QX364", VALID_LEI, VALID_LEI, VALID_LEI], dtype="string"),
-        "currency": pd.array(["EUR", "EUR", "EURO", "EUR", "EUR"], dtype="string"),
-        "notional": [1_000_000.0, 1_000_000.0, 1_000_000.0, None, 1_000_000.0],
-        "trade_date": pd.to_datetime(["2026-06-02"] * 5),
-        "maturity_date": pd.to_datetime(["2031-06-02"] * 4 + ["2026-06-01"]),
-    })
-    result = run_checks(frame)
-    assert set(zip(result["trade_id"], result["rule"])) == {
-        ("bad-lei", "LEI absent ou invalide"),
-        ("bad-ccy", "devise non autorisée"),
-        ("bad-notional", "notionnel absent ou non positif"),
-        ("bad-dates", "dates absentes ou incohérentes"),
-    }
+--8<-- "data-analyst/03-quality-check/fr/test_checks.py"
 ```
 
 #### Ce qu'un analyste ajoute
@@ -391,6 +267,8 @@ def test_each_rule_catches_its_case() -> None:
 #### Réponse orale possible
 
 > « Je lis le fichier avec des types explicites : les identifiants en texte, les montants et les dates convertis avec une erreur visible. J'écris une règle par contrôle, sous la forme "la ligne est correcte si", puis je l'inverse : comme ça, une valeur vide est toujours signalée, puisque NaN ne vérifie aucune condition. Chaque ligne peut violer plusieurs règles, donc je produis une ligne par couple transaction et règle. Je vérifie le LEI par sa clé MOD 97, pas sa longueur. Et j'écris un test avec une ligne cassée par règle et une ligne propre. »
+
+<div class="exec-run" data-exercise="data-analyst/03-quality-check"></div>
 
 **À relire** : [Analyser et automatiser avec pandas](../../knowledge/donnees-decision.md#analyser-et-automatiser-avec-pandas), [Les identifiants qui font tomber les rapports](../../knowledge/reporting-reglementaire.md#les-identifiants-qui-font-tomber-les-rapports), [Tester la qualité des données](../../knowledge/donnees-decision.md#tester-la-qualite-des-donnees)
 
@@ -426,18 +304,8 @@ première      impact fort ; j'informe mon responsable maintenant, avant la caus
 
 #### 2. Délimiter (20 minutes)
 
-``` { .sql .ex-good title="Recommandé" }
--- Bien : la répartition des écarts par produit et par rapport entre les deux montants
-SELECT
-    s.product_code,
-    ROUND(r.notional / NULLIF(s.notional, 0), 6) AS ratio,
-    COUNT(*) AS breaks
-FROM source_trades s
-JOIN reported_trades r ON r.trade_id = s.trade_id AND r.ack_status = 'ACK'
-WHERE s.trade_date >= DATE '2026-06-02'
-  AND ABS(s.notional - r.notional) > 0.01
-GROUP BY s.product_code, ratio
-ORDER BY breaks DESC;
+``` { .sql .ex-good title="Recommandé · breaks_by_product.sql" }
+--8<-- "data-analyst/04-failing-check/fr/breaks_by_product.sql"
 ```
 
 ``` { .text .ex-illus title="Illustration · résultat" }
@@ -489,6 +357,8 @@ facteur    le contrôle était rouge depuis 5 jours et personne ne l'a lu : il n
 #### Réponse orale possible
 
 > « D'abord je qualifie, en dix minutes : 3 412 écarts sur un champ clé, déjà acceptés, depuis le 2 juin, et ça continue. C'est grave, donc je préviens mon responsable tout de suite, sans attendre la cause. Ensuite je délimite par produit et par rapport entre les deux montants : presque tout est sur IRS-K, avec un rapport constant d'un millième, donc une erreur d'unité. Je suis une transaction étape par étape : la valeur change au mapping. Je cherche ce qui a changé le 2 juin : le code IRS-K a été créé et rangé dans les produits en milliers. Je vérifie par une prédiction : toutes les IRS-K depuis le 2 juin sont touchées, aucune autre. Puis expression de besoin pour l'IT, corrections historiques par petit lot, la conformité décide de la notification, et un contrôle qui alerte vraiment. »
+
+<div class="exec-run" data-exercise="data-analyst/04-failing-check"></div>
 
 **À relire** : [Enquêter sur une anomalie](../../knowledge/donnees-decision.md#enqueter-sur-une-anomalie-la-cause-racine), [Évaluer l'impact d'une anomalie](../../knowledge/reporting-reglementaire.md#evaluer-limpact-dune-anomalie), [Rejets, corrections et déclarations tardives](../../knowledge/reporting-reglementaire.md#rejets-corrections-et-declarations-tardives)
 
@@ -617,18 +487,7 @@ Le second seuil (20 lignes) répond au facteur de l'exercice 4 : un contrôle ro
 #### 2. La requête du contrôle
 
 ``` { .sql .ex-good title="Recommandé · ctrl_emir_notional_accuracy.sql" }
--- Bien : la population est celle à envoyer aujourd'hui, la sortie donne de quoi enquêter sans relancer de requête
-SELECT
-    d.trade_id,
-    d.action_type,
-    s.product_code,
-    s.notional AS source_notional,
-    d.notional AS declared_notional,
-    ROUND(d.notional / NULLIF(s.notional, 0), 6) AS ratio
-FROM declarations_to_send d
-JOIN source_trades s ON s.trade_id = d.trade_id
-WHERE d.action_type IN ('NEWT', 'MODI', 'CORR')
-  AND (s.currency <> d.currency OR ABS(s.notional - d.notional) > 0.01);
+--8<-- "data-analyst/06-notional-control/fr/ctrl_emir_notional_accuracy.sql"
 ```
 
 La colonne `ratio` est dans la sortie parce qu'elle oriente tout de suite l'enquête (un rapport constant signe une erreur d'unité). Les déclarations sans transaction source sont l'affaire du contrôle de complétude, pas de celui-ci.
@@ -655,6 +514,8 @@ La colonne `ratio` est dans la sortie parce qu'elle oriente tout de suite l'enqu
 #### Réponse orale possible
 
 > « J'écris d'abord la fiche : une règle d'exactitude contre trade-store, la population à envoyer, une tolérance d'un centime, bloquante pour les lignes en écart, et un second seuil qui prévient le responsable au-delà de 20 lignes, parce que la dernière fois le contrôle est resté rouge cinq jours. La sortie contient le rapport entre les montants pour orienter l'enquête. Je recette avec des cas positifs, une journée propre, les limites de la tolérance et une semaine réelle. Puis deux semaines à blanc, avec un critère d'activation écrit avant. »
+
+<div class="exec-run" data-exercise="data-analyst/06-notional-control"></div>
 
 **À relire** : [Concevoir un contrôle](../../knowledge/donnees-decision.md#concevoir-un-controle), [Le cycle de vie d'un contrôle](../../knowledge/donnees-decision.md#le-cycle-de-vie-dun-controle), [Recetter une correction ou un contrôle](../../knowledge/conception-tests.md#recetter-une-correction-ou-un-controle), [Partitions d'équivalence et valeurs limites](../../knowledge/conception-tests.md#partitions-dequivalence-et-valeurs-limites)
 

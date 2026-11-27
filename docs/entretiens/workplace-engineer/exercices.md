@@ -86,151 +86,7 @@ Ce qui se passe concrètement : n'importe qui sur internet peut envoyer un faux 
 #### La version recommandée
 
 ``` { .python .ex-good title="Recommandé · jml.py" }
-"""Apply HRIS joiner and leaver events to the identity provider through SCIM."""
-
-import hashlib
-import hmac
-import json
-import logging
-import re
-from collections.abc import MutableSet
-from dataclasses import dataclass
-from datetime import datetime, timedelta
-from typing import Protocol
-
-log = logging.getLogger("jml")
-
-SUPPORTED_TYPES = ("joiner", "leaver")
-EMPLOYEE_ID = re.compile(r"^hris-\d{1,10}$")
-ACTIVATION_LEAD = timedelta(hours=15)
-ENTERPRISE_SCHEMA = "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"
-
-
-# Bien : un événement validé et typé avant toute action
-@dataclass(frozen=True)
-class HrisEvent:
-    """One lifecycle event sent by the HRIS."""
-
-    event_id: str
-    type: str
-    employee_id: str
-    email: str
-    team: str
-    effective_at: datetime
-
-    @classmethod
-    def parse(cls, body: bytes) -> "HrisEvent":
-        """Build an event from the raw webhook body, or raise ValueError."""
-        data = json.loads(body)
-        if data.get("type") not in SUPPORTED_TYPES:
-            raise ValueError(f"type inconnu : {data.get('type')!r}")
-        if not EMPLOYEE_ID.match(data.get("employee_id", "")):
-            raise ValueError("employee_id invalide")
-        return cls(
-            event_id=data["event_id"],
-            type=data["type"],
-            employee_id=data["employee_id"],
-            email=data["email"].strip().lower(),
-            team=data["team"],
-            effective_at=datetime.fromisoformat(data["effective_at"]),
-        )
-
-
-# Bien : la signature est vérifiée sur le corps brut, en temps constant
-def verify_signature(body: bytes, header: str, secret: bytes) -> bool:
-    """Check the HMAC-SHA256 signature the HRIS puts in a header."""
-    expected = hmac.new(secret, body, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(header, f"sha256={expected}")
-
-
-# Exemple : ce que le traitement attend d'un client SCIM, remplaçable dans les tests
-class ScimClient(Protocol):
-    """Minimal SCIM operations used by the lifecycle job."""
-
-    def find_by_external_id(self, external_id: str) -> dict | None: ...
-
-    def create_user(self, payload: dict) -> dict: ...
-
-    def set_active(self, user_id: str, active: bool) -> None: ...
-
-
-@dataclass(frozen=True)
-class Action:
-    """One change to apply, readable in dry-run output and in the logs."""
-
-    kind: str
-    target: str
-    payload: dict
-
-
-# Bien : le compte est créé avec l'équipe, les groupes sont calculés par une règle
-def scim_user(event: HrisEvent, active: bool) -> dict:
-    """Build the SCIM user payload for a joiner (RFC 7643 core and enterprise schemas)."""
-    return {
-        "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User", ENTERPRISE_SCHEMA],
-        "userName": event.email,
-        "externalId": event.employee_id,
-        "emails": [{"value": event.email, "primary": True}],
-        "active": active,
-        ENTERPRISE_SCHEMA: {"department": event.team},
-    }
-
-
-# Bien : une fonction pure décide, sans appel réseau, donc facile à tester
-def plan_actions(event: HrisEvent, existing: dict | None, now: datetime) -> list[Action]:
-    """Decide which SCIM changes an event needs, given the current account."""
-    if event.type == "leaver":
-        if now < event.effective_at:
-            return [Action("defer", event.email, {"until": event.effective_at.isoformat()})]
-        if existing is None or existing.get("active") is False:
-            return []
-        return [Action("deactivate", event.email, {"id": existing["id"]})]
-    should_be_active = now >= event.effective_at - ACTIVATION_LEAD
-    if existing is None:
-        return [Action("create", event.email, scim_user(event, active=should_be_active))]
-    if should_be_active and existing.get("active") is False:
-        return [Action("activate", event.email, {"id": existing["id"]})]
-    return []
-
-
-# Bien : chaque action est journalisée ; en simulation, rien n'est modifié
-def apply(actions: list[Action], client: ScimClient, dry_run: bool) -> None:
-    """Apply planned actions, or only log them in dry-run mode."""
-    for action in actions:
-        log.info("action=%s target=%s dry_run=%s", action.kind, action.target, dry_run)
-        if dry_run or action.kind == "defer":
-            continue
-        if action.kind == "create":
-            client.create_user(action.payload)
-        else:
-            client.set_active(action.payload["id"], action.kind == "activate")
-
-
-# Bien : un événement déjà appliqué est ignoré, le SIRH peut le renvoyer sans risque
-def handle_event(
-    body: bytes,
-    signature: str,
-    secret: bytes,
-    client: ScimClient,
-    processed: MutableSet[str],
-    now: datetime,
-    dry_run: bool = False,
-) -> str:
-    """Verify, deduplicate, plan and apply one HRIS event; return its outcome."""
-    if not verify_signature(body, signature, secret):
-        log.warning("signature invalide, événement rejeté")
-        return "rejected"
-    event = HrisEvent.parse(body)
-    if event.event_id in processed:
-        log.info("event=%s déjà appliqué", event.event_id)
-        return "duplicate"
-    actions = plan_actions(event, client.find_by_external_id(event.employee_id), now)
-    apply(actions, client, dry_run)
-    if any(a.kind == "defer" for a in actions):
-        return "deferred"
-    if not dry_run:
-        processed.add(event.event_id)
-    return "applied"
+--8<-- "workplace-engineer/01-jml-webhook/fr/jml.py"
 ```
 
 La couche web, quelques lignes autour de `handle_event`, traduit le résultat en code HTTP :
@@ -239,60 +95,13 @@ La couche web, quelques lignes autour de `handle_event`, traduit le résultat en
 |---|---|---|
 | `rejected` | 401 | un faux appel ne doit rien déclencher, et je reçois une alerte |
 | `duplicate`, `applied` | 200 | le SIRH arrête de renvoyer |
-| `deferred` | 202 | l'événement est gardé dans une file ; un job toutes les 15 minutes rejoue les événements arrivés à échéance |
+| `deferred` | 202 | départ futur, ou arrivée créée inactive en avance : l'événement est gardé dans une file, et un job toutes les 15 minutes rejoue les événements arrivés à échéance (le départ désactive, l'arrivée active la veille au soir) |
 | exception (SCIM en erreur, délai dépassé) | 500 | le SIRH renvoie plus tard ; comme le traitement est <span class="term" data-term="idempotency">idempotent</span>, le rejeu ne crée rien en double |
 
 Le client SCIM réel, avec un délai maximal et une erreur explicite :
 
 ``` { .python .ex-good title="Recommandé · scim_client.py" }
-"""SCIM 2.0 client for the identity provider."""
-
-import requests
-
-PATCH_SCHEMA = "urn:ietf:params:scim:api:messages:2.0:PatchOp"
-
-
-# Bien : délai maximal sur chaque appel, et une erreur HTTP lève une exception
-class HttpScimClient:
-    """SCIM client over HTTPS, authenticated with a bearer token."""
-
-    def __init__(self, base_url: str, token: str, timeout: float = 10.0) -> None:
-        self.base_url = base_url.rstrip("/")
-        self.timeout = timeout
-        self.session = requests.Session()
-        self.session.headers.update(
-            {"Authorization": f"Bearer {token}", "Content-Type": "application/scim+json"}
-        )
-
-    def find_by_external_id(self, external_id: str) -> dict | None:
-        """Return the user whose externalId matches, or None."""
-        response = self.session.get(
-            f"{self.base_url}/Users",
-            params={"filter": f'externalId eq "{external_id}"'},
-            timeout=self.timeout,
-        )
-        response.raise_for_status()
-        resources = response.json().get("Resources", [])
-        return resources[0] if resources else None
-
-    def create_user(self, payload: dict) -> dict:
-        """Create a user and return the representation sent back."""
-        response = self.session.post(
-            f"{self.base_url}/Users", json=payload, timeout=self.timeout
-        )
-        response.raise_for_status()
-        return response.json()
-
-    def set_active(self, user_id: str, active: bool) -> None:
-        """Activate or deactivate a user without deleting it."""
-        body = {
-            "schemas": [PATCH_SCHEMA],
-            "Operations": [{"op": "replace", "path": "active", "value": active}],
-        }
-        response = self.session.patch(
-            f"{self.base_url}/Users/{user_id}", json=body, timeout=self.timeout
-        )
-        response.raise_for_status()
+--8<-- "workplace-engineer/01-jml-webhook/fr/scim_client.py"
 ```
 
 #### Ce que chaque choix apporte
@@ -304,6 +113,7 @@ class HttpScimClient:
 | recherche par `externalId`, l'identifiant du SIRH | la confusion après un changement d'adresse mail (mariage, faute de frappe corrigée) |
 | événements déjà appliqués mémorisés | un doublon quand le SIRH renvoie |
 | départ futur différé | des accès coupés trois semaines trop tôt |
+| arrivée anticipée créée inactive puis différée | un compte actif trois semaines avant l'arrivée, ou un compte jamais activé parce que personne ne rejoue l'événement |
 | désactivation, jamais suppression | la perte de l'historique et des fichiers partagés |
 | <span class="term" data-term="dry-run">mode simulation</span> | une première exécution réelle sans relecture |
 | équipe envoyée dans `department`, groupes calculés par règle | un script qui doit connaître chaque groupe (voir l'[exercice 9](#exercice-9-gerer-les-groupes-du-fournisseur-didentite-en-terraform)) |
@@ -313,94 +123,7 @@ class HttpScimClient:
 #### Tests
 
 ``` { .python .ex-good title="Recommandé · test_jml.py" }
-"""Tests for the HRIS lifecycle job, with an in-memory SCIM fake."""
-
-import hashlib
-import hmac
-import json
-from datetime import datetime, timezone
-
-from jml import handle_event
-
-SECRET = b"test-secret"
-NOW = datetime(2026, 11, 30, 18, 5, tzinfo=timezone.utc)
-
-
-# Exemple : un faux client SCIM en mémoire, aucun appel réseau
-class FakeScim:
-    """In-memory stand-in for the identity provider's SCIM API."""
-
-    def __init__(self) -> None:
-        self.users: dict[str, dict] = {}
-
-    def find_by_external_id(self, external_id: str) -> dict | None:
-        """Return the stored user with this externalId, if any."""
-        return next(
-            (u for u in self.users.values() if u["externalId"] == external_id), None
-        )
-
-    def create_user(self, payload: dict) -> dict:
-        """Store a user and give it an id."""
-        user = {**payload, "id": f"u{len(self.users) + 1}"}
-        self.users[user["id"]] = user
-        return user
-
-    def set_active(self, user_id: str, active: bool) -> None:
-        """Flip the active flag of a stored user."""
-        self.users[user_id]["active"] = active
-
-
-def signed(event: dict) -> tuple[bytes, str]:
-    """Serialize an event and sign it like the HRIS does."""
-    body = json.dumps(event).encode()
-    digest = hmac.new(SECRET, body, hashlib.sha256).hexdigest()
-    return body, f"sha256={digest}"
-
-
-def event(kind: str, effective_at: str, event_id: str = "evt-1") -> dict:
-    """Build a test event for grace."""
-    return {
-        "event_id": event_id,
-        "type": kind,
-        "employee_id": "hris-10051",
-        "email": "grace@acme.example",
-        "team": "team-core",
-        "effective_at": effective_at,
-    }
-
-
-# Bien : le même événement reçu deux fois ne crée qu'un compte
-def test_same_joiner_twice_creates_one_account() -> None:
-    scim, processed = FakeScim(), set()
-    body, sig = signed(event("joiner", "2026-12-01T09:00:00+00:00"))
-    assert handle_event(body, sig, SECRET, scim, processed, NOW) == "applied"
-    assert handle_event(body, sig, SECRET, scim, processed, NOW) == "duplicate"
-    assert len(scim.users) == 1
-
-
-# Bien : un départ daté du futur ne coupe rien aujourd'hui
-def test_future_leaver_is_deferred() -> None:
-    scim = FakeScim()
-    scim.create_user({"externalId": "hris-10051", "active": True})
-    body, sig = signed(event("leaver", "2026-12-15T18:00:00+00:00"))
-    assert handle_event(body, sig, SECRET, scim, set(), NOW) == "deferred"
-    assert scim.users["u1"]["active"] is True
-
-
-# Bien : une signature fausse ne touche à rien
-def test_bad_signature_changes_nothing() -> None:
-    scim = FakeScim()
-    body, _ = signed(event("joiner", "2026-12-01T09:00:00+00:00"))
-    assert handle_event(body, "sha256=forged", SECRET, scim, set(), NOW) == "rejected"
-    assert scim.users == {}
-
-
-# Bien : la simulation ne modifie rien et ne marque pas l'événement comme appliqué
-def test_dry_run_changes_nothing() -> None:
-    scim, processed = FakeScim(), set()
-    body, sig = signed(event("joiner", "2026-12-01T09:00:00+00:00"))
-    handle_event(body, sig, SECRET, scim, processed, NOW, dry_run=True)
-    assert scim.users == {} and processed == set()
+--8<-- "workplace-engineer/01-jml-webhook/fr/test_jml.py"
 ```
 
 #### Ce qu'un Workplace Engineer ajoute
@@ -412,6 +135,8 @@ def test_dry_run_changes_nothing() -> None:
 #### Réponse orale possible
 
 > « Le SIRH est la source de vérité, donc je pars de son webhook. Je vérifie d'abord la signature, sinon n'importe qui peut couper un compte. Je cherche le compte par l'identifiant du SIRH, pas par l'adresse mail. La décision est une fonction pure, testée sans réseau : créer, activer la veille, désactiver à l'heure du départ, jamais supprimer. Le traitement est idempotent, parce que le SIRH renvoie les événements, et il a un mode simulation. Une réconciliation chaque nuit rattrape les événements perdus, avec un plafond qui bloque un départ massif suspect. »
+
+<div class="exec-run" data-exercise="workplace-engineer/01-jml-webhook"></div>
 
 **À relire** : [Joiner, mover, leaver](../../knowledge/workplace.md#joiner-mover-leaver-le-cycle-de-vie-pilote-par-le-sirh), [Provisioning automatique : SCIM](../../knowledge/workplace.md#provisioning-automatique-scim), [Scripts sur les API d'administration](../../knowledge/workplace.md#scripts-sur-les-api-dadministration), [Webhook](../../knowledge/api-rest-async.md#webhook), [Idempotence](../../knowledge/architecture.md#idempotence)
 
@@ -465,61 +190,7 @@ root = ElementTree.fromstring(base64.b64decode(saml_response))
 Le module `xml.etree` de la bibliothèque standard n'est pas protégé contre les documents XML malveillants (expansion d'entités qui sature la mémoire) : la documentation Python recommande `defusedxml` pour une donnée non fiable.
 
 ``` { .python .ex-good title="Recommandé · saml_inspect.py" }
-"""Print the SAML response fields that usually explain a refused login."""
-
-import base64
-import hashlib
-import sys
-from datetime import datetime, timezone
-
-from defusedxml.ElementTree import fromstring
-
-NS = {
-    "saml": "urn:oasis:names:tc:SAML:2.0:assertion",
-    "samlp": "urn:oasis:names:tc:SAML:2.0:protocol",
-    "ds": "http://www.w3.org/2000/09/xmldsig#",
-}
-
-
-# Bien : un champ absent s'affiche comme absent, au lieu de lever une erreur
-def text(root, path: str) -> str:
-    """Return the text of the first element matching path, or a marker."""
-    node = root.find(path, NS)
-    return node.text.strip() if node is not None and node.text else "(absent)"
-
-
-# Bien : l'empreinte du certificat se compare à celle que l'application a enregistrée
-def cert_fingerprint(root) -> str:
-    """Return the SHA-256 fingerprint of the signing certificate in the response."""
-    node = root.find(".//ds:X509Certificate", NS)
-    if node is None or not node.text:
-        return "(absent)"
-    der = base64.b64decode("".join(node.text.split()))
-    return hashlib.sha256(der).hexdigest()
-
-
-# Exemple : décoder, puis afficher les champs à comparer et l'écart d'horloge
-def main(saml_response: str) -> None:
-    """Decode a base64 SAMLResponse and print the fields to compare."""
-    root = fromstring(base64.b64decode(saml_response))
-    conditions = root.find(".//saml:Conditions", NS)
-    confirmation = root.find(".//saml:SubjectConfirmationData", NS)
-    print("Issuer      ", text(root, ".//saml:Issuer"))
-    print("Destination ", root.get("Destination", "(absent)"))
-    print("Audience    ", text(root, ".//saml:Audience"))
-    print("Recipient   ", confirmation.get("Recipient") if confirmation is not None else "(absent)")
-    print("NameID      ", text(root, ".//saml:NameID"))
-    if conditions is not None:
-        not_before = datetime.fromisoformat(conditions.get("NotBefore"))
-        print("NotBefore   ", not_before.isoformat())
-        print("NotOnOrAfter", conditions.get("NotOnOrAfter"))
-        skew = (datetime.now(timezone.utc) - not_before).total_seconds()
-        print(f"Secondes depuis NotBefore sur ce poste : {skew:.0f}")
-    print("Certificat  ", cert_fingerprint(root))
-
-
-if __name__ == "__main__":
-    main(sys.argv[1])
+--8<-- "workplace-engineer/02-saml-inspect/fr/saml_inspect.py"
 ```
 
 #### Le cas de l'énoncé : un certificat renouvelé d'un seul côté
@@ -566,6 +237,8 @@ Le journal dit `User not found`. `NameID` vaut `Ada.Lovelace@acme.example` alors
 
 > « Une seule application et tout le monde : c'est un écart de configuration, pas le fournisseur d'identité. Je capture la réponse SAML, je la décode avec un parseur sûr, et je compare émetteur, audience, adresse de retour, dates, identifiant et certificat. Ici, l'empreinte du certificat ne correspond pas : il a été renouvelé dimanche d'un seul côté. Je publie le nouveau certificat, je vérifie, et je mets les échéances dans un calendrier avec alerte. Si une connexion sur deux échouait, je regarderais l'horloge des serveurs ; si une seule personne échouait, son identifiant. »
 
+<div class="exec-run" data-exercise="workplace-engineer/02-saml-inspect"></div>
+
 **À relire** : [Déboguer une connexion SAML](../../knowledge/workplace.md#deboguer-une-connexion-saml), [Fournisseur d'identité et SSO](../../knowledge/workplace.md#fournisseur-didentite-et-sso), [Trouver la cause : déboguer méthodiquement](../../knowledge/incidents.md#trouver-la-cause-deboguer-methodiquement)
 
 ## Exercice 3. Trouver les postes non conformes avec osquery
@@ -595,38 +268,25 @@ Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus
 Le <span class="term" data-term="disk-encryption">chiffrement du disque</span> se lit dans la table `disk_encryption`. Je ne regarde que le volume monté à la racine, sinon un disque externe ou un volume système remonte comme un faux positif.
 
 ``` { .sql .ex-ref title="Référence · osquery, le volume racine est-il chiffré ? (macOS et Linux)" }
--- Exemple : une ligne par poste, avec l'état du volume racine
-SELECT m.path, d.name, d.type, d.encrypted
-FROM mounts AS m
-JOIN disk_encryption AS d ON m.device_alias = d.name
-WHERE m.path = '/';
+--8<-- "workplace-engineer/03-osquery-compliance/fr/disk_encryption.sql"
 ```
 
 #### Les versions : le piège de la comparaison de textes
 
-``` { .sql .ex-bad title="À éviter" }
--- À éviter : comparaison de chaînes, '99.0' est « plus grand » que '131.0'
-SELECT name, bundle_short_version
-FROM apps
-WHERE bundle_identifier = 'com.google.Chrome'
-  AND bundle_short_version < '131.0';
+``` { .sql .ex-bad title="À éviter · chrome_bad.sql" }
+--8<-- "workplace-engineer/03-osquery-compliance/fr/chrome_bad.sql"
 ```
 
 En comparaison de textes, `'99.0' < '131.0'` est faux, parce que `9` vient après `1` : les postes les plus en retard disparaissent du résultat, exactement ceux que je cherche. Je compare le numéro de version majeure comme un nombre.
 
-``` { .sql .ex-good title="Recommandé" }
--- Bien : la version majeure est extraite puis comparée comme un nombre
-SELECT name, bundle_short_version
-FROM apps
-WHERE bundle_identifier = 'com.google.Chrome'
-  AND CAST(split(bundle_short_version, '.', 0) AS INTEGER) < 131;
+``` { .sql .ex-good title="Recommandé · chrome_good.sql" }
+--8<-- "workplace-engineer/03-osquery-compliance/fr/chrome_good.sql"
 ```
 
 `split` fait partie des fonctions SQL ajoutées par osquery (à vérifier pour la version déployée). Pour macOS lui-même, la table `os_version` donne déjà les numéros séparés :
 
 ``` { .sql .ex-ref title="Référence · osquery, version de macOS" }
--- Exemple : version complète et numéros séparés
-SELECT version, major, minor, patch, build FROM os_version;
+--8<-- "workplace-engineer/03-osquery-compliance/fr/os_version.sql"
 ```
 
 #### Les règles de conformité dans Fleet
@@ -634,38 +294,7 @@ SELECT version, major, minor, patch, build FROM os_version;
 Dans Fleet, une règle (*policy*) **passe si la requête renvoie au moins une ligne**. J'écris donc chaque règle comme « je renvoie une ligne quand le poste est conforme ». La configuration vit dans Git, comme le reste.
 
 ``` { .yaml .ex-good title="Recommandé · policies.yml (structure GitOps de Fleet, à vérifier)" }
-# Bien : une règle par contrôle, avec la correction pour le salarié
-policies:
-  - name: macOS - disque chiffré (FileVault)
-    platform: darwin
-    critical: true
-    query: >
-      SELECT 1 FROM mounts AS m
-      JOIN disk_encryption AS d ON m.device_alias = d.name
-      WHERE m.path = '/' AND d.encrypted = 1;
-    description: Le volume racine doit être chiffré.
-    resolution: Ouvrir le portail d'applications et lancer « Activer FileVault ».
-
-  - name: macOS - version 15.6 ou plus récente
-    platform: darwin
-    critical: false
-    query: >
-      SELECT 1 FROM os_version
-      WHERE major > 15 OR (major = 15 AND minor >= 6);
-    description: Le système doit avoir reçu la dernière mise à jour validée.
-    resolution: Menu Pomme, Réglages Système, Mise à jour de logiciels.
-
-  - name: Chrome - version 131 ou plus récente
-    platform: darwin
-    critical: false
-    query: >
-      SELECT 1 WHERE NOT EXISTS (
-        SELECT 1 FROM apps
-        WHERE bundle_identifier = 'com.google.Chrome'
-          AND CAST(split(bundle_short_version, '.', 0) AS INTEGER) < 131
-      );
-    description: Aucune version vulnérable de Chrome ne doit rester installée.
-    resolution: Redémarrer Chrome pour appliquer la mise à jour.
+--8<-- "workplace-engineer/03-osquery-compliance/fr/policies.yml"
 ```
 
 La règle Chrome est écrite « aucune version vulnérable », pas « Chrome est à jour » : un poste sans Chrome est conforme, alors qu'une requête `SELECT 1 FROM apps WHERE ... >= 131` le marquerait non conforme.
@@ -689,6 +318,8 @@ Chiffres d'exemple. Les quatre postes muets comptent autant que les non conforme
 #### Réponse orale possible
 
 > « Je vérifie d'abord que le parc est entièrement couvert, en comparant osquery au MDM et aux achats. Pour le chiffrement, je ne regarde que le volume racine. Pour les versions, j'évite la comparaison de textes, qui fait disparaître les postes les plus en retard ; je compare la version majeure comme un nombre. Dans Fleet, une règle passe quand la requête renvoie une ligne, donc j'écris « aucune version vulnérable » plutôt que « Chrome à jour ». Je donne à l'auditeur conformes, non conformes et muets, avec la date, et je branche les règles critiques sur l'accès conditionnel. »
+
+<div class="exec-run" data-exercise="workplace-engineer/03-osquery-compliance"></div>
 
 **À relire** : [EDR et osquery](../../knowledge/workplace.md#edr-et-osquery), [Chiffrement du disque](../../knowledge/workplace.md#chiffrement-du-disque), [Conformité et preuves](../../knowledge/workplace.md#conformite-et-preuves), [Confiance de l'appareil et accès conditionnel](../../knowledge/workplace.md#confiance-de-lappareil-et-acces-conditionnel)
 
@@ -964,50 +595,10 @@ def respond(email: str) -> None:
 Les sessions ouvertes restent valides, l'application autorisée par OAuth lit toujours la boîte, la règle de transfert continue d'envoyer les factures. L'attaquant n'a même pas besoin du nouveau mot de passe.
 
 ``` { .python .ex-good title="Recommandé · contain.py" }
-"""Contain a compromised employee account, step by step, and record every result."""
-
-import logging
-from collections.abc import Callable
-from datetime import datetime, timezone
-
-log = logging.getLogger("contain")
-
-
-# Bien : chaque étape est indépendante ; un échec n'empêche pas les suivantes
-def run_step(name: str, step: Callable[[], object], report: list[dict]) -> None:
-    """Run one containment step and record its outcome with a timestamp."""
-    started = datetime.now(timezone.utc).isoformat()
-    try:
-        step()
-        report.append({"step": name, "at": started, "ok": True})
-    except Exception as error:  # noqa: BLE001, chaque échec est consigné et signalé
-        log.error("étape %s en échec : %s", name, error)
-        report.append({"step": name, "at": started, "ok": False, "error": str(error)})
-
-
-# Bien : contenir dans l'ordre, puis préserver les preuves, sans rien supprimer
-def contain(email: str, since: datetime, incident_id: str) -> list[dict]:
-    """Suspend, revoke, clean persistence and export evidence for one account."""
-    user = workplace.idp.get_user(email)
-    report: list[dict] = []
-    run_step("suspendre", lambda: workplace.idp.suspend_user(user.id), report)
-    run_step("révoquer sessions et jetons",
-             lambda: workplace.idp.revoke_sessions(user.id, include_oauth_tokens=True), report)
-    run_step("révoquer sessions de la suite",
-             lambda: workplace.mail.revoke_sessions(email), report)
-    run_step("retirer MFA récentes",
-             lambda: workplace.idp.remove_factors(user.id, registered_after=since), report)
-    run_step("retirer consentements OAuth récents",
-             lambda: workplace.mail.remove_oauth_grants(email, granted_after=since), report)
-    run_step("exporter puis supprimer règles de transfert",
-             lambda: workplace.mail.export_and_delete_forwarding_rules(email, incident_id), report)
-    run_step("exporter journaux",
-             lambda: workplace.audit.export(email, since=since, case=incident_id), report)
-    workplace.tickets.attach(incident_id, report)
-    return report
+--8<-- "workplace-engineer/06-contain-account/fr/contain.py"
 ```
 
-`workplace` est un client fictif qui enveloppe les API d'administration, comme dans la page Knowledge. Les appels réels existent chez les fournisseurs, par exemple :
+`workplace` est un client fictif, passé en paramètre, qui enveloppe les API d'administration, comme dans la page Knowledge ; les tests lui substituent un faux qui note chaque appel. Les appels réels existent chez les fournisseurs, par exemple :
 
 ``` { .http .ex-ref title="Référence · révoquer les sessions (Microsoft Graph et Okta, à vérifier)" }
 POST https://graph.microsoft.com/v1.0/users/grace@acme.example/revokeSignInSessions
@@ -1039,6 +630,8 @@ DELETE https://acme.okta.com/api/v1/users/00u5grace/sessions?oauthTokens=true
 #### Réponse orale possible
 
 > « Les signaux concordent, donc j'agis sans attendre d'être sûr. Je contiens d'abord : suspendre sans supprimer, révoquer les sessions et les jetons, retirer la MFA inscrite cette nuit, les consentements OAuth et la règle de transfert. Changer le mot de passe seul ne sert à rien. Ensuite je préserve : export des journaux avant qu'ils n'expirent. Puis l'étendue avec la sécurité, qui pilote l'enquête. Je préviens grace par téléphone, pas par mail. Je rétablis avec une passkey inscrite en visio, et le postmortem vise la MFA par notification, pas grace. »
+
+<div class="exec-run" data-exercise="workplace-engineer/06-contain-account"></div>
 
 **À relire** : [Compte compromis : contenir, puis enquêter](../../knowledge/workplace.md#compte-compromis-contenir-puis-enqueter), [Le cycle de vie d'un incident](../../knowledge/incidents.md#le-cycle-de-vie-dun-incident), [Les rôles pendant l'incident](../../knowledge/incidents.md#les-roles-pendant-lincident), [Le postmortem sans recherche de coupable](../../knowledge/incidents.md#le-postmortem-sans-recherche-de-coupable), [MFA résistante au phishing](../../knowledge/workplace.md#mfa-resistante-au-phishing)
 
@@ -1084,68 +677,7 @@ print(counts.most_common(3))
 Le nombre seul met en tête les réinitialisations de mot de passe, qui prennent trois minutes, et cache la catégorie « accès à une application » qui en prend vingt et bloque la personne une demi-journée.
 
 ``` { .python .ex-good title="Recommandé · tickets_report.py" }
-"""Rank ticket categories by total handling time, from a CSV export."""
-
-import csv
-import sys
-from collections import defaultdict
-from dataclasses import dataclass, field
-from statistics import median
-
-
-# Bien : un agrégat par catégorie, avec le temps total et le taux de réouverture
-@dataclass
-class CategoryStats:
-    """Aggregated figures for one ticket category."""
-
-    minutes: list[int] = field(default_factory=list)
-    reopened: int = 0
-
-    @property
-    def count(self) -> int:
-        """Number of tickets in the category."""
-        return len(self.minutes)
-
-    @property
-    def total_hours(self) -> float:
-        """Total handling time in hours."""
-        return sum(self.minutes) / 60
-
-
-# Bien : une ligne mal remplie est comptée à part, pas silencieusement ignorée
-def load(path: str) -> tuple[dict[str, CategoryStats], int]:
-    """Read the export and aggregate it per category; return stats and skipped rows."""
-    stats: dict[str, CategoryStats] = defaultdict(CategoryStats)
-    skipped = 0
-    with open(path, newline="", encoding="utf-8") as handle:
-        for row in csv.DictReader(handle):
-            try:
-                minutes = int(row["handling_minutes"])
-            except (KeyError, ValueError):
-                skipped += 1
-                continue
-            entry = stats[row.get("category") or "non classé"]
-            entry.minutes.append(minutes)
-            entry.reopened += row.get("reopened") == "true"
-    return stats, skipped
-
-
-# Exemple : le tableau trié par heures totales, la base de la décision
-def main(path: str) -> None:
-    """Print categories ranked by total handling hours."""
-    stats, skipped = load(path)
-    ranked = sorted(stats.items(), key=lambda item: item[1].total_hours, reverse=True)
-    print(f"{'catégorie':<32}{'tickets':>8}{'heures':>8}{'médiane min':>13}{'rouverts':>10}")
-    for name, entry in ranked:
-        print(
-            f"{name:<32}{entry.count:>8}{entry.total_hours:>8.0f}"
-            f"{median(entry.minutes):>13.0f}{entry.reopened / entry.count:>10.0%}"
-        )
-    print(f"lignes ignorées : {skipped}")
-
-
-if __name__ == "__main__":
-    main(sys.argv[1])
+--8<-- "workplace-engineer/07-ticket-report/fr/tickets_report.py"
 ```
 
 #### Le résultat et sa lecture
@@ -1188,6 +720,8 @@ Avec un trimestre de 13 semaines, les trois automatisations rendent environ 194 
 #### Réponse orale possible
 
 > « Je ne classe pas par nombre de tickets, mais par temps passé, et je regarde le taux de réouverture. Les accès aux applications pèsent le plus : ils deviennent des groupes calculés et un formulaire avec validation. Les arrivées sont peu nombreuses mais chères, et elles coûtent aussi la première journée de la personne. Le Wi-Fi n'est pas à automatiser : les réouvertures disent qu'il y a une cause à trouver. Je chiffre le gain en heures avec des hypothèses écrites, je compare au coût, et je refais la même mesure le trimestre suivant. »
+
+<div class="exec-run" data-exercise="workplace-engineer/07-ticket-report"></div>
 
 **À relire** : [Files de tickets, portail en libre-service et base de connaissances](../../knowledge/workplace.md#files-de-tickets-portail-en-libre-service-et-base-de-connaissances), [ITIL 4 : incident, demande, problème, changement](../../knowledge/workplace.md#itil-4-incident-demande-probleme-changement), [Retour sur investissement](../../knowledge/culture-entreprise.md#retour-sur-investissement)
 
@@ -1235,66 +769,13 @@ def offboard(email: str) -> None:
 Si grace est la seule administratrice de l'outil de sondage, la désactiver d'abord laisse un outil payé que plus personne ne peut administrer, avec la liste des clients dedans ; l'éditeur demandera des semaines de preuves pour rendre l'accès.
 
 ``` { .python .ex-good title="Recommandé · offboarding_plan.py" }
-"""Build an ordered offboarding plan for one leaver, from the application inventory."""
-
-from dataclasses import dataclass
-
-
-@dataclass(frozen=True)
-class AppAccount:
-    """One account of the leaver in one application."""
-
-    app: str
-    has_sso: bool
-    has_scim: bool
-    sole_owner: bool
-
-
-@dataclass(frozen=True)
-class Task:
-    """One offboarding task, in execution order."""
-
-    when: str
-    action: str
-
-
-# Bien : transférer la propriété avant toute désactivation, et ne rien supprimer le jour même
-def plan(leaver: str, manager: str, accounts: list[AppAccount], legal_hold: bool) -> list[Task]:
-    """Return the ordered tasks for a leaver, from transfers to final deletion."""
-    tasks = [
-        Task(f"J{offset}", f"transférer l'administration de {acc.app} à {manager}")
-        for acc, offset in ((a, "-5") for a in accounts if a.sole_owner)
-    ]
-    tasks.append(Task("J0 18:00", f"suspendre {leaver}, révoquer sessions et jetons"))
-    tasks += [
-        Task("J0 18:05", f"vérifier la désactivation par SCIM dans {acc.app}")
-        for acc in accounts if acc.has_scim
-    ]
-    tasks += [
-        Task("J0 18:05", f"désactiver le compte de {acc.app} (pas de SCIM)")
-        for acc in accounts if not acc.has_scim
-    ]
-    tasks += [
-        Task("J+1", f"transférer les fichiers et partager la boîte de {leaver} à {manager}"),
-        Task("J+1", "vérifier qu'aucun compte actif ne reste, comptes locaux compris"),
-    ]
-    final = "garder : conservation légale en cours" if legal_hold else "archiver puis supprimer"
-    tasks.append(Task("J+60", f"{final} ({leaver})"))
-    return tasks
+--8<-- "workplace-engineer/08-offboarding-plan/fr/offboarding_plan.py"
 ```
 
 Exemple de plan produit pour grace :
 
 ``` { .text .ex-illus title="Illustration · plan de départ de grace" }
-J-5       transférer l'administration de sondages à ada@acme.example
-J0 18:00  suspendre grace@acme.example, révoquer sessions et jetons
-J0 18:05  vérifier la désactivation par SCIM dans suite
-J0 18:05  vérifier la désactivation par SCIM dans tickets
-J0 18:05  désactiver le compte de bi (pas de SCIM)
-J0 18:05  désactiver le compte de sondages (pas de SCIM)
-J+1       transférer les fichiers et partager la boîte de grace@acme.example à ada@acme.example
-J+1       vérifier qu'aucun compte actif ne reste, comptes locaux compris
-J+60      archiver puis supprimer (grace@acme.example)
+--8<-- "workplace-engineer/08-offboarding-plan/fr/output.txt"
 ```
 
 #### Les données
@@ -1313,6 +794,8 @@ J+60      archiver puis supprimer (grace@acme.example)
 #### Réponse orale possible
 
 > « Je range les applications en quatre cas : SSO et SCIM, SSO seul, sans SSO, et seule propriétaire. Le piège est le dernier : je transfère l'administration avant de désactiver, sinon l'outil devient orphelin avec les données clients dedans. À l'heure du départ, je suspends et je révoque, SCIM désactive ce qu'il peut, des tâches couvrent le reste. Les fichiers passent au manager, la boîte est partagée quelques semaines dans la limite de la politique, et je vérifie la conservation légale avant de supprimer. Une vérification à J+1 confirme qu'il ne reste rien. »
+
+<div class="exec-run" data-exercise="workplace-engineer/08-offboarding-plan"></div>
 
 **À relire** : [Départ : conserver et transférer les données](../../knowledge/workplace.md#depart-conserver-et-transferer-les-donnees), [Prolifération SaaS et shadow IT](../../knowledge/workplace.md#proliferation-saas-et-shadow-it), [Joiner, mover, leaver](../../knowledge/workplace.md#joiner-mover-leaver-le-cycle-de-vie-pilote-par-le-sirh), [Scripts sur les API d'administration](../../knowledge/workplace.md#scripts-sur-les-api-dadministration)
 
@@ -1357,123 +840,23 @@ resource "okta_group_memberships" "team_core" {
 Ce qui se passe : la liste ne suit pas les départs ni les changements d'équipe, et chaque nouvelle équipe ajoute un bloc copié, donc une erreur de copie de plus.
 
 ``` { .hcl .ex-good title="Recommandé · teams.tf" }
-# Bien : une seule table des équipes, relue en merge request
-locals {
-  teams = {
-    "team-core" = { apps = ["expenses", "bi"] }
-    "team-data" = { apps = ["expenses", "bi", "warehouse"] }
-  }
-  app_ids = {
-    expenses  = data.okta_app_saml.expenses.id
-    bi        = data.okta_app_saml.bi.id
-    warehouse = data.okta_app_saml.warehouse.id
-  }
-  assignments = merge([
-    for team, cfg in local.teams : {
-      for app in cfg.apps : "${team}/${app}" => { team = team, app = app }
-    }
-  ]...)
-}
-
-# Bien : un groupe par équipe, protégé contre la destruction
-resource "okta_group" "team" {
-  for_each    = local.teams
-  name        = each.key
-  description = "Membres de ${each.key}, calculé depuis le SIRH"
-
-  lifecycle {
-    prevent_destroy = true
-  }
-}
-
-# Bien : l'appartenance vient d'une règle sur l'attribut du SIRH, pas d'une liste
-resource "okta_group_rule" "team" {
-  for_each          = local.teams
-  name              = "${each.key}-from-hris"
-  status            = "ACTIVE"
-  group_assignments = [okta_group.team[each.key].id]
-  expression_type   = "urn:okta:expression:1.0"
-  expression_value  = "user.department==\"${each.key}\""
-}
-
-# Bien : les applications sont affectées aux groupes, jamais aux personnes
-resource "okta_app_group_assignment" "team" {
-  for_each = local.assignments
-  app_id   = local.app_ids[each.value.app]
-  group_id = okta_group.team[each.value.team].id
-}
+--8<-- "workplace-engineer/09-terraform-groups/fr/teams.tf"
 ```
 
-Les blocs `data "okta_app_saml"` qui retrouvent les applications par leur nom sont omis. Noms de ressources et arguments à vérifier dans la documentation du fournisseur Okta pour la version utilisée.
+Les blocs `data "okta_app_saml"` qui retrouvent les applications par leur nom sont omis ici (fichier `apps.tf` de l'exercice exécutable). `terraform validate` vérifie les noms de ressources et d'arguments contre le schéma du fournisseur Okta 4.20.0, sans compte Okta ; leur comportement reste à vérifier dans la documentation du fournisseur.
 
 #### La revue dans la CI
 
 Chaque merge request lance un <span class="term" data-term="terraform-plan">plan</span>. Un collègue relit le résumé, et un contrôle automatique bloque toute suppression d'un groupe ou d'une règle.
 
 ``` { .yaml .ex-good title="Recommandé · .gitlab-ci.yml" }
-# Bien : le plan est produit dans la MR, relu, et vérifié par un script
-stages: [plan, apply]
-
-plan:
-  stage: plan
-  image: hashicorp/terraform:1.9
-  script:
-    - terraform init -input=false
-    - terraform plan -input=false -out=plan.tfplan
-    - terraform show -json plan.tfplan > plan.json
-    - python3 check_plan.py plan.json
-  artifacts:
-    paths: [plan.tfplan, plan.json]
-  rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-
-# Bien : l'application se fait seulement sur la branche principale, après relecture
-apply:
-  stage: apply
-  image: hashicorp/terraform:1.9
-  script:
-    - terraform init -input=false
-    - terraform apply -input=false plan.tfplan
-  needs: [plan]
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      when: manual
+--8<-- "workplace-engineer/09-terraform-groups/fr/.gitlab-ci.yml"
 ```
 
-L'image `hashicorp/terraform` ne contient pas Python : en vrai, le contrôle tourne dans un job séparé avec une image Python, ou l'équipe construit sa propre image. Versions d'images d'exemple.
+Le contrôle tourne dans son propre job, avec une image Python : l'image `hashicorp/terraform` ne contient pas Python, donc `python3 check_plan.py` y échouerait. Son point d'entrée est la commande `terraform`, d'où `entrypoint: [""]`, pour que GitLab puisse lancer les lignes du script dans un shell. Versions d'images d'exemple.
 
 ``` { .python .ex-good title="Recommandé · check_plan.py" }
-"""Fail the pipeline when a Terraform plan deletes a protected identity resource."""
-
-import json
-import sys
-
-PROTECTED_TYPES = {"okta_group", "okta_group_rule"}
-
-
-# Bien : on lit le plan JSON officiel, pas la sortie texte destinée aux humains
-def protected_deletions(plan: dict) -> list[str]:
-    """Return the addresses of protected resources the plan would delete."""
-    return [
-        change["address"]
-        for change in plan.get("resource_changes", [])
-        if change["type"] in PROTECTED_TYPES and "delete" in change["change"]["actions"]
-    ]
-
-
-# Exemple : code de sortie non nul pour bloquer la MR
-def main(path: str) -> int:
-    """Print protected deletions and return the exit code for the CI."""
-    with open(path, encoding="utf-8") as handle:
-        deletions = protected_deletions(json.load(handle))
-    for address in deletions:
-        print(f"suppression interdite sans validation : {address}")
-    return 1 if deletions else 0
-
-
-if __name__ == "__main__":
-    sys.exit(main(sys.argv[1]))
+--8<-- "workplace-engineer/09-terraform-groups/fr/check_plan.py"
 ```
 
 Un renommage de clé dans `local.teams` apparaît dans le plan comme une destruction suivie d'une création : c'est exactement ce que le contrôle doit attraper, puisque la destruction retire l'accès de toute l'équipe le temps de l'application. Pour renommer, j'utilise un bloc `moved`.
@@ -1493,6 +876,8 @@ Un renommage de clé dans `local.teams` apparaît dans le plan comme une destruc
 #### Réponse orale possible
 
 > « Je décris les équipes dans une seule table, et Terraform crée un groupe par équipe, une règle qui le remplit depuis l'attribut du SIRH, et les affectations d'applications au groupe. Jamais de liste de personnes. Chaque MR produit un plan, relu par un collègue, et un script bloque toute suppression de groupe, ce qui attrape aussi les renommages maladroits. Les groupes existants sont importés, pas recréés. Un plan chaque nuit détecte les changements faits à la main dans la console. »
+
+<div class="exec-run" data-exercise="workplace-engineer/09-terraform-groups"></div>
 
 **À relire** : [La configuration dans Git](../../knowledge/workplace.md#la-configuration-dans-git), [Groupes, rôles et revues d'accès](../../knowledge/workplace.md#groupes-roles-et-revues-dacces), [Gestionnaires de secrets](../../knowledge/securite.md#gestionnaires-de-secrets-pour-les-machines-et-pour-les-humains), [Modéliser les droits : RBAC](../../knowledge/securite.md#modeliser-les-droits-rbac-abac-rebac)
 

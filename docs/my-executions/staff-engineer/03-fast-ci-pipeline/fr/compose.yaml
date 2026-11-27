@@ -1,0 +1,11 @@
+# Exemple : les tests du pipeline, sans réseau, sur les fichiers de l'exercice en lecture seule
+name: staff-engineer-03-fr
+services:
+  tests:
+    build: .
+    network_mode: none
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./:/exercise:ro
+    command: ["pytest", "-q", "-p", "no:cacheprovider"]

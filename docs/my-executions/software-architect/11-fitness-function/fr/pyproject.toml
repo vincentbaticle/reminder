@@ -1,0 +1,26 @@
+# Bien : import-linter analyse le paquet orders et les paquets externes
+[tool.importlinter]
+root_package = "orders"
+include_external_packages = true
+
+# Bien : les couches ne dépendent que vers le bas
+[[tool.importlinter.contracts]]
+name = "Couches dans un seul sens"
+type = "layers"
+layers = [
+    "orders.http",
+    "orders.application",
+    "orders.domain",
+]
+
+# Bien : aucune bibliothèque technique dans le domaine
+[[tool.importlinter.contracts]]
+name = "Le domaine ne dépend d'aucune technique"
+type = "forbidden"
+source_modules = ["orders.domain", "orders.application"]
+forbidden_modules = [
+    "orders.infrastructure",
+    "sqlalchemy",
+    "requests",
+    "fastapi",
+]

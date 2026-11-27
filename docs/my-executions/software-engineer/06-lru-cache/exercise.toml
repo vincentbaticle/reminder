@@ -1,0 +1,10 @@
+title.fr = "Coder un cache LRU"
+title.en = "Code an LRU cache"
+page = "entretiens/software-engineer/exercices"
+anchor.fr = "exercice-6-coder-un-cache-lru"
+anchor.en = "exercise-6-code-an-lru-cache"
+runtime = "browser"
+packages = []
+
+[[steps]]
+run = "pytest"

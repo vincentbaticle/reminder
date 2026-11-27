@@ -1,0 +1,7 @@
+# Good: nothing local or useless in the build context
+.git
+.venv
+.uv-cache
+__pycache__
+tests
+*.md

@@ -1,0 +1,9 @@
+D-5       transfer administration of surveys to ada@acme.example
+D0 18:00  suspend grace@acme.example, revoke sessions and tokens
+D0 18:05  check SCIM deactivation in suite
+D0 18:05  check SCIM deactivation in tickets
+D0 18:05  deactivate the account in bi (no SCIM)
+D0 18:05  deactivate the account in surveys (no SCIM)
+D+1       transfer the files and share the mailbox of grace@acme.example with ada@acme.example
+D+1       check that no active account remains, local accounts included
+D+60      archive then delete (grace@acme.example)

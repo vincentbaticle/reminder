@@ -1,0 +1,18 @@
+title.fr = "Tester un template de service et suivre sa dérive"
+title.en = "Test a service template and track its drift"
+page = "entretiens/devx-engineer/exercices"
+anchor.fr = "exercice-7-tester-un-template-de-service-et-suivre-sa-derive"
+anchor.en = "exercise-7-test-a-service-template-and-track-its-drift"
+runtime = "docker"
+requires = "Python, PyYAML, packaging"
+packages = []
+
+[[steps]]
+run = "docker compose run --rm tests"
+
+[[steps]]
+run = "docker compose run --rm report"
+expect = "output.txt"
+
+[[steps]]
+run = "docker compose down -v"

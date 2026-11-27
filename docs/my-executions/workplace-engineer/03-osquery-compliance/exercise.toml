@@ -1,0 +1,10 @@
+title.fr = "Trouver les postes non conformes avec osquery"
+title.en = "Finding non-compliant devices with osquery"
+page = "entretiens/workplace-engineer/exercices"
+anchor.fr = "exercice-3-trouver-les-postes-non-conformes-avec-osquery"
+anchor.en = "exercise-3-finding-non-compliant-devices-with-osquery"
+runtime = "browser"
+packages = ["sqlite3"]
+
+[[steps]]
+run = "pytest"

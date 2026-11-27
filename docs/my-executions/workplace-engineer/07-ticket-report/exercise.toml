@@ -1,0 +1,14 @@
+title.fr = "Choisir quoi automatiser à partir d'un export de tickets"
+title.en = "Choosing what to automate from a ticket export"
+page = "entretiens/workplace-engineer/exercices"
+anchor.fr = "exercice-7-choisir-quoi-automatiser-a-partir-dun-export-de-tickets"
+anchor.en = "exercise-7-choosing-what-to-automate-from-a-ticket-export"
+runtime = "browser"
+packages = []
+
+[[steps]]
+run = "pytest"
+
+[[steps]]
+run = "python tickets_report.py tickets.csv"
+expect = "output.txt"

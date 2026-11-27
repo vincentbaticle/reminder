@@ -1,0 +1,10 @@
+title.fr = "Garder la dernière version de chaque transaction et trouver les doublons"
+title.en = "Keeping the latest version of each trade and finding duplicates"
+page = "entretiens/data-analyst/exercices"
+anchor.fr = "exercice-2-garder-la-derniere-version-de-chaque-transaction-et-trouver-les-doublons"
+anchor.en = "exercise-2-keeping-the-latest-version-of-each-trade-and-finding-duplicates"
+runtime = "browser"
+packages = ["duckdb"]
+
+[[steps]]
+run = "pytest"

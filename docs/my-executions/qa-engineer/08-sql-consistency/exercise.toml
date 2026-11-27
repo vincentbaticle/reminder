@@ -1,0 +1,10 @@
+title.fr = "Vérifier la cohérence des données avec SQL"
+title.en = "Checking data consistency with SQL"
+page = "entretiens/qa-engineer/exercices"
+anchor.fr = "exercice-8-verifier-la-coherence-des-donnees-avec-sql"
+anchor.en = "exercise-8-checking-data-consistency-with-sql"
+runtime = "browser"
+packages = ["duckdb"]
+
+[[steps]]
+run = "pytest"

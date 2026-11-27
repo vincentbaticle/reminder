@@ -1,0 +1,7 @@
+{
+  "name": "qa-engineer-03-flaky-playwright",
+  "private": true,
+  "devDependencies": {
+    "@playwright/test": "1.49.1"
+  }
+}

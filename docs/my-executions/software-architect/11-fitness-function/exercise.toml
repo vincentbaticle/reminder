@@ -1,0 +1,13 @@
+title.fr = "Écrire une fitness function qui protège les dépendances entre couches"
+title.en = "Write a fitness function that protects dependencies between layers"
+page = "entretiens/software-architect/exercices"
+anchor.fr = "exercice-11-ecrire-une-fitness-function-qui-protege-les-dependances-entre-couches"
+anchor.en = "exercise-11-write-a-fitness-function-that-protects-dependencies-between-layers"
+runtime = "docker"
+requires = "import-linter"
+
+[[steps]]
+run = "docker compose run --rm tests"
+
+[[steps]]
+run = "docker compose down -v"

@@ -1,0 +1,54 @@
+# Exemple : deux copies locales de l'API de catalogue, une rapide et une lente sur l'ajout au panier, et k6
+name: qa-engineer-05-k6-load-fr
+
+x-catalog: &catalog
+  image: python:3.12.7-slim
+  working_dir: /app
+  command: python server.py
+  volumes:
+    - ./api:/app:ro
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+    interval: 1s
+    retries: 30
+
+x-k6: &k6
+  image: grafana/k6:0.54.0
+  working_dir: /scripts
+  volumes:
+    - .:/scripts:ro
+  entrypoint: ["sh", "-c"]
+
+services:
+  catalog:
+    <<: *catalog
+    environment:
+      TEST_TOKEN: local-only-token
+      PYTHONDONTWRITEBYTECODE: "1"
+
+  catalog-slow:
+    <<: *catalog
+    environment:
+      TEST_TOKEN: local-only-token
+      CART_DELAY_MS: "700"
+      PYTHONDONTWRITEBYTECODE: "1"
+
+  # Exemple : le script de la page en version courte (--stage remplace les 28 minutes), les seuils doivent passer
+  load:
+    <<: *k6
+    depends_on:
+      catalog:
+        condition: service_healthy
+    command:
+      - k6 run --quiet --stage 3s:20,10s:20,3s:0 -e BASE_URL=http://catalog:8000 -e TEST_TOKEN=local-only-token catalog.js
+
+  # Exemple : même script contre l'API lente, k6 doit sortir avec le code 99 (seuils dépassés, dont add_to_cart)
+  load-slow:
+    <<: *k6
+    depends_on:
+      catalog-slow:
+        condition: service_healthy
+    command:
+      - >-
+        k6 run --quiet --stage 3s:20,10s:20,3s:0 -e BASE_URL=http://catalog-slow:8000 -e TEST_TOKEN=local-only-token catalog.js;
+        code=$$?; echo "k6 exit code: $$code (99 attendu)"; test $$code -eq 99

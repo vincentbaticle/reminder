@@ -1,0 +1,6 @@
+# Exemple : à jour, absent du rapport
+_commit: v4.2.0
+_src_path: https://gitlab.example.com/devx/python-service-template.git
+service_name: payments-service
+owner_team: team-payments
+python_version: "3.12"

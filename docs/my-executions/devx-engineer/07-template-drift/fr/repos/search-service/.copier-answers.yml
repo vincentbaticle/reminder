@@ -1,0 +1,6 @@
+# Exemple : généré depuis un commit sans tag : version illisible, signalée inconnue
+_commit: v3.9.0-4-g1a2b3c4
+_src_path: https://gitlab.example.com/devx/python-service-template.git
+service_name: search-service
+owner_team: team-search
+python_version: "3.12"

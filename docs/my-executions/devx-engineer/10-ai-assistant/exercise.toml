@@ -1,0 +1,10 @@
+title.fr = "Étude de cas : déployer un assistant de code IA"
+title.en = "Case study: rolling out an AI coding assistant"
+page = "entretiens/devx-engineer/exercices"
+anchor.fr = "exercice-10-etude-de-cas-deployer-un-assistant-de-code-ia"
+anchor.en = "exercise-10-case-study-rolling-out-an-ai-coding-assistant"
+runtime = "browser"
+packages = ["duckdb"]
+
+[[steps]]
+run = "pytest"

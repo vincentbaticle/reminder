@@ -1,0 +1,25 @@
+# Exemple : Python 3.12 avec pytest, PyYAML et packaging aux versions figées
+name: devx-engineer-07-template-drift-fr
+services:
+  tests:
+    image: python:3.12.8-slim
+    network_mode: bridge
+    working_dir: /work
+    volumes:
+      - .:/work:ro
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+      PIP_ROOT_USER_ACTION: ignore
+    command: ["sh", "-c", "pip install -q -r requirements.txt && pytest -q -p no:cacheprovider"]
+  report:
+    image: python:3.12.8-slim
+    network_mode: bridge
+    working_dir: /work
+    volumes:
+      - .:/work:ro
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+      PIP_ROOT_USER_ACTION: ignore
+    command: ["sh", "-c", "pip install -q -r requirements.txt && python drift_report.py repos 4.2.0"]

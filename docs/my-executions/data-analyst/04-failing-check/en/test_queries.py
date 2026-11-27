@@ -1,0 +1,39 @@
+"""The split by product and ratio points at one unit error, and the prediction confirms it."""
+
+from pathlib import Path
+
+import duckdb
+import pytest
+
+HERE = Path(__file__).parent
+
+# Good: the prediction, every IRS-K since 2 June is broken and no other trade has this ratio
+PREDICTION_QUERY = """
+SELECT
+    COUNT(*) FILTER (WHERE s.product_code = 'IRS-K') AS irs_k_trades,
+    COUNT(*) FILTER (WHERE s.product_code = 'IRS-K' AND r.notional * 1000 = s.notional) AS irs_k_divided,
+    COUNT(*) FILTER (WHERE s.product_code <> 'IRS-K' AND r.notional * 1000 = s.notional) AS others_divided
+FROM source_trades s
+JOIN reported_trades r ON r.trade_id = s.trade_id AND r.ack_status = 'ACK'
+WHERE s.trade_date >= DATE '2026-06-02'
+"""
+
+
+# Example: an in-memory database loaded with the schema and the data of the exercise
+@pytest.fixture
+def db() -> duckdb.DuckDBPyConnection:
+    connection = duckdb.connect()
+    for name in ("schema.sql", "data.sql"):
+        connection.execute((HERE / name).read_text(encoding="utf-8"))
+    return connection
+
+
+# Good: two signatures, a constant 1/1,000 ratio on IRS-K and an FX rounding on FXF-STD
+def test_breaks_split_by_product_and_ratio(db: duckdb.DuckDBPyConnection) -> None:
+    query = (HERE / "breaks_by_product.sql").read_text(encoding="utf-8")
+    assert db.execute(query).fetchall() == [("IRS-K", 0.001, 5), ("FXF-STD", 0.9987, 3)]
+
+
+# Good: the cause is confirmed when the prediction holds both ways
+def test_prediction_confirms_the_unit_error(db: duckdb.DuckDBPyConnection) -> None:
+    assert db.execute(PREDICTION_QUERY).fetchone() == (5, 5, 0)

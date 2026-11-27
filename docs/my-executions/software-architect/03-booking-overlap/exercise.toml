@@ -1,0 +1,13 @@
+title.fr = "Dessiner les vues C4 d’une plateforme de réservation"
+title.en = "Draw the C4 views of a booking platform"
+page = "entretiens/software-architect/exercices"
+anchor.fr = "exercice-3-dessiner-les-vues-c4-dune-plateforme-de-reservation"
+anchor.en = "exercise-3-draw-the-c4-views-of-a-booking-platform"
+runtime = "docker"
+requires = "Postgres"
+
+[[steps]]
+run = "docker compose run --rm tests"
+
+[[steps]]
+run = "docker compose down -v"

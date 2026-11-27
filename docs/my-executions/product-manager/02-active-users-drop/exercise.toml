@@ -1,0 +1,10 @@
+title.fr = "Diagnostiquer une baisse d'utilisateurs actifs"
+title.en = "Diagnose a drop in active users"
+page = "entretiens/product-manager/exercices"
+anchor.fr = "exercice-2-diagnostiquer-une-baisse-dutilisateurs-actifs"
+anchor.en = "exercise-2-diagnose-a-drop-in-active-users"
+runtime = "browser"
+packages = ["duckdb"]
+
+[[steps]]
+run = "pytest"

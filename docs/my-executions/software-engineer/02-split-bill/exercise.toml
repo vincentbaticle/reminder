@@ -1,0 +1,13 @@
+title.fr = "Corriger un bug à partir d'un test qui échoue"
+title.en = "Fix a bug from a failing test"
+page = "entretiens/software-engineer/exercices"
+anchor.fr = "exercice-2-corriger-un-bug-a-partir-dun-test-qui-echoue"
+anchor.en = "exercise-2-fix-a-bug-from-a-failing-test"
+runtime = "docker"
+requires = "Hypothesis"
+
+[[steps]]
+run = "docker compose run --rm --build tests"
+
+[[steps]]
+run = "docker compose down -v"

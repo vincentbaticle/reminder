@@ -1,0 +1,11 @@
+# Example: the pipeline tests, no network, on the exercise files mounted read-only
+name: staff-engineer-03-en
+services:
+  tests:
+    build: .
+    network_mode: none
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./:/exercise:ro
+    command: ["pytest", "-q", "-p", "no:cacheprovider"]

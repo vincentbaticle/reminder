@@ -1,0 +1,9 @@
+# Example: PHP 8.3 and PHPUnit, no network, on the exercise files mounted read-only
+name: staff-engineer-01-en
+services:
+  tests:
+    build: .
+    network_mode: none
+    volumes:
+      - ./:/exercise:ro
+    command: ["/deps/vendor/bin/phpunit", "--do-not-cache-result", "GetUserTest.php"]

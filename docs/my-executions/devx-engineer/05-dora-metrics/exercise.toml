@@ -1,0 +1,10 @@
+title.fr = "Calculer les métriques DORA à partir des données"
+title.en = "Compute the DORA metrics from the data"
+page = "entretiens/devx-engineer/exercices"
+anchor.fr = "exercice-5-calculer-les-metriques-dora-a-partir-des-donnees"
+anchor.en = "exercise-5-compute-the-dora-metrics-from-the-data"
+runtime = "browser"
+packages = ["duckdb"]
+
+[[steps]]
+run = "pytest"

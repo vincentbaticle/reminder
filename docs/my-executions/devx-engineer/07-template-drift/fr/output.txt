@@ -1,0 +1,4 @@
+billing-service                4.0.1      0 version(s) majeure(s) de retard
+notifications-service          inconnue   retard inconnu
+orders-service                 2.3.0      2 version(s) majeure(s) de retard
+search-service                 inconnue   retard inconnu

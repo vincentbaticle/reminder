@@ -1,0 +1,3 @@
+par requête, sans cache : 0.0255 $
+par mois, sans cache   : 15,300 $
+par mois, cache à 90 % : 6,822 $

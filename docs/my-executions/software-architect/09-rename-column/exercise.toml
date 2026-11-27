@@ -1,0 +1,13 @@
+title.fr = "Renommer une colonne sans interruption de service"
+title.en = "Rename a column with zero downtime"
+page = "entretiens/software-architect/exercices"
+anchor.fr = "exercice-9-renommer-une-colonne-sans-interruption-de-service"
+anchor.en = "exercise-9-rename-a-column-with-zero-downtime"
+runtime = "docker"
+requires = "Postgres"
+
+[[steps]]
+run = "docker compose run --rm tests"
+
+[[steps]]
+run = "docker compose down -v"

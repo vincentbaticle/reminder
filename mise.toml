@@ -17,3 +17,12 @@ run = "mkdocs serve -a 127.0.0.1:8100"
 description = "Build the site and fail on broken links"
 depends = ["install"]
 run = "mkdocs build --strict"
+
+[tasks.install-executions]
+description = "Install the libraries the exercises need, same versions as in the browser"
+run = "python -m pip --version >/dev/null 2>&1 || python -m ensurepip >/dev/null; python -m pip install -q --disable-pip-version-check -r requirements-executions.txt"
+
+[tasks.executions]
+description = "Run the exercises of docs/my-executions (filter, --lang, --runtime): mise run executions -- ai-engineer"
+depends = ["install-executions"]
+run = "python tools/my_executions.py run"

@@ -1,0 +1,16 @@
+title.fr = "Gérer les groupes du fournisseur d'identité en Terraform"
+title.en = "Managing identity provider groups in Terraform"
+page = "entretiens/workplace-engineer/exercices"
+anchor.fr = "exercice-9-gerer-les-groupes-du-fournisseur-didentite-en-terraform"
+anchor.en = "exercise-9-managing-identity-provider-groups-in-terraform"
+runtime = "docker"
+requires = "Docker"
+
+[[steps]]
+run = "docker compose run --rm terraform"
+
+[[steps]]
+run = "docker compose run --rm tests"
+
+[[steps]]
+run = "docker compose down -v"

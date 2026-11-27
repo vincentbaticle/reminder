@@ -1,0 +1,31 @@
+stages:
+  - test
+  - release
+
+# Good: one generated project per Python version, then its own checks
+generate-and-test:
+  stage: test
+  image: python:3.12-slim
+  parallel:
+    matrix:
+      - PYTHON_VERSION: ["3.11", "3.12"]
+  script:
+    - apt-get update && apt-get install -y --no-install-recommends git
+    - pip install copier uv
+    - copier copy --defaults --vcs-ref HEAD
+      --data service_name=demo-service
+      --data owner_team=team-devx
+      --data python_version="$PYTHON_VERSION"
+      . /tmp/demo-service
+    - cd /tmp/demo-service
+    - uv sync
+    - uv run ruff check .
+    - uv run pytest
+
+# Example: a version published on tag
+release:
+  stage: release
+  rules:
+    - if: $CI_COMMIT_TAG
+  script:
+    - echo "Version $CI_COMMIT_TAG published"

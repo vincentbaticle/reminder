@@ -1,0 +1,8 @@
+name: se-02-split-bill-en
+services:
+  tests:
+    build: ../docker
+    network_mode: none
+    volumes:
+      - .:/work:ro
+    command: ["pytest", "-q", "-p", "no:cacheprovider"]

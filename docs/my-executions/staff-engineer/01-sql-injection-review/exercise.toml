@@ -1,0 +1,17 @@
+title.fr = "Revue de code : fiabilité, sécurité et maintenabilité"
+title.en = "Code review: reliability, security and maintainability"
+page = "entretiens/staff-engineer/exercices"
+anchor.fr = "exercice-1-revue-de-code-fiabilite-securite-et-maintenabilite"
+anchor.en = "exercise-1-code-review-reliability-security-and-maintainability"
+runtime = "docker"
+requires = "PHP"
+packages = []
+
+[[steps]]
+run = "pytest"
+
+[[steps]]
+run = "docker compose run --rm --build tests"
+
+[[steps]]
+run = "docker compose down -v"

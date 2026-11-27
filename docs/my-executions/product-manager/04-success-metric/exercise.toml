@@ -1,0 +1,10 @@
+title.fr = "Définir les métriques de succès d'une fonction"
+title.en = "Define the success metrics of a feature"
+page = "entretiens/product-manager/exercices"
+anchor.fr = "exercice-4-definir-les-metriques-de-succes-dune-fonction"
+anchor.en = "exercise-4-define-the-success-metrics-of-a-feature"
+runtime = "browser"
+packages = ["duckdb"]
+
+[[steps]]
+run = "pytest"

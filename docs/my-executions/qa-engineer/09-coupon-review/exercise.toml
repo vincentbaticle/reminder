@@ -1,0 +1,10 @@
+title.fr = "Revue d'une MR de tests"
+title.en = "Reviewing a test MR"
+page = "entretiens/qa-engineer/exercices"
+anchor.fr = "exercice-9-revue-dune-mr-de-tests"
+anchor.en = "exercise-9-reviewing-a-test-mr"
+runtime = "browser"
+packages = []
+
+[[steps]]
+run = "pytest"

@@ -1,0 +1,23 @@
+ticket_id,created_at,category,handling_minutes,reopened
+T-10231,2026-07-01,application access,20,false
+T-10232,2026-07-05,employee onboarding,125,true
+T-10233,2026-07-09,password reset,3,false
+T-10234,2026-07-13,MFA reset,8,false
+T-10235,2026-07-17,Wi-Fi and network,25,true
+T-10236,2026-07-21,,15,false
+T-10237,2026-07-25,application access,15,false
+T-10238,2026-07-29,password reset,3,false
+T-10239,2026-08-02,MFA reset,6,false
+T-10240,2026-08-06,Wi-Fi and network,30,false
+T-10241,2026-08-10,application access,25,true
+T-10242,2026-08-14,password reset,2,false
+T-10243,2026-08-18,MFA reset,,false
+T-10244,2026-08-22,application access,20,false
+T-10245,2026-08-26,password reset,4,false
+T-10246,2026-08-30,application access,20,false
+T-10247,2026-09-03,password reset,3,false
+T-10248,2026-09-07,application access,30,false
+T-10249,2026-09-11,password reset,3,false
+T-10250,2026-09-15,application access,10,false
+T-10251,2026-09-19,password reset,3,false
+T-10252,2026-09-23,password reset,4,false

@@ -1,0 +1,44 @@
+stages:
+  - validate
+  - test
+  - package
+
+# Good: cancel outdated pipelines, cache dependencies keyed on the lockfile
+default:
+  interruptible: true
+  cache:
+    key:
+      files: [composer.lock]
+    paths: [vendor/]
+
+# Good: the fastest check first
+lint:
+  stage: validate
+  script:
+    - composer validate --strict
+    - vendor/bin/phpcs
+
+# Good: starts as soon as lint is done, thanks to needs
+unit_tests:
+  stage: test
+  needs: [lint]
+  script:
+    - vendor/bin/phpunit --testsuite unit
+
+# Good: only runs if the MR touches the code or the dependencies
+integration_tests:
+  stage: test
+  needs: [lint]
+  rules:
+    - changes:
+        - src/**/*
+        - tests/integration/**/*
+        - composer.lock
+  script:
+    - vendor/bin/phpunit --testsuite integration
+
+# Example: the image is only built after the tests
+build:
+  stage: package
+  script:
+    - docker build -t app:$CI_COMMIT_SHA .

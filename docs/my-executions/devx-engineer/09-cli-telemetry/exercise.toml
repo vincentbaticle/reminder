@@ -1,0 +1,10 @@
+title.fr = "Mesurer l'usage d'une CLI interne sans surveiller les développeurs"
+title.en = "Measure the usage of an internal CLI without monitoring developers"
+page = "entretiens/devx-engineer/exercices"
+anchor.fr = "exercice-9-mesurer-lusage-dune-cli-interne-sans-surveiller-les-developpeurs"
+anchor.en = "exercise-9-measure-the-usage-of-an-internal-cli-without-monitoring-developers"
+runtime = "browser"
+packages = ["duckdb"]
+
+[[steps]]
+run = "pytest"

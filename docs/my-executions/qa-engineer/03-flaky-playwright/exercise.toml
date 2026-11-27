@@ -1,0 +1,13 @@
+title.fr = "Réparer un test Playwright instable"
+title.en = "Fixing a flaky Playwright test"
+page = "entretiens/qa-engineer/exercices"
+anchor.fr = "exercice-3-reparer-un-test-playwright-instable"
+anchor.en = "exercise-3-fixing-a-flaky-playwright-test"
+runtime = "docker"
+requires = "Playwright"
+
+[[steps]]
+run = "docker compose run --rm tests"
+
+[[steps]]
+run = "docker compose down -v"

@@ -1,0 +1,14 @@
+title.fr = "Architecture : extraire un service ou garder un monolithe ?"
+title.en = "Architecture: extract a service or keep a monolith?"
+page = "entretiens/staff-engineer/exercices"
+anchor.fr = "exercice-11-architecture-extraire-un-service-ou-garder-un-monolithe"
+anchor.en = "exercise-11-architecture-extract-a-service-or-keep-a-monolith"
+runtime = "docker"
+requires = "import-linter"
+packages = []
+
+[[steps]]
+run = "docker compose run --rm --build tests"
+
+[[steps]]
+run = "docker compose down -v"

@@ -1,0 +1,33 @@
+# Example: the local shop and Playwright, the fixed test replayed 50 times on 4 workers
+name: qa-engineer-03-flaky-playwright-en
+
+services:
+  shop:
+    image: node:22.11.0-alpine
+    working_dir: /app
+    command: node server.js
+    volumes:
+      - ./shop:/app:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3000/"]
+      interval: 1s
+      retries: 30
+
+  tests:
+    image: mcr.microsoft.com/playwright:v1.49.1-noble
+    depends_on:
+      shop:
+        condition: service_healthy
+    environment:
+      BASE_URL: http://shop:3000
+      CI: "1"
+      npm_config_update_notifier: "false"
+    volumes:
+      - .:/src:ro
+    command:
+      - sh
+      - -c
+      - >-
+        cp -r /src /tmp/work && cd /tmp/work &&
+        npm install --no-audit --no-fund --loglevel=error &&
+        npx playwright test --repeat-each=50 --workers=4 --reporter=dot

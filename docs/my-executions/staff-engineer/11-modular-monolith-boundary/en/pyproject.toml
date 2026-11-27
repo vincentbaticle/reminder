@@ -1,0 +1,11 @@
+# Example: the root package lint-imports analyses
+[tool.importlinter]
+root_package = "app"
+
+# Good: other modules only go through the app.pricing interface
+[[tool.importlinter.contracts]]
+name = "Nobody imports the inside of the pricing module"
+type = "forbidden"
+source_modules = ["app.orders", "app.billing"]
+forbidden_modules = ["app.pricing.internal"]
+allow_indirect_imports = "True"

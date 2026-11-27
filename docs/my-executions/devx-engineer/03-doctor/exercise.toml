@@ -1,0 +1,10 @@
+title.fr = "Écrire un script de diagnostic du poste (doctor)"
+title.en = "Write a workstation diagnostic script (doctor)"
+page = "entretiens/devx-engineer/exercices"
+anchor.fr = "exercice-3-ecrire-un-script-de-diagnostic-du-poste-doctor"
+anchor.en = "exercise-3-write-a-workstation-diagnostic-script-doctor"
+runtime = "browser"
+packages = []
+
+[[steps]]
+run = "pytest"

@@ -1,0 +1,27 @@
+name: sa-03-booking-overlap-en
+services:
+  db:
+    image: postgres:16.4
+    network_mode: bridge
+    environment:
+      POSTGRES_PASSWORD: postgres
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "localhost", "-U", "postgres"]
+      interval: 1s
+      retries: 30
+  tests:
+    image: python:3.12.7-slim
+    network_mode: service:db
+    depends_on:
+      db:
+        condition: service_healthy
+    working_dir: /work
+    volumes:
+      - .:/work:ro
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      PYTHONDONTWRITEBYTECODE: "1"
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+    command: >-
+      sh -c "pip install -q --root-user-action=ignore 'psycopg[binary]==3.2.3' pytest==8.1.1
+      && pytest -q -p no:cacheprovider"

@@ -1,0 +1,10 @@
+title.fr = "Enquêter sur un contrôle en échec"
+title.en = "Investigating a failing check"
+page = "entretiens/data-analyst/exercices"
+anchor.fr = "exercice-4-enqueter-sur-un-controle-en-echec"
+anchor.en = "exercise-4-investigating-a-failing-check"
+runtime = "browser"
+packages = ["duckdb"]
+
+[[steps]]
+run = "pytest"

@@ -1,0 +1,7 @@
+# Same versions as the Pyodide 0.27.7 distribution used by the browser runner
+pytest==8.1.1
+pydantic==2.10.5
+duckdb==1.1.2
+pandas==2.2.3
+numpy==2.0.2
+pyyaml==6.0.2

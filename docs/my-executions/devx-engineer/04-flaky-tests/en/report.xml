@@ -1,0 +1,7 @@
+<!-- Example: two tests, the second one failing -->
+<testsuite name="pytest" tests="2" failures="1">
+  <testcase classname="tests.test_orders" name="test_create" time="0.12"/>
+  <testcase classname="tests.test_orders" name="test_cancel" time="1.03">
+    <failure message="assert 500 == 200">AssertionError</failure>
+  </testcase>
+</testsuite>

@@ -1,0 +1,4 @@
+recall_at_k 0.8
+mrr 0.7
+refusal_rate 1.0
+failures ['missed: What is the retention period for traces? -> []']

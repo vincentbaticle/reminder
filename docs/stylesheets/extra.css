@@ -623,3 +623,33 @@
 .pill-ex-ref { background-color: #1565c0; }
 .pill-ex-illus { background-color: #616161; }
 .pill-ex-compare { background-color: #ef6c00; }
+
+/* My executions: run boxes on exercise pages and the catalog table */
+.md-typeset .exec-run {
+  margin: 1em 0;
+  padding: 0.8em 1em;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-left: 4px solid var(--md-accent-fg-color);
+  border-radius: 0.2rem;
+}
+.md-typeset .exec-bar { display: flex; align-items: center; gap: 1em; flex-wrap: wrap; }
+.md-typeset .exec-button { margin: 0; font-size: 0.7rem; padding: 0.4em 1em; cursor: pointer; }
+.md-typeset .exec-status { font-weight: 600; }
+.md-typeset .exec-pass { color: #2e7d32; }
+.md-typeset .exec-fail { color: #c62828; }
+[data-md-color-scheme="slate"] .md-typeset .exec-pass { color: #66bb6a; }
+[data-md-color-scheme="slate"] .md-typeset .exec-fail { color: #ef5350; }
+.md-typeset .exec-local { margin: 0.6em 0 0; }
+.md-typeset .exec-command,
+.md-typeset .exec-output {
+  margin: 0.5em 0 0;
+  padding: 0.6em 0.8em;
+  background-color: var(--md-code-bg-color);
+  color: var(--md-code-fg-color);
+  font-size: 0.65rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.md-typeset .exec-output { max-height: 24em; overflow-y: auto; }
+.md-typeset .exec-summary { margin: 0.6em 0; }
+.md-typeset .exec-table { width: 100%; display: table; }

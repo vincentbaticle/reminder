@@ -1,0 +1,32 @@
+# Good: one policy per control, with the fix for the employee
+policies:
+  - name: macOS - disk encrypted (FileVault)
+    platform: darwin
+    critical: true
+    query: >
+      SELECT 1 FROM mounts AS m
+      JOIN disk_encryption AS d ON m.device_alias = d.name
+      WHERE m.path = '/' AND d.encrypted = 1;
+    description: The root volume must be encrypted.
+    resolution: Open the application portal and run "Turn on FileVault".
+
+  - name: macOS - version 15.6 or later
+    platform: darwin
+    critical: false
+    query: >
+      SELECT 1 FROM os_version
+      WHERE major > 15 OR (major = 15 AND minor >= 6);
+    description: The system must have received the latest approved update.
+    resolution: Apple menu, System Settings, Software Update.
+
+  - name: Chrome - version 131 or later
+    platform: darwin
+    critical: false
+    query: >
+      SELECT 1 WHERE NOT EXISTS (
+        SELECT 1 FROM apps
+        WHERE bundle_identifier = 'com.google.Chrome'
+          AND CAST(split(bundle_short_version, '.', 0) AS INTEGER) < 131
+      );
+    description: No vulnerable version of Chrome may remain installed.
+    resolution: Restart Chrome to apply the update.

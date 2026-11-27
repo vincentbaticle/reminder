@@ -70,13 +70,8 @@ The interviewer's answers are in parentheses: the worked answer relies on them.
 
 #### 1. Check the key before joining
 
-``` { .sql .ex-good title="Recommended" }
--- Good: the matching key is unique in the reports table, otherwise the join multiplies rows
-SELECT trade_id, COUNT(*) AS reports
-FROM reported_trades
-WHERE trade_date = DATE '2026-06-02'
-GROUP BY trade_id
-HAVING COUNT(*) > 1;
+``` { .sql .ex-good title="Recommended · check_key.sql" }
+--8<-- "data-analyst/01-reconciliation/en/check_key.sql"
 ```
 
 If the query returns rows (a report in `NACK` then the same one in `ACK`), I keep only the latest accepted report of each trade before matching, otherwise a trade will count twice.
@@ -98,39 +93,7 @@ This `<>` has a second flaw: if one of the two LEIs is `NULL`, the comparison re
 #### 3. The full reconciliation
 
 ``` { .sql .ex-good title="Recommended · reconciliation_2026_06_02.sql" }
--- Good: only accepted reports are matched, one per trade
-WITH accepted AS (
-    SELECT DISTINCT ON (trade_id) trade_id, trade_date, counterparty_lei, notional
-    FROM reported_trades
-    WHERE trade_date = DATE '2026-06-02' AND ack_status = 'ACK'
-    ORDER BY trade_id, received_at DESC
-),
-source_day AS (
-    SELECT trade_id, trade_date, counterparty_lei, notional
-    FROM source_trades
-    WHERE trade_date = DATE '2026-06-02'
-),
--- Good: outer join, one status per row, a one-cent tolerance
-classified AS (
-    SELECT
-        COALESCE(s.trade_id, a.trade_id) AS trade_id,
-        CASE
-            WHEN a.trade_id IS NULL THEN 'missing'
-            WHEN s.trade_id IS NULL THEN 'extra'
-            WHEN ABS(s.notional - a.notional) > 0.01 THEN 'notional break'
-            WHEN s.counterparty_lei IS DISTINCT FROM a.counterparty_lei THEN 'LEI break'
-            ELSE 'ok'
-        END AS status,
-        s.notional AS source_notional,
-        a.notional AS reported_notional
-    FROM source_day s
-    FULL OUTER JOIN accepted a ON a.trade_id = s.trade_id
-)
--- Example: the total per status, the first thing I show
-SELECT status, COUNT(*) AS trades
-FROM classified
-GROUP BY status
-ORDER BY trades DESC;
+--8<-- "data-analyst/01-reconciliation/en/reconciliation_2026_06_02.sql"
 ```
 
 The date filters sit in both CTEs, before the join: a `WHERE s.trade_date = ...` after the join would drop the "extra" rows, whose `s.trade_date` is `NULL`.
@@ -161,6 +124,8 @@ extra                  3
 #### Possible oral answer
 
 > "I first check the key is unique on the reports side, and I keep only accepted reports, because a rejection does not exist for the regulator. Then an outer join between the source and the report, with one status per row: missing, extra, notional break with a one-cent tolerance, LEI break with IS DISTINCT FROM so I don't lose the NULLs. I filter the date before the join, otherwise I lose the extra rows. I show the total per status first, then I tackle the missing ones, which are the most serious."
+
+<div class="exec-run" data-exercise="data-analyst/01-reconciliation"></div>
 
 **Read next**: [Reconciling two sources](../../knowledge/donnees-decision.md#reconciling-two-sources), [Finding what is missing](../../knowledge/sql.md#finding-what-is-missing-left-join-is-null), [NULL is not compared with =](../../knowledge/sql.md#null-is-not-compared-with)
 
@@ -204,33 +169,16 @@ JOIN (SELECT MAX(version) AS v FROM trade_events GROUP BY trade_id) last
 
 #### 2. The latest version with a window function
 
-``` { .sql .ex-good title="Recommended" }
--- Good: one rank per trade, stable sort by version then timestamp
-WITH ranked AS (
-    SELECT
-        e.*,
-        ROW_NUMBER() OVER (
-            PARTITION BY trade_id
-            ORDER BY version DESC, event_ts DESC
-        ) AS rn
-    FROM trade_events e
-)
-SELECT trade_id, version, event, notional, uti
-FROM ranked
-WHERE rn = 1
-  AND event <> 'TERM';
+``` { .sql .ex-good title="Recommended · latest_version.sql" }
+--8<-- "data-analyst/02-latest-version/en/latest_version.sql"
 ```
 
 On the extract: T-1001 at version 2 (12,000,000), T-1003 at version 1; T-1002 is excluded because it is terminated. Three trades in, two rows out, and I say so before running it.
 
 #### 3. UTIs shared by several trades
 
-``` { .sql .ex-good title="Recommended" }
--- Good: a UTI must point to a single trade, so we count distinct trades
-SELECT uti, COUNT(DISTINCT trade_id) AS trades, STRING_AGG(DISTINCT trade_id, ', ') AS trade_ids
-FROM trade_events
-GROUP BY uti
-HAVING COUNT(DISTINCT trade_id) > 1;
+``` { .sql .ex-good title="Recommended · shared_uti.sql" }
+--8<-- "data-analyst/02-latest-version/en/shared_uti.sql"
 ```
 
 ``` { .text .ex-illus title="Illustration · result" }
@@ -248,6 +196,8 @@ UTI-AAA-1002   2       T-1002, T-1003
 #### Possible oral answer
 
 > "For the current state, I number each trade's versions with ROW_NUMBER, partitioned by trade_id, sorted by version then timestamp for a stable result, and I keep rank 1 in an outer query, because WHERE cannot see the rank. I exclude terminated trades if we are talking about the live book. For UTIs, I count distinct trades per UTI, not rows, otherwise every modification looks like a duplicate."
+
+<div class="exec-run" data-exercise="data-analyst/02-latest-version"></div>
 
 **Read next**: [Window functions](../../knowledge/sql.md#window-functions), [Finding duplicates](../../knowledge/sql.md#finding-duplicates), [COUNT(*) or COUNT(column)](../../knowledge/sql.md#count-or-countcolumn), [The identifiers that get reports rejected](../../knowledge/reporting-reglementaire.md#the-identifiers-that-get-reports-rejected)
 
@@ -297,56 +247,7 @@ Here, an empty LEI becomes `nan`, of length 3, so it is flagged by luck; but an 
 #### 2. One check per rule, vectorised, testable
 
 ``` { .python .ex-good title="Recommended · checks.py" }
-"""Pre-submission data quality checks on the daily declarations file."""
-
-import re
-
-import pandas as pd
-
-ALLOWED_CURRENCIES = frozenset({"EUR", "USD", "GBP", "JPY", "CHF"})
-LEI_PATTERN = re.compile(r"^[A-Z0-9]{18}[0-9]{2}$")
-LEI_MOD = 97
-LEI_REMAINDER = 1
-
-
-# Good: the LEI check digits, not only its length
-def lei_is_valid(lei: object) -> bool:
-    """Return True when the value is a LEI with valid ISO 7064 check digits."""
-    if not isinstance(lei, str) or not LEI_PATTERN.match(lei):
-        return False
-    return int("".join(str(int(char, 36)) for char in lei)) % LEI_MOD == LEI_REMAINDER
-
-
-# Good: explicit types on read, dates and amounts converted with a visible error
-def load(path: str) -> pd.DataFrame:
-    """Read the declarations with explicit types."""
-    frame = pd.read_csv(path, dtype={"trade_id": "string", "counterparty_lei": "string", "currency": "string"})
-    frame["notional"] = pd.to_numeric(frame["notional"], errors="coerce")
-    frame["trade_date"] = pd.to_datetime(frame["trade_date"], format="%Y-%m-%d", errors="coerce")
-    frame["maturity_date"] = pd.to_datetime(frame["maturity_date"], format="%Y-%m-%d", errors="coerce")
-    return frame
-
-
-# Good: one rule per entry, each rule returns the mask of breaking rows
-def run_checks(frame: pd.DataFrame) -> pd.DataFrame:
-    """Return one row per (trade_id, broken rule)."""
-    rules = {
-        "LEI missing or invalid": ~frame["counterparty_lei"].map(lei_is_valid, na_action=None).astype(bool),
-        "currency not allowed": ~frame["currency"].isin(ALLOWED_CURRENCIES).fillna(False),
-        "notional missing or not positive": ~(frame["notional"] > 0),
-        "dates missing or inconsistent": ~(frame["maturity_date"] > frame["trade_date"]),
-    }
-    breaks = [
-        pd.DataFrame({"trade_id": frame.loc[mask, "trade_id"], "rule": name})
-        for name, mask in rules.items()
-    ]
-    return pd.concat(breaks, ignore_index=True)
-
-
-if __name__ == "__main__":
-    result = run_checks(load("declarations.csv"))
-    print(result["rule"].value_counts())
-    result.to_csv("breaks.csv", index=False)
+--8<-- "data-analyst/03-quality-check/en/checks.py"
 ```
 
 Each rule is written as "the row is correct if...", then inverted with `~`. That is what catches empty values: `NaN > 0` is false, so `~(NaN > 0)` is true, and the empty notional is flagged. An unreadable date becomes `NaT` thanks to `errors="coerce"`, and the comparison is false, so it is flagged too.
@@ -354,32 +255,7 @@ Each rule is written as "the row is correct if...", then inverted with `~`. That
 #### 3. The test that proves the check works
 
 ``` { .python .ex-good title="Recommended · test_checks.py" }
-"""Each rule catches its broken case and stays silent on a clean row."""
-
-import pandas as pd
-
-from checks import run_checks
-
-VALID_LEI = "506700GE1G29325QX363"
-
-
-# Good: one clean row and one broken row per rule, the expected result written by hand
-def test_each_rule_catches_its_case() -> None:
-    frame = pd.DataFrame({
-        "trade_id": pd.array(["ok", "bad-lei", "bad-ccy", "bad-notional", "bad-dates"], dtype="string"),
-        "counterparty_lei": pd.array([VALID_LEI, "506700GE1G29325QX364", VALID_LEI, VALID_LEI, VALID_LEI], dtype="string"),
-        "currency": pd.array(["EUR", "EUR", "EURO", "EUR", "EUR"], dtype="string"),
-        "notional": [1_000_000.0, 1_000_000.0, 1_000_000.0, None, 1_000_000.0],
-        "trade_date": pd.to_datetime(["2026-06-02"] * 5),
-        "maturity_date": pd.to_datetime(["2031-06-02"] * 4 + ["2026-06-01"]),
-    })
-    result = run_checks(frame)
-    assert set(zip(result["trade_id"], result["rule"])) == {
-        ("bad-lei", "LEI missing or invalid"),
-        ("bad-ccy", "currency not allowed"),
-        ("bad-notional", "notional missing or not positive"),
-        ("bad-dates", "dates missing or inconsistent"),
-    }
+--8<-- "data-analyst/03-quality-check/en/test_checks.py"
 ```
 
 #### What an analyst adds
@@ -391,6 +267,8 @@ def test_each_rule_catches_its_case() -> None:
 #### Possible oral answer
 
 > "I read the file with explicit types: IDs as text, amounts and dates converted with a visible error. I write one rule per check, as 'the row is correct if', then I invert it: that way an empty value is always flagged, since NaN meets no condition. Each row can break several rules, so I output one row per trade and rule pair. I check the LEI by its MOD 97 check digits, not its length. And I write a test with one broken row per rule and one clean row."
+
+<div class="exec-run" data-exercise="data-analyst/03-quality-check"></div>
 
 **Read next**: [Analysing and automating with pandas](../../knowledge/donnees-decision.md#analysing-and-automating-with-pandas), [The identifiers that get reports rejected](../../knowledge/reporting-reglementaire.md#the-identifiers-that-get-reports-rejected), [Testing data quality](../../knowledge/donnees-decision.md#testing-data-quality)
 
@@ -426,18 +304,8 @@ first call    high impact; I tell my manager now, before the cause
 
 #### 2. Narrow down (20 minutes)
 
-``` { .sql .ex-good title="Recommended" }
--- Good: the split of breaks by product and by ratio between the two amounts
-SELECT
-    s.product_code,
-    ROUND(r.notional / NULLIF(s.notional, 0), 6) AS ratio,
-    COUNT(*) AS breaks
-FROM source_trades s
-JOIN reported_trades r ON r.trade_id = s.trade_id AND r.ack_status = 'ACK'
-WHERE s.trade_date >= DATE '2026-06-02'
-  AND ABS(s.notional - r.notional) > 0.01
-GROUP BY s.product_code, ratio
-ORDER BY breaks DESC;
+``` { .sql .ex-good title="Recommended · breaks_by_product.sql" }
+--8<-- "data-analyst/04-failing-check/en/breaks_by_product.sql"
 ```
 
 ``` { .text .ex-illus title="Illustration · result" }
@@ -489,6 +357,8 @@ factor     the check had been red for 5 days and nobody read it: it does not ale
 #### Possible oral answer
 
 > "First I qualify, in ten minutes: 3,412 breaks on a key field, already accepted, since June 2, and still growing. It's serious, so I tell my manager right away, without waiting for the cause. Then I narrow down by product and by ratio between the two amounts: almost everything is on IRS-K, with a constant ratio of one thousandth, so a unit error. I follow one trade step by step: the value changes at the mapping. I look for what changed on June 2: the IRS-K code was created and filed with the products in thousands. I check with a prediction: every IRS-K since June 2 is hit, nothing else. Then a business requirement for IT, history corrections in small batches, compliance decides on the notification, and a check that really alerts."
+
+<div class="exec-run" data-exercise="data-analyst/04-failing-check"></div>
 
 **Read next**: [Investigating a data issue](../../knowledge/donnees-decision.md#investigating-a-data-issue-the-root-cause), [Assessing the impact of a data issue](../../knowledge/reporting-reglementaire.md#assessing-the-impact-of-a-data-issue), [Rejections, corrections and late reports](../../knowledge/reporting-reglementaire.md#rejections-corrections-and-late-reports)
 
@@ -616,18 +486,7 @@ The second threshold (20 rows) answers the contributing factor of exercise 4: a 
 #### 2. The check's query
 
 ``` { .sql .ex-good title="Recommended · ctrl_emir_notional_accuracy.sql" }
--- Good: the population is today's outgoing reports, the output carries what the investigation needs without another query
-SELECT
-    d.trade_id,
-    d.action_type,
-    s.product_code,
-    s.notional AS source_notional,
-    d.notional AS declared_notional,
-    ROUND(d.notional / NULLIF(s.notional, 0), 6) AS ratio
-FROM declarations_to_send d
-JOIN source_trades s ON s.trade_id = d.trade_id
-WHERE d.action_type IN ('NEWT', 'MODI', 'CORR')
-  AND (s.currency <> d.currency OR ABS(s.notional - d.notional) > 0.01);
+--8<-- "data-analyst/06-notional-control/en/ctrl_emir_notional_accuracy.sql"
 ```
 
 The `ratio` column is in the output because it steers the investigation straight away (a constant ratio points to a unit error). Reports with no source trade belong to the completeness check, not this one.
@@ -654,6 +513,8 @@ The `ratio` column is in the output because it steers the investigation straight
 #### Possible oral answer
 
 > "I first write the spec sheet: an accuracy rule against trade-store, the outgoing population, a one-cent tolerance, blocking for the breaking rows, and a second threshold that warns the manager above 20 rows, because last time the check stayed red for five days. The output includes the ratio between the amounts to steer the investigation. I acceptance test with positive cases, a clean day, the tolerance boundaries and a real week. Then two weeks of shadow run, with a switch-on criterion written beforehand."
+
+<div class="exec-run" data-exercise="data-analyst/06-notional-control"></div>
 
 **Read next**: [Designing a check](../../knowledge/donnees-decision.md#designing-a-check), [The lifecycle of a check](../../knowledge/donnees-decision.md#the-lifecycle-of-a-check), [Acceptance testing a fix or a check](../../knowledge/conception-tests.md#acceptance-testing-a-fix-or-a-check), [Equivalence partitioning and boundary values](../../knowledge/conception-tests.md#equivalence-partitioning-and-boundary-values)
 

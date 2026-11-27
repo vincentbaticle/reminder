@@ -1,0 +1,13 @@
+title.fr = "Écrire des tests d'API avec pytest"
+title.en = "Writing API tests with pytest"
+page = "entretiens/qa-engineer/exercices"
+anchor.fr = "exercice-4-ecrire-des-tests-dapi-avec-pytest"
+anchor.en = "exercise-4-writing-api-tests-with-pytest"
+runtime = "docker"
+requires = "httpx"
+
+[[steps]]
+run = "docker compose run --rm tests"
+
+[[steps]]
+run = "docker compose down -v"

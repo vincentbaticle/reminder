@@ -1,0 +1,13 @@
+title.fr = "Déboguer une connexion SAML qui échoue"
+title.en = "Debugging a failing SAML login"
+page = "entretiens/workplace-engineer/exercices"
+anchor.fr = "exercice-2-deboguer-une-connexion-saml-qui-echoue"
+anchor.en = "exercise-2-debugging-a-failing-saml-login"
+runtime = "docker"
+requires = "Docker"
+
+[[steps]]
+run = "docker compose run --rm tests"
+
+[[steps]]
+run = "docker compose down -v"

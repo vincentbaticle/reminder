@@ -1,0 +1,10 @@
+title.fr = "Saga de commande : paiement, stock, livraison et compensations"
+title.en = "Order saga: payment, stock, shipping and compensations"
+page = "entretiens/software-architect/exercices"
+anchor.fr = "exercice-5-saga-de-commande-paiement-stock-livraison-et-compensations"
+anchor.en = "exercise-5-order-saga-payment-stock-shipping-and-compensations"
+runtime = "browser"
+packages = ["duckdb"]
+
+[[steps]]
+run = "pytest"

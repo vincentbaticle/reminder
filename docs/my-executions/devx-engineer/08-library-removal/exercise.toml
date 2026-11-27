@@ -1,0 +1,14 @@
+title.fr = "Préparer le retrait d'une bibliothèque interne"
+title.en = "Prepare the removal of an internal library"
+page = "entretiens/devx-engineer/exercices"
+anchor.fr = "exercice-8-preparer-le-retrait-dune-bibliotheque-interne"
+anchor.en = "exercise-8-prepare-the-removal-of-an-internal-library"
+runtime = "browser"
+packages = []
+
+[[steps]]
+run = "pytest"
+
+[[steps]]
+run = "python inventory.py repos"
+expect = "output.txt"

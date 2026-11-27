@@ -1,0 +1,13 @@
+title.fr = "Concevoir un petit endpoint REST avec erreurs et pagination"
+title.en = "Design a small REST endpoint with errors and pagination"
+page = "entretiens/software-engineer/exercices"
+anchor.fr = "exercice-5-concevoir-un-petit-endpoint-rest-avec-erreurs-et-pagination"
+anchor.en = "exercise-5-design-a-small-rest-endpoint-with-errors-and-pagination"
+runtime = "docker"
+requires = "Postgres"
+
+[[steps]]
+run = "docker compose run --rm --build tests"
+
+[[steps]]
+run = "docker compose down -v"

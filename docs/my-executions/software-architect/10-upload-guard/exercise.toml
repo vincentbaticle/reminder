@@ -1,0 +1,10 @@
+title.fr = "Modélisation des menaces STRIDE d’une API d’upload de fichiers"
+title.en = "STRIDE threat modeling of a file upload API"
+page = "entretiens/software-architect/exercices"
+anchor.fr = "exercice-10-modelisation-des-menaces-stride-dune-api-dupload-de-fichiers"
+anchor.en = "exercise-10-stride-threat-modeling-of-a-file-upload-api"
+runtime = "browser"
+packages = []
+
+[[steps]]
+run = "pytest"

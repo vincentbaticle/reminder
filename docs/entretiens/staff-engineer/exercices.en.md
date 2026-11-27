@@ -75,27 +75,8 @@ prefer):
 
 #### Fixed version
 
-``` { .php .ex-good title="Recommended" }
-<?php
-
-declare(strict_types=1);
-
-// Good: prepared statement, strict typing, explicit return contract
-function getUser(PDO $db, int $id): ?array
-{
-    if ($id <= 0) {
-        throw new InvalidArgumentException('User ID must be positive.');
-    }
-
-    $statement = $db->prepare(
-        'SELECT id, email, display_name FROM users WHERE id = :id'
-    );
-    $statement->execute(['id' => $id]);
-
-    $user = $statement->fetch(PDO::FETCH_ASSOC);
-
-    return $user === false ? null : $user;
-}
+``` { .php .ex-good title="Recommended · get_user.php" }
+--8<-- "staff-engineer/01-sql-injection-review/en/get_user.php"
 ```
 
 This version assumes the chosen contract is: positive identifier,
@@ -104,9 +85,11 @@ convention can be acceptable as long as it is consistent across the
 application.
 
 The `declare(strict_types=1);` line is essential: without it, the
-`int $id` type does not fully protect. PHP converts a string like
-`"1 OR 1=1"` into `1` (with a mere warning) instead of rejecting it.
-With it, PHP throws a `TypeError`. This mode applies to calls written in
+`int $id` type does not fully protect. Since PHP 8, a string like
+`"1 OR 1=1"` is already rejected, but PHP still accepts `" 1"` or
+`"1.0"`, and converts `"1.5"` into `1` (with a mere deprecation
+warning) instead of rejecting it. With it, any string throws a
+`TypeError`. This mode applies to calls written in
 the file that declares it: it must therefore also be in the files that
 call `getUser`. The simplest way is to make it a project rule, checked
 automatically.
@@ -115,33 +98,8 @@ Equivalent Python version. Python type hints are not checked at
 runtime: the `isinstance` check plays the role of `strict_types`, and
 mypy reports the error before the code even runs.
 
-``` { .python .ex-good title="Recommended · Python version" }
-import sqlite3
-from typing import TypedDict
-
-
-# Example: the returned type, one row of the users table
-class User(TypedDict):
-    id: int
-    email: str
-    display_name: str
-
-
-# Good: type checked at runtime, parameterized query, None when absent
-def get_user(db: sqlite3.Connection, user_id: int) -> User | None:
-    if not isinstance(user_id, int):
-        raise TypeError("User ID must be an int.")
-    if user_id <= 0:
-        raise ValueError("User ID must be positive.")
-
-    row = db.execute(
-        "SELECT id, email, display_name FROM users WHERE id = :id",
-        {"id": user_id},
-    ).fetchone()
-
-    if row is None:
-        return None
-    return User(id=row[0], email=row[1], display_name=row[2])
+``` { .python .ex-good title="Recommended · Python version · users.py" }
+--8<-- "staff-engineer/01-sql-injection-review/en/users.py"
 ```
 
 #### Tests to plan
@@ -154,26 +112,12 @@ def get_user(db: sqlite3.Connection, user_id: int) -> User | None:
 5.  A database error is propagated according to the project's error
     convention.
 
-Example <span class="term" data-term="integration-test">integration tests</span> (the test schema and PDO configuration must
-be adapted to the project; the test file also declares
-`strict_types`):
+Example <span class="term" data-term="integration-test">integration tests</span>, here on an in-memory SQLite database
+(the test schema and PDO configuration must be adapted to the project;
+the test file also declares `strict_types`):
 
-``` { .php .ex-good title="Recommended · integration tests" }
-// Good: a missing user gives null
-public function testReturnsNullWhenUserDoesNotExist(): void
-{
-    $user = getUser($this->pdo, 999999);
-
-    self::assertNull($user);
-}
-
-// Good: a hostile string is refused before the query
-public function testRejectsHostileStringId(): void
-{
-    $this->expectException(TypeError::class);
-
-    getUser($this->pdo, '1 OR 1=1');
-}
+``` { .php .ex-good title="Recommended · integration tests · GetUserTest.php" }
+--8<-- "staff-engineer/01-sql-injection-review/en/GetUserTest.php"
 ```
 
 #### What a Staff Engineer should add
@@ -195,6 +139,8 @@ public function testRejectsHostileStringId(): void
 > the same pattern across all repositories. If it comes back, I add an
 > automated analysis rule that blocks it in new MRs, rather than a
 > simple instruction in the documentation."
+
+<div class="exec-run" data-exercise="staff-engineer/01-sql-injection-review"></div>
 
 **Read next**: [SQL: Security: SQL injection](../../knowledge/sql.md#security-sql-injection), [Quality: Code rules that prevent defects](../../knowledge/qualite.md#code-rules-that-prevent-defects), [Quality: Code review](../../knowledge/qualite.md#code-review), [Delivery: Automated checks before merging](../../knowledge/livraison.md#automated-checks-before-merging)
 
@@ -273,38 +219,12 @@ integration test, the complete creation as a journey test.
 
 #### 4. Example unit test for the calculation
 
-``` { .php .ex-good title="Recommended · total calculation" }
-// Good: amounts in integer cents, invalid input refused
-final class OrderTotal
-{
-    public static function calculate(array $items): int
-    {
-        $total = 0;
-
-        foreach ($items as $item) {
-            if ($item['quantity'] <= 0 || $item['unit_price_cents'] < 0) {
-                throw new InvalidArgumentException('Invalid order item.');
-            }
-
-            $total += $item['quantity'] * $item['unit_price_cents'];
-        }
-
-        return $total;
-    }
-}
+``` { .php .ex-good title="Recommended · total calculation · OrderTotal.php" }
+--8<-- "staff-engineer/02-order-total-unit-test/en/OrderTotal.php"
 ```
 
-``` { .php .ex-good title="Recommended · unit test" }
-// Good: a fast test, no database or network, on the calculation rule
-public function testCalculatesTotalInCents(): void
-{
-    $total = OrderTotal::calculate([
-        ['quantity' => 2, 'unit_price_cents' => 1250],
-        ['quantity' => 1, 'unit_price_cents' => 500],
-    ]);
-
-    self::assertSame(3000, $total);
-}
+``` { .php .ex-good title="Recommended · unit test · OrderTotalTest.php" }
+--8<-- "staff-engineer/02-order-total-unit-test/en/OrderTotalTest.php"
 ```
 
 Amounts are stored in minor currency units (cents here)
@@ -351,6 +271,8 @@ executed line does not guarantee a meaningful assertion.
 > slow: I would measure their value, their flakiness and their cost,
 > then I would move scenarios to more targeted tests when
 > possible."
+
+<div class="exec-run" data-exercise="staff-engineer/02-order-total-unit-test"></div>
 
 **Read next**: [Designing tests: Risk-based testing](../../knowledge/conception-tests.md#risk-based-testing), [Quality: Choosing the right test level](../../knowledge/qualite.md#choosing-the-right-test-level), [Quality: Integration tests with Testcontainers](../../knowledge/qualite.md#integration-tests-with-testcontainers), [Quality: Strategy for a flaky test](../../knowledge/qualite.md#strategy-for-a-flaky-test), [Quality: Money in integer cents](../../knowledge/qualite.md#money-in-integer-cents), [Quality: Simulating a third party that fails or is slow](../../knowledge/qualite.md#simulating-a-third-party-that-fails-or-is-slow)
 
@@ -401,50 +323,7 @@ Collect over a representative period:
 Conceptual example of `.gitlab-ci.yml`:
 
 ``` { .yaml .ex-good title="Recommended · .gitlab-ci.yml (illustrative)" }
-stages:
-  - validate
-  - test
-  - package
-
-# Good: cancel outdated pipelines, cache dependencies keyed on the lockfile
-default:
-  interruptible: true
-  cache:
-    key:
-      files: [composer.lock]
-    paths: [vendor/]
-
-# Good: the fastest check first
-lint:
-  stage: validate
-  script:
-    - composer validate --strict
-    - vendor/bin/phpcs
-
-# Good: starts as soon as lint is done, thanks to needs
-unit_tests:
-  stage: test
-  needs: [lint]
-  script:
-    - vendor/bin/phpunit --testsuite unit
-
-# Good: only runs if the MR touches the code or the dependencies
-integration_tests:
-  stage: test
-  needs: [lint]
-  rules:
-    - changes:
-        - src/**/*
-        - tests/integration/**/*
-        - composer.lock
-  script:
-    - vendor/bin/phpunit --testsuite integration
-
-# Example: the image is only built after the tests
-build:
-  stage: package
-  script:
-    - docker build -t app:$CI_COMMIT_SHA .
+--8<-- "staff-engineer/03-fast-ci-pipeline/en/.gitlab-ci.yml"
 ```
 
 Jobs in the same <span class="term" data-term="ci-stage">stage</span> can run in parallel if the runners
@@ -505,6 +384,8 @@ the real repository.
 > pipelines made obsolete by a new commit, cache dependencies and skip
 > the tests of an unchanged module. Success is measured both by the
 > feedback delay and by the absence of any drop in quality."
+
+<div class="exec-run" data-exercise="staff-engineer/03-fast-ci-pipeline"></div>
 
 **Read next**: [DevX: A fast and reliable CI](../../knowledge/devx.md#a-fast-and-reliable-ci), [Quality: CI and delivery](../../knowledge/qualite.md#ci-and-delivery), [Quality: Parallelising without breaking things](../../knowledge/qualite.md#parallelising-without-breaking-things)
 
@@ -660,91 +541,8 @@ gets `409` with `Retry-After`.
 Same logic in Python with `sqlite3` (the table and the `create_order`
 function must be adapted to the project):
 
-``` { .python .ex-good title="Recommended · Python version" }
-import hashlib
-import json
-import sqlite3
-from collections.abc import Callable
-from typing import Any
-
-RETRY_AFTER_SECONDS = 2
-
-JsonDict = dict[str, Any]
-Response = tuple[int, dict[str, str], JsonDict]
-CreateOrder = Callable[[sqlite3.Connection, JsonDict], JsonDict]
-
-
-# Good: same fingerprint for two equivalent JSON bodies, whatever the key order
-def fingerprint(request: JsonDict) -> str:
-    canonical = json.dumps(request, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(canonical.encode()).hexdigest()
-
-
-# Good: the key is reserved before creation, and released if creation fails
-def handle_create_order(
-    db: sqlite3.Connection,
-    customer_id: int,
-    key: str,
-    request: JsonDict,
-    create_order: CreateOrder,
-) -> Response:
-    request_hash = fingerprint(request)
-
-    try:
-        with db:
-            db.execute(
-                "INSERT INTO idempotency_records"
-                " (customer_id, idempotency_key, fingerprint, status, expires_at)"
-                " VALUES (?, ?, ?, 'processing', datetime('now', '+24 hours'))",
-                (customer_id, key, request_hash),
-            )
-    except sqlite3.IntegrityError:
-        return replay(db, customer_id, key, request_hash)
-
-    try:
-        with db:
-            order = create_order(db, request)
-            db.execute(
-                "UPDATE idempotency_records"
-                " SET status = 'completed', response = ?"
-                " WHERE customer_id = ? AND idempotency_key = ?",
-                (json.dumps(order), customer_id, key),
-            )
-    except Exception:
-        with db:
-            db.execute(
-                "DELETE FROM idempotency_records"
-                " WHERE customer_id = ? AND idempotency_key = ?",
-                (customer_id, key),
-            )
-        raise
-
-    return 201, {}, order
-
-
-# Good: replay the stored response, or ask to retry later
-def replay(
-    db: sqlite3.Connection, customer_id: int, key: str, request_hash: str
-) -> Response:
-    retry_later: Response = (
-        409,
-        {"Retry-After": str(RETRY_AFTER_SECONDS)},
-        {"error": "Request in progress."},
-    )
-    row = db.execute(
-        "SELECT fingerprint, status, response FROM idempotency_records"
-        " WHERE customer_id = ? AND idempotency_key = ?",
-        (customer_id, key),
-    ).fetchone()
-
-    if row is None:
-        return retry_later
-    stored_hash, status, response = row
-    if stored_hash != request_hash:
-        return 409, {}, {"error": "Key reused with another payload."}
-    if status == "completed":
-        return 201, {}, json.loads(response)
-    return retry_later
+``` { .python .ex-good title="Recommended · Python version · idempotency.py" }
+--8<-- "staff-engineer/04-idempotent-order-creation/en/idempotency.py"
 ```
 
 #### Important architecture point
@@ -780,6 +578,8 @@ depending on the context.
 > concurrency guarantee, I answer `409` with `Retry-After` while the
 > first request is in progress, and keys expire after 24 hours. Then I
 > handle external effects such as payment separately."
+
+<div class="exec-run" data-exercise="staff-engineer/04-idempotent-order-creation"></div>
 
 **Read next**: [API: HTTP methods](../../knowledge/api-rest-async.md#http-methods), [Architecture: Idempotency](../../knowledge/architecture.md#idempotency), [SQL: Concurrent writes](../../knowledge/sql.md#concurrent-writes), [Architecture: Outbox](../../knowledge/architecture.md#outbox), [Architecture: Orchestrated or choreographed saga](../../knowledge/architecture.md#orchestrated-or-choreographed-saga), [SQL: Constraints: the database keeps the rules](../../knowledge/sql.md#constraints-the-database-keeps-the-rules)
 
@@ -1189,13 +989,8 @@ remain acceptable.
 
 A page that lists orders is slow. The query looks like this:
 
-``` { .sql .ex-illus title="Illustration · the query of the slow page" }
--- Example: a customer's last 50 orders
-SELECT id, customer_id, created_at, status
-FROM orders
-WHERE customer_id = 123
-ORDER BY created_at DESC
-LIMIT 50;
+``` { .sql .ex-illus title="Illustration · the query of the slow page · slow_query.sql" }
+--8<-- "staff-engineer/09-sql-keyset-pagination/en/slow_query.sql"
 ```
 
 "What is your approach?"
@@ -1235,10 +1030,8 @@ sort direction, row size and other queries.
 
 Example:
 
-``` { .sql .ex-good title="Recommended · composite index" }
--- Good: the filter and the sort are served by the same index
-CREATE INDEX idx_orders_customer_created
-ON orders (customer_id, created_at);
+``` { .sql .ex-good title="Recommended · composite index · composite_index.sql" }
+--8<-- "staff-engineer/09-sql-keyset-pagination/en/composite_index.sql"
 ```
 
 In MySQL, `EXPLAIN` shows it: before, the `Extra` column displays
@@ -1268,21 +1061,12 @@ be added without validation.
 What a deep `OFFSET` costs, compared with keyset pagination (the most
 common form of cursor pagination):
 
-``` { .sql .ex-bad title="Avoid · deep OFFSET" }
--- Avoid: the database reads 100,050 index entries to keep 50
-SELECT id, customer_id, created_at, status FROM orders
-WHERE customer_id = 123
-ORDER BY created_at DESC, id DESC
-LIMIT 50 OFFSET 100000;
+``` { .sql .ex-bad title="Avoid · deep OFFSET · offset_page.sql" }
+--8<-- "staff-engineer/09-sql-keyset-pagination/en/offset_page.sql"
 ```
 
-``` { .sql .ex-good title="Recommended · keyset pagination" }
--- Good: the database restarts from the last row seen and reads 50 entries
-SELECT id, customer_id, created_at, status FROM orders
-WHERE customer_id = 123
-  AND (created_at, id) < ('2026-03-14 10:22:05', 98431)
-ORDER BY created_at DESC, id DESC
-LIMIT 50;
+``` { .sql .ex-good title="Recommended · keyset pagination · keyset_page.sql" }
+--8<-- "staff-engineer/09-sql-keyset-pagination/en/keyset_page.sql"
 ```
 
 The first query reads 100,050 index entries and throws 100,000 away:
@@ -1292,10 +1076,12 @@ cursor): with an index on `(customer_id, created_at, id)`, the database
 jumps straight to the right place and reads 50 entries, whatever the
 page. The `id` breaks ties between two orders created in the same
 second. Limit: I can no longer jump straight to page 2,000, only to
-the next one. On MySQL, whether the tuple comparison
-`(created_at, id) < (...)` uses the index depends on the version (to
-check with `EXPLAIN`); the expanded form
-`created_at < ? OR (created_at = ? AND id < ?)` is the safest.
+the next one. I write the condition in its expanded form,
+`created_at < ? OR (created_at = ? AND id < ?)`. The short form
+`(created_at, id) < (?, ?)` returns the same rows, but on MySQL 8.4,
+`EXPLAIN` shows that the database does not use it to narrow the range
+read in the index: it rereads the customer's 100,050 entries, like the
+`OFFSET`, and the gain is gone.
 
 #### Possible spoken answer
 
@@ -1307,6 +1093,8 @@ check with `EXPLAIN`); the expanded form
 > disappear, and with measurements. If needed, I add `status` to get a
 > covering index. I then check the read/write trade-off and the
 > behavior on large volumes."
+
+<div class="exec-run" data-exercise="staff-engineer/09-sql-keyset-pagination"></div>
 
 **Read next**: [SQL: Performance](../../knowledge/sql.md#performance), [SQL: EXPLAIN](../../knowledge/sql.md#explain), [SQL: When an index helps](../../knowledge/sql.md#when-an-index-helps), [API: Pagination](../../knowledge/api-rest-async.md#pagination), [SQL: The N+1 problem](../../knowledge/sql.md#the-n1-problem), [SQL: Composite index: column order and covering index](../../knowledge/sql.md#composite-index-column-order-and-covering-index)
 
@@ -1439,19 +1227,19 @@ interface and internal contract tests, with no network between the two.
 To keep that boundary over time, CI checks it automatically: Deptrac in
 PHP or import-linter in Python fail if another module calls the inside
 of the pricing module directly instead of going through its interface.
-With import-linter, a four-line contract in `pyproject.toml` is enough:
+With import-linter, a contract of a few lines in `pyproject.toml` is enough:
 
 ``` { .toml .ex-good title="Recommended · pyproject.toml" }
-# Good: other modules only go through the app.pricing interface
-[[tool.importlinter.contracts]]
-name = "Nobody imports the inside of the pricing module"
-type = "forbidden"
-source_modules = ["app.orders", "app.billing"]
-forbidden_modules = ["app.pricing.internal"]
+--8<-- "staff-engineer/11-modular-monolith-boundary/en/pyproject.toml"
 ```
 
 `lint-imports` then fails if `app.orders` imports
 `app.pricing.internal`, and the only entry point left is `app.pricing`.
+The `allow_indirect_imports` line matters: without it, a `forbidden`
+contract also forbids indirect paths. Yet `app.orders` imports
+`app.pricing`, which itself imports `app.pricing.internal`: the
+official entry point would break the contract and the CI would fail on
+correct code.
 The full version (layers, frozen exceptions, testing the rule) is in
 [Architecture: Fitness functions](../../knowledge/architecture.md#fitness-functions).
 
@@ -1482,6 +1270,8 @@ own it.
 > really needed. A microservice adds operational costs
 > and network failures; I extract it if the benefits are
 > concrete and if a team can fully own it."
+
+<div class="exec-run" data-exercise="staff-engineer/11-modular-monolith-boundary"></div>
 
 **Read next**: [Architecture: Which style to choose](../../knowledge/architecture.md#which-style-to-choose), [Architecture: Modular monolith](../../knowledge/architecture.md#modular-monolith), [Architecture: Fitness functions](../../knowledge/architecture.md#fitness-functions), [Architecture: Conway's law](../../knowledge/architecture.md#conways-law)
 
@@ -1555,21 +1345,8 @@ abstraction".
 
 Before: two nearly identical functions, six lines each.
 
-``` { .python .ex-illus title="Illustration · before" }
-# Example: orders export, six readable lines
-def export_orders_csv(orders):
-    lines = ["id;date;total"]
-    for order in orders:
-        lines.append(f"{order.id};{order.created_at:%Y-%m-%d};{order.total}")
-    return "\n".join(lines)
-
-
-# Example: invoices export, almost identical, acceptable with two cases
-def export_invoices_csv(invoices):
-    lines = ["id;date;amount"]
-    for invoice in invoices:
-        lines.append(f"{invoice.id};{invoice.issued_at:%Y-%m-%d};{invoice.amount}")
-    return "\n".join(lines)
+``` { .python .ex-illus title="Illustration · before · before.py" }
+--8<-- "staff-engineer/12-rule-of-three/en/before.py"
 ```
 
 Proposal in review: a generic class with six parameters, four of which
@@ -1594,20 +1371,8 @@ functions. When a third export arrives (refunds), the real common part
 becomes visible (a header, then one line per item, separated by `;`)
 and only that is factored out:
 
-``` { .python .ex-good title="Recommended · factor out at the third case" }
-# Good: the only truly common part, two parameters
-def to_csv(header, rows):
-    lines = [";".join(header)]
-    lines += [";".join(str(value) for value in row) for row in rows]
-    return "\n".join(lines)
-
-
-# Good: each export keeps its columns readable
-def export_refunds_csv(refunds):
-    return to_csv(
-        ["id", "date", "amount"],
-        ([r.id, f"{r.refunded_at:%Y-%m-%d}", r.amount] for r in refunds),
-    )
+``` { .python .ex-good title="Recommended · factor out at the third case · exports.py" }
+--8<-- "staff-engineer/12-rule-of-three/en/exports.py"
 ```
 
 The small `to_csv` function has two parameters, each export keeps a
@@ -1623,6 +1388,8 @@ day an export really needs it.
 > simpler example and the rule of three: keep two simple versions and
 > factor out at the third case. My role is to grow the team's technical
 > judgment, not just to get my implementation accepted."
+
+<div class="exec-run" data-exercise="staff-engineer/12-rule-of-three"></div>
 
 **Read next**: [Design principles: DRY, WET and AHA](../../knowledge/principes-conception.md#dry-wet-and-aha), [Design principles: YAGNI and rule of three](../../knowledge/principes-conception.md#yagni-and-rule-of-three), [Quality: Proving every comment](../../knowledge/qualite.md#proving-every-comment)
 

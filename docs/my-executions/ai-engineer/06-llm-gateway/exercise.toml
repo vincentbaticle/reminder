@@ -1,0 +1,10 @@
+title.fr = "Masquage, quotas et routage d'une passerelle LLM"
+title.en = "Masking, quotas and routing in an LLM gateway"
+page = "entretiens/ai-engineer/exercices"
+anchor.fr = "exercice-6-masquage-quotas-et-routage-dune-passerelle-llm"
+anchor.en = "exercise-6-masking-quotas-and-routing-in-an-llm-gateway"
+runtime = "browser"
+packages = []
+
+[[steps]]
+run = "pytest"

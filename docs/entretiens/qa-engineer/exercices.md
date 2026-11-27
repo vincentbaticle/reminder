@@ -120,48 +120,8 @@ def test_booking_ninety_days_ahead():
 
 Passer `today` en paramètre rend le test indépendant de la date réelle. `@pytest.mark.parametrize` exécute la même fonction de test une fois par ligne de la liste : ici sept cas, sept résultats séparés dans le rapport, chacun nommé par son `id`.
 
-``` { .python .ex-good title="Recommandé" }
-from datetime import date, timedelta
-
-import pytest
-
-from booking.rules import validate_booking
-
-TODAY = date(2026, 10, 23)
-
-
-# Bien : une aide qui exprime chaque date par rapport à un jour fixe
-def d(days: int) -> date:
-    return TODAY + timedelta(days=days)
-
-
-# Bien : un cas par partition et par valeur limite, chacun nommé par son id
-@pytest.mark.parametrize(
-    ("start", "end", "expected_error"),
-    [
-        pytest.param(d(-1), d(0), "start_in_past", id="debut-hier"),
-        pytest.param(d(0), d(0), None, id="debut-aujourdhui-1-jour"),
-        pytest.param(d(90), d(90), None, id="debut-j90"),
-        pytest.param(d(91), d(91), "too_far_ahead", id="debut-j91"),
-        pytest.param(d(5), d(4), "end_before_start", id="fin-avant-debut"),
-        pytest.param(d(1), d(14), None, id="duree-14-jours"),
-        pytest.param(d(1), d(15), "too_long", id="duree-15-jours"),
-    ],
-)
-def test_validate_booking(start, end, expected_error):
-    errors = validate_booking(start, end, today=TODAY)
-
-    if expected_error is None:
-        assert errors == []
-    else:
-        assert expected_error in errors
-
-
-# Bien : un piège propre aux dates, avec un jour du calendrier fixé
-def test_booking_across_leap_day_counts_29_february():
-    errors = validate_booking(date(2028, 2, 20), date(2028, 3, 4), today=date(2028, 2, 1))
-
-    assert errors == []
+``` { .python .ex-good title="Recommandé · test_booking.py" }
+--8<-- "qa-engineer/01-booking-dates/fr/test_booking.py"
 ```
 
 Le dernier test vérifie qu'une location du 20 février au 4 mars 2028 dure 14 jours, 29 février compris, donc reste acceptée.
@@ -175,6 +135,8 @@ Le dernier test vérifie qu'une location du 20 février au 4 mars 2028 dure 14 j
 #### Réponse orale possible
 
 > « Je commencerais par lever les ambiguïtés : la date de fin est-elle incluse, et dans quel fuseau calcule-t-on aujourd'hui ? Ensuite je découperais en partitions d'équivalence, valides et invalides, et j'ajouterais les valeurs limites autour de chaque frontière : hier, aujourd'hui, J+90, J+91, 14 et 15 jours. J'ajouterais les pièges propres aux dates : changement d'heure, 29 février, fuseau de l'utilisateur. J'écrirais ces cas en tests unitaires <span class="term" data-term="parametrized-test">paramétrés</span>, avec une date du jour injectée pour qu'ils ne dépendent pas du calendrier, puis je rejouerais les principaux sur l'API. »
+
+<div class="exec-run" data-exercise="qa-engineer/01-booking-dates"></div>
 
 **À relire** : [Partitions d'équivalence et valeurs limites](../../knowledge/conception-tests.md#partitions-dequivalence-et-valeurs-limites), [Table de décision](../../knowledge/conception-tests.md#table-de-decision), [Transitions d'état](../../knowledge/conception-tests.md#transitions-detat), [pytest](../../knowledge/outils.md#pytest)
 
@@ -322,26 +284,8 @@ Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus
 
 #### 2. La version corrigée
 
-``` { .typescript .ex-good title="Recommandé" }
-import { test, expect } from '@playwright/test';
-
-// Bien : données propres au test, sélecteurs par rôle et assertions qui réessaient
-test('rechercher un produit et l\'ajouter au panier', async ({ page, request }) => {
-  await request.post('/api/test/products', {
-    data: { sku: 'MUG-QA-001', name: 'Mug test QA' },
-  });
-
-  await page.goto('/');
-  await page.getByRole('searchbox', { name: 'Rechercher' }).fill('Mug test QA');
-  await page.getByRole('searchbox', { name: 'Rechercher' }).press('Enter');
-
-  const card = page.getByRole('article').filter({ hasText: 'Mug test QA' });
-  await expect(card).toHaveCount(1);
-
-  await card.getByRole('button', { name: 'Ajouter au panier' }).click();
-
-  await expect(page.getByTestId('cart-count')).toHaveText('1');
-});
+``` { .typescript .ex-good title="Recommandé · tests/search.spec.ts" }
+--8<-- "qa-engineer/03-flaky-playwright/fr/tests/search.spec.ts"
 ```
 
 Ce qui a changé :
@@ -369,6 +313,8 @@ Si les 50 exécutions passent, le test peut sortir de <span class="term" data-te
 #### Réponse orale possible
 
 > « Je vois trois familles de causes : des attentes fixes et des lectures uniques au lieu des assertions qui réessaient, une dépendance au catalogue et à l'ordre des résultats, et des sélecteurs CSS fragiles. Je créerais les données du test par l'API, j'utiliserais `getByRole` et des `expect` qui attendent, et je retirerais l'URL en dur. Je validerais avec `--repeat-each=50`, et je regarderais la trace d'un ancien échec pour m'assurer qu'il ne cachait pas un vrai bug. »
+
+<div class="exec-run" data-exercise="qa-engineer/03-flaky-playwright"></div>
 
 **À relire** : [Stratégie face à un test instable](../../knowledge/qualite.md#strategie-face-a-un-test-instable), [Causes d'instabilité qui ne sont pas des bugs de test](../../knowledge/qualite.md#causes-dinstabilite-qui-ne-sont-pas-des-bugs-de-test), [Playwright, Cypress, Selenium](../../knowledge/outils.md#playwright-cypress-selenium), [Le vocabulaire des tests](../../knowledge/qualite.md#le-vocabulaire-des-tests), [Données de test : Builder, Object Mother, isolation](../../knowledge/conception-tests.md#donnees-de-test-builder-object-mother-isolation), [Mettre en quarantaine sans bloquer](../../knowledge/qualite.md#mettre-en-quarantaine-sans-bloquer)
 
@@ -436,51 +382,8 @@ def test_get_user():
 
 Les fixtures de la suite, mises dans `conftest.py` pour être visibles de tous les fichiers de tests :
 
-``` { .python .ex-good title="Recommandé" }
-# tests/conftest.py
-import os
-import uuid
-
-import httpx
-import pytest
-
-BASE_URL = os.environ["API_BASE_URL"]
-
-
-# Bien : un jeton par session, secrets lus dans l'environnement
-@pytest.fixture(scope="session")
-def token() -> str:
-    response = httpx.post(
-        f"{BASE_URL}/auth/token",
-        data={
-            "client_id": os.environ["TEST_CLIENT_ID"],
-            "client_secret": os.environ["TEST_CLIENT_SECRET"],
-        },
-    )
-    response.raise_for_status()
-    return response.json()["access_token"]
-
-
-# Bien : un client authentifié, fermé proprement après le test
-@pytest.fixture
-def api(token):
-    with httpx.Client(
-        base_url=BASE_URL, headers={"Authorization": f"Bearer {token}"}, timeout=10
-    ) as client:
-        yield client
-
-
-# Bien : un client sans jeton pour les tests d'authentification
-@pytest.fixture
-def anonymous_api():
-    with httpx.Client(base_url=BASE_URL, timeout=10) as client:
-        yield client
-
-
-# Bien : un e-mail unique par test, pour paralléliser sans collision
-@pytest.fixture
-def unique_email() -> str:
-    return f"grace+{uuid.uuid4().hex[:8]}@example.test"
+``` { .python .ex-good title="Recommandé · tests/conftest.py" }
+--8<-- "qa-engineer/04-api-pytest/fr/tests/conftest.py"
 ```
 
 - Le jeton est obtenu une fois par session (`scope="session"`), pas à chaque test.
@@ -489,70 +392,8 @@ def unique_email() -> str:
 
 #### 3. Les tests
 
-``` { .python .ex-good title="Recommandé" }
-# tests/test_users.py
-import pytest
-
-
-# Bien : le cas nominal vérifie la réponse puis relit la ressource créée
-def test_create_user_returns_201_and_can_be_read(api, unique_email):
-    created = api.post("/users", json={"email": unique_email, "name": "Grace"})
-
-    assert created.status_code == 201
-    body = created.json()
-    assert body["email"] == unique_email
-    assert body["name"] == "Grace"
-    assert api.get(f"/users/{body['id']}").json() == body
-
-
-# Bien : les entrées invalides dans un seul test paramétré, un id par cas
-@pytest.mark.parametrize(
-    ("payload_update", "reason"),
-    [
-        pytest.param({"email": None}, "email manquant", id="email-manquant"),
-        pytest.param({"email": "pas-un-email"}, "format", id="email-invalide"),
-        pytest.param({"name": ""}, "nom vide", id="nom-vide"),
-        pytest.param({"name": "a" * 51}, "nom trop long", id="nom-51-caracteres"),
-    ],
-)
-def test_create_user_rejects_invalid_payload(api, unique_email, payload_update, reason):
-    payload = {"email": unique_email, "name": "Grace"} | payload_update
-    payload = {key: value for key, value in payload.items() if value is not None}
-
-    response = api.post("/users", json=payload)
-
-    assert response.status_code == 422, reason
-
-
-# Bien : la valeur limite haute acceptée
-def test_name_of_50_characters_is_accepted(api, unique_email):
-    response = api.post("/users", json={"email": unique_email, "name": "a" * 50})
-
-    assert response.status_code == 201
-
-
-# Bien : la règle d'unicité
-def test_duplicate_email_is_rejected(api, unique_email):
-    api.post("/users", json={"email": unique_email, "name": "Grace"})
-
-    response = api.post("/users", json={"email": unique_email, "name": "Ada"})
-
-    assert response.status_code == 409
-
-
-# Bien : la ressource absente
-def test_unknown_user_returns_404(api):
-    assert api.get("/users/00000000-0000-0000-0000-000000000000").status_code == 404
-
-
-# Bien : l'authentification sur les deux routes
-@pytest.mark.parametrize(
-    ("method", "path"), [("post", "/users"), ("get", "/users/any-id")]
-)
-def test_routes_require_a_token(anonymous_api, method, path):
-    response = getattr(anonymous_api, method)(path)
-
-    assert response.status_code == 401
+``` { .python .ex-good title="Recommandé · tests/test_users.py" }
+--8<-- "qa-engineer/04-api-pytest/fr/tests/test_users.py"
 ```
 
 #### 4. Ce que la suite couvre
@@ -576,6 +417,8 @@ def test_routes_require_a_token(anonymous_api, method, path):
 #### Réponse orale possible
 
 > « Je mettrais les fixtures dans `conftest.py` : un jeton obtenu une fois par session, un client authentifié, un client anonyme et un e-mail unique par test pour pouvoir paralléliser. J'écrirais le cas nominal avec relecture, puis un test paramétré pour les entrées invalides, avec les valeurs limites de la longueur du nom. J'ajouterais la règle d'unicité, le 404 et le 401. Les secrets viendraient de variables d'environnement. Ensuite je compléterais avec un test d'autorisation entre deux utilisateurs. »
+
+<div class="exec-run" data-exercise="qa-engineer/04-api-pytest"></div>
 
 **À relire** : [pytest](../../knowledge/outils.md#pytest), [Tester une API REST](../../knowledge/api-rest-async.md#tester-une-api-rest), [Les codes de réponse](../../knowledge/api-rest-async.md#les-codes-de-reponse), [Les failles les plus courantes des API](../../knowledge/securite.md#les-failles-les-plus-courantes-des-api), [Les secrets](../../knowledge/securite.md#les-secrets)
 
@@ -615,62 +458,8 @@ export default function () {
 }
 ```
 
-``` { .javascript .ex-good title="Recommandé" }
-import http from 'k6/http';
-import { check, group, sleep } from 'k6';
-
-const BASE_URL = __ENV.BASE_URL;
-const TOKEN = __ENV.TEST_TOKEN;
-
-// Bien : une montée, un plateau, une descente, et des seuils qui font échouer le test
-export const options = {
-  scenarios: {
-    black_friday: {
-      executor: 'ramping-vus',
-      startVUs: 0,
-      stages: [
-        { duration: '5m', target: 300 },
-        { duration: '20m', target: 300 },
-        { duration: '3m', target: 0 },
-      ],
-    },
-  },
-  thresholds: {
-    http_req_duration: ['p(95)<400'],
-    http_req_failed: ['rate<0.01'],
-    'http_req_duration{name:add_to_cart}': ['p(95)<600'],
-  },
-};
-
-// Bien : le vrai parcours, avec des temps de réflexion et des produits variés
-export default function () {
-  const params = { headers: { Authorization: `Bearer ${TOKEN}` } };
-
-  group('parcourir le catalogue', () => {
-    const list = http.get(`${BASE_URL}/products?page=1`, { ...params, tags: { name: 'list' } });
-    check(list, { 'liste 200': (r) => r.status === 200 });
-    sleep(Math.random() * 2 + 1);
-
-    const productId = Math.floor(Math.random() * 5000) + 1;
-    const product = http.get(`${BASE_URL}/products/${productId}`, {
-      ...params,
-      tags: { name: 'product' },
-    });
-    check(product, { 'fiche 200': (r) => r.status === 200 });
-    sleep(Math.random() * 3 + 2);
-
-    if (Math.random() < 1 / 3) {
-      const cart = http.post(
-        `${BASE_URL}/cart/items`,
-        JSON.stringify({ product_id: productId, quantity: 1 }),
-        { headers: { ...params.headers, 'Content-Type': 'application/json' }, tags: { name: 'add_to_cart' } },
-      );
-      check(cart, { 'panier 201': (r) => r.status === 201 });
-    }
-  });
-
-  sleep(1);
-}
+``` { .javascript .ex-good title="Recommandé · catalog.js" }
+--8<-- "qa-engineer/05-k6-load/fr/catalog.js"
 ```
 
 Lancement : `k6 run -e BASE_URL=https://perf.my-api.example.test -e TEST_TOKEN=... catalog.js`
@@ -713,6 +502,8 @@ VU
 #### Réponse orale possible
 
 > « Je modéliserais le vrai parcours : liste, fiche, et un tiers d'ajouts au panier, avec des temps de réflexion aléatoires et des produits variés pour ne pas tester seulement le cache. J'utiliserais une montée progressive, un plateau de vingt minutes à 300 VU, et des seuils sur le p95 et le taux d'erreur, pour que le test échoue clairement si l'objectif n'est pas tenu. Je lancerais d'abord un test de fumée, et pendant le test je regarderais les métriques serveur avec un développeur, pour savoir pourquoi c'est lent si ça l'est. »
+
+<div class="exec-run" data-exercise="qa-engineer/05-k6-load"></div>
 
 **À relire** : [Test de performance](../../knowledge/qualite.md#test-de-performance), [k6, JMeter, Locust](../../knowledge/outils.md#k6-jmeter-locust), [Latence p95](../../knowledge/observabilite.md#latence-p95)
 
@@ -893,16 +684,8 @@ Les montants sont en centimes. `orders.status` vaut `pending`, `paid` ou `cancel
 
 #### 1. Commandes avec plus d'un paiement réussi
 
-``` { .sql .ex-good title="Recommandé" }
--- Bien : regrouper par commande, puis filtrer les groupes avec HAVING
-SELECT p.order_id,
-       COUNT(*)            AS successful_payments,
-       SUM(p.amount_cents) AS total_paid_cents
-FROM payments AS p
-WHERE p.status = 'succeeded'
-GROUP BY p.order_id
-HAVING COUNT(*) > 1
-ORDER BY successful_payments DESC;
+``` { .sql .ex-good title="Recommandé · double_payments.sql" }
+--8<-- "qa-engineer/08-sql-consistency/fr/double_payments.sql"
 ```
 
 `GROUP BY` regroupe les paiements par commande, `HAVING` filtre après le regroupement (on ne peut pas mettre `COUNT(*) > 1` dans le `WHERE`).
@@ -911,29 +694,12 @@ ORDER BY successful_payments DESC;
 
 L'erreur classique est de filtrer le statut du paiement dans le `WHERE` : les commandes « payées » sans aucun paiement réussi disparaissent du résultat, alors que ce sont les plus graves.
 
-``` { .sql .ex-bad title="À éviter" }
--- À éviter : le filtre dans le WHERE supprime les lignes sans paiement et annule le LEFT JOIN
-SELECT o.id, o.total_cents, SUM(p.amount_cents) AS paid_cents
-FROM orders AS o
-LEFT JOIN payments AS p ON p.order_id = o.id
-WHERE o.status = 'paid'
-  AND p.status = 'succeeded'
-GROUP BY o.id, o.total_cents
-HAVING SUM(p.amount_cents) <> o.total_cents;
+``` { .sql .ex-bad title="À éviter · amount_mismatch_avoid.sql" }
+--8<-- "qa-engineer/08-sql-consistency/fr/amount_mismatch_avoid.sql"
 ```
 
-``` { .sql .ex-good title="Recommandé" }
--- Bien : le filtre de statut dans le ON, et COALESCE pour compter l'absence de paiement comme 0
-SELECT o.id,
-       o.total_cents,
-       COALESCE(SUM(p.amount_cents), 0) AS paid_cents
-FROM orders AS o
-LEFT JOIN payments AS p
-       ON p.order_id = o.id
-      AND p.status = 'succeeded'
-WHERE o.status = 'paid'
-GROUP BY o.id, o.total_cents
-HAVING COALESCE(SUM(p.amount_cents), 0) <> o.total_cents;
+``` { .sql .ex-good title="Recommandé · amount_mismatch.sql" }
+--8<-- "qa-engineer/08-sql-consistency/fr/amount_mismatch.sql"
 ```
 
 - Le `LEFT JOIN` garde aussi les commandes « payées » qui n'ont **aucun** paiement réussi : une <span class="term" data-term="sql-join">jointure</span> simple les ferait disparaître, alors que c'est une incohérence grave.
@@ -942,12 +708,8 @@ HAVING COALESCE(SUM(p.amount_cents), 0) <> o.total_cents;
 
 #### 3. Paiements orphelins
 
-``` { .sql .ex-good title="Recommandé" }
--- Bien : LEFT JOIN puis IS NULL pour trouver ce qui manque de l'autre côté
-SELECT p.id, p.order_id, p.amount_cents, p.created_at
-FROM payments AS p
-LEFT JOIN orders AS o ON o.id = p.order_id
-WHERE o.id IS NULL;
+``` { .sql .ex-good title="Recommandé · orphan_payments.sql" }
+--8<-- "qa-engineer/08-sql-consistency/fr/orphan_payments.sql"
 ```
 
 Si la base a une <span class="term" data-term="foreign-key">clé étrangère</span> de `payments.order_id` vers `orders.id`, cette requête doit renvoyer zéro ligne. Si elle en renvoie, la contrainte manque, et c'est un défaut à signaler.
@@ -968,6 +730,8 @@ Si la base a une <span class="term" data-term="foreign-key">clé étrangère</sp
 #### Réponse orale possible
 
 > « Pour les doubles paiements, je regrouperais les paiements réussis par commande avec un `HAVING COUNT(*) > 1`. Pour les montants incohérents, j'utiliserais un `LEFT JOIN` avec le filtre de statut dans le `ON`, pour garder les commandes payées sans aucun paiement, qui sont le cas le plus grave. Pour les orphelins, un `LEFT JOIN` avec `IS NULL`. Je lancerais tout ça avec un compte en lecture seule, sur une période limitée, puis je proposerais une contrainte d'unicité et une vérification automatique de nuit. »
+
+<div class="exec-run" data-exercise="qa-engineer/08-sql-consistency"></div>
 
 **À relire** : [SQL pour la QA](../../knowledge/sql.md#sql-pour-la-qa), [HAVING : filtrer après le regroupement](../../knowledge/sql.md#having-filtrer-apres-le-regroupement), [Trouver ce qui manque](../../knowledge/sql.md#trouver-ce-qui-manque-left-join-is-null), [Joindre des tables](../../knowledge/sql.md#joindre-des-tables), [Les contraintes : la base garde les règles](../../knowledge/sql.md#les-contraintes-la-base-garde-les-regles)
 
@@ -1023,31 +787,8 @@ def test_coupon():
 
 #### 2. La version proposée
 
-``` { .python .ex-good title="Recommandé" }
-import pytest
-
-from shop.coupons import Coupon, apply_coupon
-
-TEN_PERCENT = Coupon(code="SUMMER", percent_off=10, min_total_cents=2_000)
-
-
-# Bien : valeurs exactes, seuil testé à sa limite, un cas par ligne
-@pytest.mark.parametrize(
-    ("total_cents", "expected_cents"),
-    [
-        pytest.param(10_000, 9_000, id="remise-10-pourcent"),
-        pytest.param(2_000, 1_800, id="seuil-minimum-exact"),
-        pytest.param(1_999, 1_999, id="sous-le-seuil-pas-de-remise"),
-    ],
-)
-def test_apply_coupon_amount(total_cents, expected_cents):
-    assert apply_coupon(total_cents, TEN_PERCENT) == expected_cents
-
-
-# Bien : pytest.raises échoue si l'exception n'est pas levée
-def test_apply_coupon_rejects_negative_total():
-    with pytest.raises(ValueError):
-        apply_coupon(-1, TEN_PERCENT)
+``` { .python .ex-good title="Recommandé · test_coupons.py" }
+--8<-- "qa-engineer/09-coupon-review/fr/test_coupons.py"
 ```
 
 Les règles (10 %, minimum de 20 euros) sont supposées : la revue doit demander au collègue de les confirmer, car les tests d'origine ne les disent pas.
@@ -1071,6 +812,8 @@ Et sur `assert result` :
 #### Réponse orale possible
 
 > « Le plus grave est le mot de passe en dur : il faut le retirer, passer par une variable d'environnement et le faire changer, car il reste dans l'historique. Ensuite, les assertions ne vérifient presque rien : `assert result` et `< 5000` passeraient avec un calcul faux, et le `try / except / pass` rend le dernier cas toujours vert. Je proposerais des tests unitaires sans appel réseau, avec un coupon construit dans le test, des valeurs exactes, les valeurs limites du seuil et `pytest.raises`. Je vérifierais enfin que les tests échouent quand je casse le calcul. »
+
+<div class="exec-run" data-exercise="qa-engineer/09-coupon-review"></div>
 
 **À relire** : [Revue de code](../../knowledge/qualite.md#revue-de-code), [Prouver chaque remarque](../../knowledge/qualite.md#prouver-chaque-remarque), [Les secrets](../../knowledge/securite.md#les-secrets), [Mutation testing](../../knowledge/qualite.md#mutation-testing-tester-les-tests), [DAMP plutôt que DRY dans les tests](../../knowledge/conception-tests.md#damp-plutot-que-dry-dans-les-tests), [Préparer ma MR et recevoir une revue](../../knowledge/qualite.md#preparer-ma-mr-et-recevoir-une-revue)
 

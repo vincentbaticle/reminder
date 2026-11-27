@@ -1,0 +1,28 @@
+# Exemple : Terraform valide le code contre le schéma du fournisseur Okta (sans compte), Python teste le contrôle et la CI
+name: workplace-09-terraform-fr
+services:
+  terraform:
+    image: hashicorp/terraform:1.9.8
+    network_mode: bridge
+    volumes:
+      - .:/src:ro
+    entrypoint: ["sh", "-c"]
+    command:
+      - >
+        cp -r /src /work && cd /work
+        && terraform fmt -check -diff
+        && terraform init -backend=false -input=false -no-color > /dev/null
+        && terraform validate -no-color
+  tests:
+    image: python:3.12.7-slim
+    working_dir: /work
+    network_mode: bridge
+    volumes:
+      - .:/work:ro
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PIP_ROOT_USER_ACTION: ignore
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+    command: >
+      sh -c "pip install -q pytest==8.1.1 pyyaml==6.0.2
+      && python -m pytest -q -p no:cacheprovider"

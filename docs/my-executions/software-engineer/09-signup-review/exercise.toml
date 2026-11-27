@@ -1,0 +1,13 @@
+title.fr = "Revue de code d'une MR de développeur junior"
+title.en = "Code review of a junior developer's MR"
+page = "entretiens/software-engineer/exercices"
+anchor.fr = "exercice-9-revue-de-code-dune-mr-de-developpeur-junior"
+anchor.en = "exercise-9-code-review-of-a-junior-developers-mr"
+runtime = "docker"
+requires = "PHP"
+
+[[steps]]
+run = "docker compose run --rm --build tests"
+
+[[steps]]
+run = "docker compose down -v"

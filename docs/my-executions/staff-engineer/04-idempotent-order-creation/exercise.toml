@@ -1,0 +1,10 @@
+title.fr = "API de création : idempotence et double soumission"
+title.en = "Creation API: idempotency and double submission"
+page = "entretiens/staff-engineer/exercices"
+anchor.fr = "exercice-4-api-de-creation-idempotence-et-double-soumission"
+anchor.en = "exercise-4-creation-api-idempotency-and-double-submission"
+runtime = "browser"
+packages = ["sqlite3"]
+
+[[steps]]
+run = "pytest"

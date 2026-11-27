@@ -1,0 +1,10 @@
+title.fr = "Garantir les citations d'un assistant de documentation"
+title.en = "Guarantee the citations of a documentation assistant"
+page = "entretiens/ai-engineer/exercices"
+anchor.fr = "exercice-8-garantir-les-citations-dun-assistant-de-documentation"
+anchor.en = "exercise-8-guarantee-the-citations-of-a-documentation-assistant"
+runtime = "browser"
+packages = []
+
+[[steps]]
+run = "pytest"

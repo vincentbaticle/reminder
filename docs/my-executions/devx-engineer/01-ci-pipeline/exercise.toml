@@ -1,0 +1,10 @@
+title.fr = "Diviser par deux la durée d'un pipeline de CI"
+title.en = "Halve the duration of a CI pipeline"
+page = "entretiens/devx-engineer/exercices"
+anchor.fr = "exercice-1-diviser-par-deux-la-duree-dun-pipeline-de-ci"
+anchor.en = "exercise-1-halve-the-duration-of-a-ci-pipeline"
+runtime = "browser"
+packages = ["pyyaml"]
+
+[[steps]]
+run = "pytest"

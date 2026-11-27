@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Boutique de test</title>
+</head>
+<body>
+  <header>Panier : <span data-testid="cart-count">0</span></header>
+  <form id="search-form">
+    <input type="search" aria-label="Rechercher" name="q">
+  </form>
+  <main id="results"></main>
+  <script>
+    // Exemple : les résultats arrivent en deux temps, et le compteur change après la réponse de l'API
+    const results = document.getElementById('results');
+    const counter = document.querySelector('[data-testid="cart-count"]');
+    let cartCount = 0;
+
+    function card(product) {
+      const article = document.createElement('article');
+      article.className = 'product-card';
+      const title = document.createElement('h2');
+      title.textContent = product.name;
+      const button = document.createElement('button');
+      button.className = 'add-btn';
+      button.textContent = 'Ajouter au panier';
+      button.addEventListener('click', async () => {
+        await fetch('/api/cart', { method: 'POST', body: JSON.stringify({ sku: product.sku }) });
+        cartCount += 1;
+        counter.textContent = String(cartCount);
+      });
+      article.append(title, button);
+      return article;
+    }
+
+    document.getElementById('search-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      results.replaceChildren();
+      const query = new FormData(event.target).get('q');
+      const products = await (await fetch(`/api/search?q=${encodeURIComponent(query)}`)).json();
+      const half = Math.ceil(products.length / 2);
+      results.append(...products.slice(0, half).map(card));
+      setTimeout(() => results.append(...products.slice(half).map(card)), 300);
+    });
+  </script>
+</body>
+</html>

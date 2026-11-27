@@ -1,0 +1,14 @@
+title.fr = "Comparer deux prompts avec une eval"
+title.en = "Compare two prompts with an eval"
+page = "entretiens/ai-engineer/exercices"
+anchor.fr = "exercice-3-comparer-deux-prompts-avec-une-eval"
+anchor.en = "exercise-3-compare-two-prompts-with-an-eval"
+runtime = "browser"
+packages = []
+
+[[steps]]
+run = "pytest"
+
+[[steps]]
+run = "python eval_stats.py"
+expect = "output.txt"

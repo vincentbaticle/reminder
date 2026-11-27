@@ -1,0 +1,6 @@
+# Exemple : en retard d'une version mineure, zéro version majeure
+_commit: v4.0.1
+_src_path: https://gitlab.example.com/devx/python-service-template.git
+service_name: billing-service
+owner_team: team-billing
+python_version: "3.12"

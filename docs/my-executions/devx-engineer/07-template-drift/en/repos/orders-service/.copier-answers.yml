@@ -1,0 +1,6 @@
+# Example: template version and answers kept in the generated project
+_commit: v2.3.0
+_src_path: https://gitlab.example.com/devx/python-service-template.git
+service_name: orders-service
+owner_team: team-core
+python_version: "3.12"

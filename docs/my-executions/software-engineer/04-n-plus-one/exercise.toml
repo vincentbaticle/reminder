@@ -1,0 +1,13 @@
+title.fr = "Corriger une requête N+1"
+title.en = "Fix an N+1 query"
+page = "entretiens/software-engineer/exercices"
+anchor.fr = "exercice-4-corriger-une-requete-n1"
+anchor.en = "exercise-4-fix-an-n1-query"
+runtime = "docker"
+requires = "Postgres"
+
+[[steps]]
+run = "docker compose run --rm --build tests"
+
+[[steps]]
+run = "docker compose down -v"

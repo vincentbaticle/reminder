@@ -72,6 +72,7 @@ plugins:
             Qualité et outils: Quality and tools
             IA: AI
             Divers: Miscellaneous
+            Mes exécutions: My executions
             Entretiens: Interviews
             Exercices en direct: Live exercises
             Veille technique par métier: Tech watch by role
@@ -118,6 +119,9 @@ markdown_extensions:
   - pymdownx.highlight:
       anchor_linenums: true
   - pymdownx.inlinehilite
+  - pymdownx.snippets:
+      base_path: docs/my-executions
+      check_paths: true
   - pymdownx.tabbed:
       alternate_style: true
   - pymdownx.tasklist:
@@ -133,6 +137,14 @@ extra_javascript:
   - javascripts/terms-data.js
   - javascripts/terms.js
   - javascripts/ux.js
+  - javascripts/executions.js
+
+hooks:
+  - tools/mkdocs_hook.py
+
+exclude_docs: |
+  __pycache__/
+  .pytest_cache/
 
 nav:
   - Accueil: index.md
@@ -206,5 +218,6 @@ nav:
           - Questions: entretiens/ai-engineer/questions.md
           - Exercices en direct: entretiens/ai-engineer/exercices.md
   - Divers:
+      - Mes exécutions: my-executions/index.md
       - Expressions courantes (multilingue): knowledge/expressions.md
       - Veille technique par métier: knowledge/veille.md

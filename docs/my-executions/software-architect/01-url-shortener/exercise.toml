@@ -1,0 +1,10 @@
+title.fr = "Concevoir un raccourcisseur d’URL"
+title.en = "Design a URL shortener"
+page = "entretiens/software-architect/exercices"
+anchor.fr = "exercice-1-concevoir-un-raccourcisseur-durl"
+anchor.en = "exercise-1-design-a-url-shortener"
+runtime = "browser"
+packages = ["duckdb"]
+
+[[steps]]
+run = "pytest"

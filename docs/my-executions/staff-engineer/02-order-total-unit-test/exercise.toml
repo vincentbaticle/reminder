@@ -1,0 +1,14 @@
+title.fr = "Concevoir une stratégie de tests pour une API"
+title.en = "Design a test strategy for an API"
+page = "entretiens/staff-engineer/exercices"
+anchor.fr = "exercice-2-concevoir-une-strategie-de-tests-pour-une-api"
+anchor.en = "exercise-2-design-a-test-strategy-for-an-api"
+runtime = "docker"
+requires = "PHP"
+packages = []
+
+[[steps]]
+run = "docker compose run --rm --build tests"
+
+[[steps]]
+run = "docker compose down -v"

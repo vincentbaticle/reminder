@@ -136,28 +136,8 @@ The interviewer shows me a function that computes an order total. It works, but 
 
 Before touching the code, <span class="term" data-term="characterization-test">characterization tests</span> record what the function returns today:
 
-``` { .python .ex-good title="Recommended" }
-import pytest
-
-# Good: one case per branch, with the value the function returns today
-@pytest.mark.parametrize(
-    ("order", "tier", "expected"),
-    [
-        ({"items": [{"price": 10, "qty": 2}]}, "gold", 25.08),
-        ({"items": [{"price": 30, "qty": 2}]}, "silver", 64.8),
-        ({"items": [{"price": 25, "qty": 2}]}, None, 60.0),
-        ({"items": [{"price": 49.99, "qty": 1}]}, "bronze", 65.87),
-        ({"items": []}, "gold", 0),
-    ],
-)
-def test_current_behavior(order, tier, expected):
-    assert calc(order, tier) == expected
-
-
-# Good: a missing order still raises an error
-def test_none_order_raises():
-    with pytest.raises(Exception):
-        calc(None, "gold")
+``` { .python .ex-good title="Recommended · test_characterization.py" }
+--8<-- "software-engineer/01-refactor-order-total/en/test_characterization.py"
 ```
 
 The cases cover every branch: each discount tier, an unknown tier, below and above the free shipping threshold, the empty list, the missing order.
@@ -211,36 +191,8 @@ Order of the transformations, with the tests run after each one: rename, replace
 
 === "Python"
 
-    ``` { .python .ex-good title="Recommended" }
-    # Good: each number carries a business name
-    DISCOUNT_BY_TIER = {"gold": 0.20, "silver": 0.10}
-    FREE_SHIPPING_THRESHOLD = 50
-    SHIPPING_FEE = 4.90
-    VAT_RATE = 0.20
-
-
-    # Good: guard clauses, then a calculation that reads like the business rule
-    def order_total(order: dict | None, tier: str | None) -> float:
-        if order is None:
-            raise ValueError("order is required")
-        if not order["items"]:
-            return 0
-
-        subtotal = items_subtotal(order["items"])
-        discounted = subtotal * (1 - DISCOUNT_BY_TIER.get(tier, 0))
-        with_shipping = discounted + shipping_fee(discounted)
-
-        return round(with_shipping * (1 + VAT_RATE), 2)
-
-
-    # Good: the subtotal extracted into its own function
-    def items_subtotal(items: list[dict]) -> float:
-        return sum(item["price"] * item["qty"] for item in items)
-
-
-    # Good: the shipping fee rule, isolated and named
-    def shipping_fee(amount: float) -> float:
-        return SHIPPING_FEE if amount < FREE_SHIPPING_THRESHOLD else 0
+    ``` { .python .ex-good title="Recommended · order_total.py" }
+    --8<-- "software-engineer/01-refactor-order-total/en/order_total.py"
     ```
 
 === "Java"
@@ -294,19 +246,8 @@ Order of the transformations, with the tests run after each one: rename, replace
 
 For a calculation function, I can compare the old and the new version on many random inputs, for the duration of the refactoring:
 
-``` { .python .ex-good title="Recommended" }
-import random
-
-
-# Good: the old and new versions compared on 10,000 random orders
-def test_refactoring_is_equivalent():
-    for _ in range(10_000):
-        items = [
-            {"price": round(random.uniform(0, 100), 2), "qty": random.randint(1, 5)}
-            for _ in range(random.randint(1, 4))
-        ]
-        tier = random.choice(["gold", "silver", None, "unknown"])
-        assert order_total({"items": items}, tier) == calc({"items": items}, tier)
+``` { .python .ex-good title="Recommended · test_equivalence.py" }
+--8<-- "software-engineer/01-refactor-order-total/en/test_equivalence.py"
 ```
 
 Once the refactoring is merged, I delete `calc` and this test.
@@ -320,6 +261,8 @@ Once the refactoring is merged, I delete `calc` and this test.
 #### Possible oral answer
 
 > "I do not touch the code before I have tests that freeze its current behavior, one branch per case. Then I make small transformations, running the tests each time: rename, name the constants, flatten with guard clauses, extract the subtotal and the shipping fee. I do not fix the use of floats in this refactoring, because it changes the roundings: I flag it and propose it in a separate MR. And I write down the business questions I found, like VAT on the shipping fee."
+
+<div class="exec-run" data-exercise="software-engineer/01-refactor-order-total"></div>
 
 **Read next**: [Refactoring in small steps](../../knowledge/principes-conception.md#refactoring-in-small-steps), [Guard clauses](../../knowledge/principes-conception.md#guard-clauses), [Characterization tests and golden master](../../knowledge/conception-tests.md#characterization-tests-and-golden-master), [No magic value](../../knowledge/qualite.md#no-magic-value), [Money in integer cents](../../knowledge/qualite.md#money-in-integer-cents), [Naming by intent](../../knowledge/principes-conception.md#naming-by-intent).
 
@@ -368,56 +311,24 @@ The interviewer's answers are in parentheses: the worked answer relies on them.
 
 #### 3. Fix with the minimal change
 
-``` { .python .ex-good title="Recommended" }
-# Good: invalid inputs are rejected, the remainder is spread over the first shares
-def split_bill(total_cents: int, people: int) -> list[int]:
-    if people <= 0:
-        raise ValueError("people must be positive")
-    if total_cents < 0:
-        raise ValueError("total must not be negative")
-    share, remainder = divmod(total_cents, people)
-    return [share + 1 if index < remainder else share for index in range(people)]
+``` { .python .ex-good title="Recommended · split_bill.py" }
+--8<-- "software-engineer/02-split-bill/en/split_bill.py"
 ```
 
 `divmod(1000, 3)` gives `(333, 1)`: the first person pays 334, the other two 333.
 
 #### 4. Add the missing tests
 
-``` { .python .ex-good title="Recommended" }
-import pytest
-
-
-# Good: the business convention is written in a test
-def test_split_gives_the_extra_cents_to_the_first_people():
-    assert split_bill(1000, 3) == [334, 333, 333]
-
-
-# Good: the case with no remainder
-def test_split_exact_division():
-    assert split_bill(900, 3) == [300, 300, 300]
-
-
-# Good: the zero people edge case
-def test_split_rejects_zero_people():
-    with pytest.raises(ValueError):
-        split_bill(1000, 0)
+``` { .python .ex-good title="Recommended · test_split_bill.py" }
+--8<-- "software-engineer/02-split-bill/en/test_split_bill.py"
 ```
 
 #### 5. Test the invariant on many cases
 
 A property-based test checks the rule on hundreds of generated inputs, instead of a few hand-picked examples:
 
-``` { .python .ex-good title="Recommended" }
-from hypothesis import given, strategies as st
-
-
-# Good: the three invariants checked on hundreds of generated inputs
-@given(st.integers(min_value=0, max_value=10**9), st.integers(min_value=1, max_value=100))
-def test_split_invariants(total_cents, people):
-    shares = split_bill(total_cents, people)
-    assert sum(shares) == total_cents
-    assert len(shares) == people
-    assert max(shares) - min(shares) <= 1
+``` { .python .ex-good title="Recommended · test_split_invariants.py" }
+--8<-- "software-engineer/02-split-bill/en/test_split_invariants.py"
 ```
 
 #### What I add on top
@@ -429,6 +340,8 @@ def test_split_invariants(total_cents, people):
 #### Possible oral answer
 
 > "I read the failure first: 999 instead of 1000, the remainder of the integer division is lost. I ask the business question of who pays the cent, then make the minimal fix with `divmod`. I add the edge cases, zero people and exact division, and a property-based test that checks the invariant: the sum of the shares always equals the total, and the shares differ by at most one cent. Finally, I look for the same pattern in the other amount calculations."
+
+<div class="exec-run" data-exercise="software-engineer/02-split-bill"></div>
 
 **Read next**: [Property-based testing](../../knowledge/conception-tests.md#property-based-testing), [Equivalence partitions and boundary values](../../knowledge/conception-tests.md#equivalence-partitioning-and-boundary-values), [Money in integer cents](../../knowledge/qualite.md#money-in-integer-cents), [Finding the cause: debugging methodically](../../knowledge/incidents.md#finding-the-cause-debugging-methodically).
 
@@ -529,38 +442,12 @@ Round 1: the "0 days" test fails (the function does not exist), I write `return 
 
 === "Python"
 
-    ``` { .python .ex-good title="Recommended" }
-    # Good: amounts in integer cents, named constants
-    CENTS_PER_DAY = 50
-    CAP_CENTS = 1000
-
-
-    # Good: a pure function, premium and on-time return first, then the cap
-    def late_fee_cents(days_late: int, is_premium: bool) -> int:
-        if is_premium or days_late <= 0:
-            return 0
-        return min(days_late * CENTS_PER_DAY, CAP_CENTS)
+    ``` { .python .ex-good title="Recommended · late_fee.py" }
+    --8<-- "software-engineer/03-late-fee/en/late_fee.py"
     ```
 
-    ``` { .python .ex-good title="Recommended" }
-    import pytest
-
-
-    # Good: one named case per scenario, including the exact edge of the cap
-    @pytest.mark.parametrize(
-        ("days_late", "is_premium", "expected"),
-        [
-            pytest.param(0, False, 0, id="on time"),
-            pytest.param(1, False, 50, id="one day"),
-            pytest.param(3, False, 150, id="three days"),
-            pytest.param(20, False, 1000, id="exactly the cap"),
-            pytest.param(30, False, 1000, id="above the cap"),
-            pytest.param(-2, False, 0, id="returned early"),
-            pytest.param(30, True, 0, id="premium member"),
-        ],
-    )
-    def test_late_fee(days_late, is_premium, expected):
-        assert late_fee_cents(days_late, is_premium) == expected
+    ``` { .python .ex-good title="Recommended · test_late_fee.py" }
+    --8<-- "software-engineer/03-late-fee/en/test_late_fee.py"
     ```
 
 === "Java"
@@ -621,6 +508,8 @@ Round 1: the "0 days" test fails (the function does not exist), I write `return 
 
 > "I first write the list of cases, from the simplest to the richest, then turn them one by one into a failing test, with the minimal code to make it pass. Amounts are in cents, and the function does not read the clock so it stays pure and easy to test. I test the exact value of the cap, because that is where a comparison mistake hides. In the end, the list of tests is the specification, and I have the business review it."
 
+<div class="exec-run" data-exercise="software-engineer/03-late-fee"></div>
+
 **Read next**: [TDD in practice](../../knowledge/conception-tests.md#tdd-in-practice), [Equivalence partitions and boundary values](../../knowledge/conception-tests.md#equivalence-partitioning-and-boundary-values), [Money in integer cents](../../knowledge/qualite.md#money-in-integer-cents).
 
 ## Exercise 4. Fix an N+1 query
@@ -678,32 +567,8 @@ First thing to do in the interview: say it, then propose to measure it (SQL logs
 
 #### 2. Option A: a single query
 
-``` { .python .ex-good title="Recommended" }
-# Good: the page of 50 orders is picked first, then joined and counted in one query
-ORDERS_PAGE = """
-    WITH page AS (
-        SELECT id, customer_id, total_cents
-        FROM orders
-        ORDER BY id DESC
-        LIMIT %s
-    )
-    SELECT p.id, p.total_cents, c.name AS customer_name, COUNT(i.id) AS item_count
-    FROM page p
-    JOIN customers c ON c.id = p.customer_id
-    LEFT JOIN order_items i ON i.order_id = p.id
-    GROUP BY p.id, p.total_cents, c.name
-    ORDER BY p.id DESC
-"""
-
-
-# Good: a single round trip, whatever the page size
-def orders_page(conn, limit: int = 50) -> list[dict]:
-    rows = conn.execute(ORDERS_PAGE, (limit,)).fetchall()
-    return [
-        {"id": row.id, "customer": row.customer_name,
-         "total_cents": row.total_cents, "items": row.item_count}
-        for row in rows
-    ]
+``` { .python .ex-good title="Recommended · orders_page_join.py" }
+--8<-- "software-engineer/04-n-plus-one/en/orders_page_join.py"
 ```
 
 Points to explain:
@@ -716,61 +581,16 @@ Points to explain:
 
 If the single query gets too complex, I keep simple queries but **in a fixed number**, with `IN` or `ANY`:
 
-``` { .python .ex-good title="Recommended" }
-# Good: three batched queries, their number no longer depends on the number of rows
-def orders_page(conn, limit: int = 50) -> list[dict]:
-    orders = conn.execute(
-        "SELECT id, customer_id, total_cents FROM orders ORDER BY id DESC LIMIT %s",
-        (limit,),
-    ).fetchall()
-    customer_ids = list({order.customer_id for order in orders})
-    order_ids = [order.id for order in orders]
-
-    names = dict(conn.execute(
-        "SELECT id, name FROM customers WHERE id = ANY(%s)", (customer_ids,)
-    ).fetchall())
-    counts = dict(conn.execute(
-        "SELECT order_id, COUNT(*) FROM order_items WHERE order_id = ANY(%s) GROUP BY order_id",
-        (order_ids,),
-    ).fetchall())
-
-    return [
-        {"id": order.id, "customer": names[order.customer_id],
-         "total_cents": order.total_cents, "items": counts.get(order.id, 0)}
-        for order in orders
-    ]
+``` { .python .ex-good title="Recommended · orders_page_batched.py" }
+--8<-- "software-engineer/04-n-plus-one/en/orders_page_batched.py"
 ```
 
 Three queries, whatever the page size. It is also what an ORM does with batched <span class="term" data-term="eager-loading">eager loading</span> (`selectinload` in SQLAlchemy).
 
 #### 4. Prevent the problem from coming back
 
-``` { .python .ex-good title="Recommended" }
-import pytest
-
-
-# Good: a connection that counts queries, for the test
-class CountingConnection:
-    def __init__(self, conn) -> None:
-        self._conn = conn
-        self.queries = 0
-
-    # Good: each call is counted then passed on to the real connection
-    def execute(self, *args, **kwargs):
-        self.queries += 1
-        return self._conn.execute(*args, **kwargs)
-
-
-# Good: the number of queries stays the same with 5 and 50 orders
-@pytest.mark.parametrize("orders_count", [5, 50])
-def test_orders_page_uses_a_constant_number_of_queries(db, orders_count):
-    create_orders(db, count=orders_count, items_per_order=3)
-    conn = CountingConnection(db)
-
-    page = orders_page(conn)
-
-    assert len(page) == orders_count
-    assert conn.queries == 1
+``` { .python .ex-good title="Recommended · test_query_count.py" }
+--8<-- "software-engineer/04-n-plus-one/en/test_query_count.py"
 ```
 
 The test fails with the old version (11 then 101 queries) and stays green as long as the number of queries does not depend on the number of rows.
@@ -784,6 +604,8 @@ The test fails with the old version (11 then 101 queries) and stays green as lon
 #### Possible oral answer
 
 > "I see a query inside a loop: 101 queries for 50 orders, a double N+1. I would pick the page of orders first, then a join for the customers and a grouped `COUNT` for the items, in a single query, with an index on `order_items.order_id`. If the query gets too complex, three batched queries with `ANY` are fine too: what matters is that their number no longer depends on the number of rows. And I add a test that counts the queries with 5 and 50 orders, so the problem does not come back."
+
+<div class="exec-run" data-exercise="software-engineer/04-n-plus-one"></div>
 
 **Read next**: [The N+1 problem](../../knowledge/sql.md#the-n1-problem), [Lazy or eager loading](../../knowledge/sql.md#lazy-or-eager-loading), [EXPLAIN](../../knowledge/sql.md#explain), [When an index helps](../../knowledge/sql.md#when-an-index-helps), [Subquery and CTE](../../knowledge/sql.md#subquery-and-cte-with).
 
@@ -835,104 +657,19 @@ Choices to justify:
 
 #### 3. The SQL query
 
-``` { .sql .ex-good title="Recommended" }
--- Good: filter by customer, optional status, (created_at, id) cursor, one row more than the limit
-SELECT id, status, total_cents, created_at
-FROM orders
-WHERE customer_id = %(customer_id)s
-  AND (%(status)s::text IS NULL OR status = %(status)s)
-  AND (%(after_created_at)s::timestamptz IS NULL
-       OR (created_at, id) < (%(after_created_at)s, %(after_id)s))
-ORDER BY created_at DESC, id DESC
-LIMIT %(limit_plus_one)s;
+``` { .sql .ex-good title="Recommended · orders_page.sql" }
+--8<-- "software-engineer/05-orders-endpoint/en/orders_page.sql"
 ```
 
 With a <span class="term" data-term="composite-index">composite index</span> on `(customer_id, created_at DESC, id DESC)`. I ask for `limit + 1` rows: if one more comes back, there is a next page, with no extra `COUNT` query.
 
 #### 4. The code (example with FastAPI)
 
-``` { .python .ex-good title="Recommended" }
-import base64
-import json
-
-from fastapi import FastAPI, Query, Request
-from fastapi.responses import JSONResponse
-
-app = FastAPI()
-MAX_LIMIT = 200
-ALLOWED_STATUSES = {"pending", "paid", "shipped", "cancelled"}
-
-
-# Good: a single business exception carries everything a Problem Details response needs
-class ProblemError(Exception):
-    def __init__(self, status: int, slug: str, title: str, detail: str) -> None:
-        super().__init__(detail)
-        self.status, self.slug, self.title, self.detail = status, slug, title, detail
-
-
-# Good: one handler translates the exception into application/problem+json
-@app.exception_handler(ProblemError)
-async def problem_handler(request: Request, exc: ProblemError) -> JSONResponse:
-    return JSONResponse(
-        status_code=exc.status,
-        media_type="application/problem+json",
-        content={
-            "type": f"https://my-api.example.com/problems/{exc.slug}",
-            "title": exc.title,
-            "status": exc.status,
-            "detail": exc.detail,
-            "instance": request.url.path,
-        },
-    )
-
-
-# Good: an opaque cursor, which the mobile app does not build itself
-def encode_cursor(created_at: str, order_id: int) -> str:
-    raw = json.dumps({"c": created_at, "i": order_id}).encode()
-    return base64.urlsafe_b64encode(raw).decode()
-
-
-# Good: an unreadable cursor gives a clear 400, not a 500 error
-def decode_cursor(cursor: str) -> tuple[str, int]:
-    try:
-        data = json.loads(base64.urlsafe_b64decode(cursor.encode()))
-        return data["c"], int(data["i"])
-    except (ValueError, KeyError, TypeError) as exc:
-        raise ProblemError(400, "invalid-cursor", "Invalid cursor", "The cursor is malformed.") from exc
-
-
-# Good: authorization first, validation, then one extra row to know whether more follows
-@app.get("/customers/{customer_id}/orders")
-def list_orders(
-    customer_id: int,
-    request: Request,
-    status: str | None = None,
-    limit: int = Query(20, ge=1, le=MAX_LIMIT),
-    cursor: str | None = None,
-):
-    if current_customer_id(request) != customer_id:
-        raise ProblemError(404, "not-found", "Customer not found", "No such customer.")
-    if status is not None and status not in ALLOWED_STATUSES:
-        raise ProblemError(422, "validation-error", "Invalid status", f"Unknown status: {status}")
-
-    after = decode_cursor(cursor) if cursor else None
-    rows = order_repository.page(customer_id, status, after, limit + 1)
-
-    has_more = len(rows) > limit
-    rows = rows[:limit]
-    next_cursor = encode_cursor(rows[-1].created_at, rows[-1].id) if has_more else None
-
-    return {
-        "items": [
-            {"id": row.id, "status": row.status, "total_cents": row.total_cents,
-             "created_at": row.created_at}
-            for row in rows
-        ],
-        "next_cursor": next_cursor,
-    }
+``` { .python .ex-good title="Recommended · app.py" }
+--8<-- "software-engineer/05-orders-endpoint/en/app.py"
 ```
 
-`current_customer_id` reads the identity from the token already checked by authentication. FastAPI's own validation errors (`limit=500`) have their own default format: in production, I would add a handler to convert them into Problem Details too.
+`current_customer_id` reads the identity from the token already checked by authentication. `decode_cursor` also checks the date with `datetime.fromisoformat`: a well-formed cursor with an unreadable date gives a `400`, whereas without this check PostgreSQL would reject the date and the API would answer `500`. FastAPI's own validation errors (`limit=500`) have their own default format: in production, I would add a handler to convert them into Problem Details too.
 
 #### 5. Tests to plan
 
@@ -951,6 +688,8 @@ def list_orders(
 #### Possible oral answer
 
 > "I start with authorization: a customer only sees their own orders, otherwise `404`. For pagination, the mobile app does 'load more', so I take a cursor sorted by date and identifier, with a composite index: it is stable when new orders arrive and fast even far back in the history. I ask for one row more than the limit to know whether more follows, without a `COUNT`. The limit is capped on the server side. All errors follow Problem Details, and the OpenAPI contract is written before the code for the mobile team."
+
+<div class="exec-run" data-exercise="software-engineer/05-orders-endpoint"></div>
 
 **Read next**: [Pagination](../../knowledge/api-rest-async.md#pagination), [Error format](../../knowledge/api-rest-async.md#error-format), [Response codes](../../knowledge/api-rest-async.md#response-codes), [OpenAPI](../../knowledge/api-rest-async.md#openapi), [API first](../../knowledge/api-rest-async.md#api-first), [Testing a REST API](../../knowledge/api-rest-async.md#testing-a-rest-api), [The most common API flaws](../../knowledge/securite.md#the-most-common-api-vulnerabilities), [Composite index: column order and covering index](../../knowledge/sql.md#composite-index-column-order-and-covering-index).
 
@@ -1048,34 +787,8 @@ The expected <span class="term" data-term="time-complexity">complexity</span>: `
 
 === "Python"
 
-    ``` { .python .ex-good title="Recommended" }
-    from collections import OrderedDict
-    from typing import Any
-
-
-    # Good: OrderedDict combines a hash table and the order of use
-    class LRUCache:
-        # Good: an invalid capacity is rejected at construction
-        def __init__(self, capacity: int) -> None:
-            if capacity <= 0:
-                raise ValueError("capacity must be positive")
-            self._capacity = capacity
-            self._items: OrderedDict[str, Any] = OrderedDict()
-
-        # Good: reading a key moves it to the end of the list, as the most recent
-        def get(self, key: str) -> Any | None:
-            if key not in self._items:
-                return None
-            self._items.move_to_end(key)
-            return self._items[key]
-
-        # Good: writing moves the key to the end of the list, then evicts the oldest if needed
-        def put(self, key: str, value: Any) -> None:
-            if key in self._items:
-                self._items.move_to_end(key)
-            self._items[key] = value
-            if len(self._items) > self._capacity:
-                self._items.popitem(last=False)
+    ``` { .python .ex-good title="Recommended · lru_cache.py" }
+    --8<-- "software-engineer/06-lru-cache/en/lru_cache.py"
     ```
 
     `move_to_end` and `popitem(last=False)` run in constant time. For a function cache, `functools.lru_cache` already exists: in the interview, I say so, then code the requested version.
@@ -1140,18 +853,8 @@ The expected <span class="term" data-term="time-complexity">complexity</span>: `
 
 === "Python"
 
-    ``` { .python .ex-good title="Recommended" }
-    # Good: the eviction scenario, a is read again so b is evicted
-    def test_evicts_the_least_recently_used_key():
-        cache = LRUCache(2)
-        cache.put("a", 1)
-        cache.put("b", 2)
-        cache.get("a")
-        cache.put("c", 3)
-
-        assert cache.get("b") is None
-        assert cache.get("a") == 1
-        assert cache.get("c") == 3
+    ``` { .python .ex-good title="Recommended · test_lru_cache.py" }
+    --8<-- "software-engineer/06-lru-cache/en/test_lru_cache.py"
     ```
 
 === "Java"
@@ -1183,6 +886,8 @@ Other cases to test: updating an existing key (no eviction, new value), capacity
 #### Possible oral answer
 
 > "I need constant-time access by key and the order of use: a hash table plus a doubly linked list. The language gives me both with `OrderedDict` or `LinkedHashMap`, so I use it and say so. `get` moves the key to the end of the list, `put` too, then removes the head if we go over capacity. I test the eviction scenario, updating an existing key and the invalid capacity. I point out that it is not thread-safe, and I can code the linked list by hand if asked."
+
+<div class="exec-run" data-exercise="software-engineer/06-lru-cache"></div>
 
 **Read next**: [Where to put a cache](../../knowledge/architecture.md#where-to-put-a-cache), [Cache: Redis](../../knowledge/outils.md#cache-redis), [Composition over inheritance](../../knowledge/principes-conception.md#composition-over-inheritance), [Algorithmic complexity (Big O)](../../knowledge/lois-et-principes.md#algorithmic-complexity-big-o).
 
@@ -1242,35 +947,8 @@ Both read `pending` before either wrote `paid`. It is a "check then act" <span c
 
 #### 2. Fix: claim the order atomically
 
-``` { .python .ex-good title="Recommended" }
-# Good: a dedicated exception tells the caller the payment is already in progress
-class PaymentInProgress(Exception):
-    """The order is already being paid or already paid."""
-
-
-# Good: the database lets only one request go from pending to paying, then the provider call
-def pay_order(conn, gateway, order_id: int) -> None:
-    with conn.transaction():
-        claimed = conn.execute(
-            "UPDATE orders SET status = 'paying' "
-            "WHERE id = %s AND status IN ('pending', 'payment_failed') "
-            "RETURNING amount_cents, card_token",
-            (order_id,),
-        ).fetchone()
-    if claimed is None:
-        raise PaymentInProgress(order_id)
-
-    try:
-        gateway.charge(
-            claimed.card_token,
-            claimed.amount_cents,
-            idempotency_key=f"order-{order_id}",
-        )
-    except gateway.DeclinedError:
-        conn.execute("UPDATE orders SET status = 'payment_failed' WHERE id = %s", (order_id,))
-        raise
-
-    conn.execute("UPDATE orders SET status = 'paid' WHERE id = %s", (order_id,))
+``` { .python .ex-good title="Recommended · pay_order.py" }
+--8<-- "software-engineer/07-double-payment/en/pay_order.py"
 ```
 
 The same two requests, sessions A and B, with the fix:
@@ -1295,49 +973,11 @@ What changed:
 
 #### 3. Prove the fix with a concurrent test
 
-``` { .python .ex-good title="Recommended" }
-import threading
-import time
-
-
-# Good: a slow fake provider, which widens the concurrency window and records the charges
-class SlowFakeGateway:
-    DeclinedError = RuntimeError
-
-    def __init__(self) -> None:
-        self.charges: list[str] = []
-        self._lock = threading.Lock()
-
-    # Good: a 50 ms wait, then the charge is recorded under a lock
-    def charge(self, card_token: str, amount_cents: int, idempotency_key: str) -> None:
-        time.sleep(0.05)
-        with self._lock:
-            self.charges.append(idempotency_key)
-
-
-# Good: two simultaneous payments on a real database, a single charge expected
-def test_two_simultaneous_payments_charge_once(db_factory, pending_order_id):
-    gateway = SlowFakeGateway()
-    errors: list[Exception] = []
-
-    # Example: each thread opens its own connection
-    def attempt():
-        try:
-            pay_order(db_factory(), gateway, pending_order_id)
-        except PaymentInProgress as exc:
-            errors.append(exc)
-
-    threads = [threading.Thread(target=attempt) for _ in range(2)]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join()
-
-    assert gateway.charges == [f"order-{pending_order_id}"]
-    assert len(errors) == 1
+``` { .python .ex-good title="Recommended · test_concurrent_payment.py" }
+--8<-- "software-engineer/07-double-payment/en/test_concurrent_payment.py"
 ```
 
-The fake provider waits 50 ms to widen the concurrency window. With the old version, the test sees two charges. Each thread uses its own connection (`db_factory`) on a real disposable database: a fake object would not reproduce the behavior of the concurrent `UPDATE`.
+The fake provider waits 50 ms to widen the concurrency window. Its idempotency key is optional, as in the provider's API: the old version, which sends none, runs through the same test, and the test sees two charges. Each thread uses its own connection (`db_factory`) on a real disposable database: a fake object would not reproduce the behavior of the concurrent `UPDATE`.
 
 #### What I add on top
 
@@ -1348,6 +988,8 @@ The fake provider waits 50 ms to widen the concurrency window. With the old vers
 #### Possible oral answer
 
 > "Two requests read `pending` at the same time, each one charges: a non-atomic 'check then act'. I replace the read with a conditional `UPDATE` that moves the order from `pending` to `paying`: the database lets only one through. The transaction ends before the provider call, and I send an idempotency key so a retry after a crash does not charge twice. I prove it with a test that fires two payments in parallel on a real database, and I do not forget to refund the customers already affected."
+
+<div class="exec-run" data-exercise="software-engineer/07-double-payment"></div>
 
 **Read next**: [Race condition and lost update](../../knowledge/sql.md#race-condition-and-lost-update), [Pessimistic lock](../../knowledge/sql.md#pessimistic-lock-for-update), [Idempotency](../../knowledge/architecture.md#idempotency), [HTTP methods](../../knowledge/api-rest-async.md#http-methods), [Integration tests with Testcontainers](../../knowledge/qualite.md#integration-tests-with-testcontainers), [State](../../knowledge/design-patterns-comportement.md#state).
 
@@ -1384,49 +1026,8 @@ To start, a fixed window in Redis is often enough. The token bucket is the right
 
 #### 3. The token bucket, in memory, with an injected clock
 
-``` { .python .ex-good title="Recommended" }
-import time
-from collections.abc import Callable
-
-
-# Good: the clock is injected, the bucket is tested without real waiting
-class TokenBucket:
-    def __init__(
-        self,
-        capacity: int,
-        refill_per_second: float,
-        clock: Callable[[], float] = time.monotonic,
-    ) -> None:
-        self._capacity = capacity
-        self._refill_per_second = refill_per_second
-        self._clock = clock
-        self._tokens = float(capacity)
-        self._updated_at = clock()
-
-    # Good: refill from the elapsed time, cap, then take a token if one is left
-    def allow(self) -> bool:
-        now = self._clock()
-        elapsed = now - self._updated_at
-        self._tokens = min(self._capacity, self._tokens + elapsed * self._refill_per_second)
-        self._updated_at = now
-        if self._tokens >= 1:
-            self._tokens -= 1
-            return True
-        return False
-
-
-# Good: the clock moves by hand, the test is deterministic
-def test_bucket_refills_over_time():
-    now = [0.0]
-    bucket = TokenBucket(capacity=2, refill_per_second=1, clock=lambda: now[0])
-
-    assert bucket.allow() is True
-    assert bucket.allow() is True
-    assert bucket.allow() is False
-
-    now[0] = 1.0
-    assert bucket.allow() is True
-    assert bucket.allow() is False
+``` { .python .ex-good title="Recommended · test_token_bucket.py" }
+--8<-- "software-engineer/08-rate-limiter/en/test_token_bucket.py"
 ```
 
 The injected clock makes the test deterministic: no real waiting.
@@ -1435,21 +1036,8 @@ The injected clock makes the test deterministic: no real waiting.
 
 An in-memory bucket only works for one instance: with four instances, a partner would get 400 requests. The counter must be shared, for example in Redis:
 
-``` { .python .ex-good title="Recommended" }
-WINDOW_SECONDS = 60
-LIMIT_PER_WINDOW = 100
-
-
-# Good: a shared fixed window, atomic INCR and an expiry that cleans up old windows
-def check_rate_limit(redis, api_key: str, now: float) -> tuple[bool, int]:
-    window = int(now // WINDOW_SECONDS)
-    key = f"ratelimit:{api_key}:{window}"
-    pipe = redis.pipeline()
-    pipe.incr(key)
-    pipe.expire(key, WINDOW_SECONDS * 2)
-    count, _ = pipe.execute()
-    retry_after = WINDOW_SECONDS - int(now % WINDOW_SECONDS)
-    return count <= LIMIT_PER_WINDOW, retry_after
+``` { .python .ex-good title="Recommended · rate_limit.py" }
+--8<-- "software-engineer/08-rate-limiter/en/rate_limit.py"
 ```
 
 `INCR` is atomic in Redis: two instances incrementing at the same time get two different values. The expiry cleans up old windows on its own. For a shared token bucket, I would write the calculation as a Lua script run by Redis, so it stays atomic.
@@ -1491,6 +1079,8 @@ Content-Type: application/problem+json
 #### Possible oral answer
 
 > "I start with the questions: strict or approximate limit, and what to do if the storage goes down. With four instances, the counter must be shared: a fixed window in Redis with `INCR` and an expiry is enough to start, it is atomic and simple. If we want to tolerate bursts, I switch to the token bucket, written in Lua on the Redis side. Beyond the limit, I return `429` with `Retry-After` and a Problem Details body. And I first check whether the API gateway can already do it."
+
+<div class="exec-run" data-exercise="software-engineer/08-rate-limiter"></div>
 
 **Read next**: [Rate limiting](../../knowledge/architecture.md#rate-limiting), [Response codes](../../knowledge/api-rest-async.md#response-codes), [API gateway](../../knowledge/outils.md#api-gateway-krakend-nginx), [Cache: Redis](../../knowledge/outils.md#cache-redis), [Graceful degradation](../../knowledge/architecture.md#graceful-degradation).
 
@@ -1579,35 +1169,8 @@ forget it. Only the safety net in the database is missing.
 
 #### 3. The fixed version, to propose as an example
 
-``` { .php .ex-good title="Recommended" }
-// Good: validation, prepared statement, proper hashing, uniqueness enforced by the database, queued e-mail
-public function register(Request $request): Response
-{
-    $email = filter_var($request->request->get('email'), FILTER_VALIDATE_EMAIL);
-    $password = (string) $request->request->get('password', '');
-    if ($email === false || strlen($password) < 12) {
-        return $this->problem(422, 'Invalid email or password shorter than 12 characters.');
-    }
-
-    try {
-        $statement = $this->db->prepare(
-            'INSERT INTO users (email, password_hash) VALUES (:email, :hash)'
-        );
-        $statement->execute([
-            'email' => $email,
-            'hash' => password_hash($password, PASSWORD_DEFAULT),
-        ]);
-    } catch (PDOException $e) {
-        if ($e->getCode() === '23000') {
-            return $this->problem(409, 'Email already used.');
-        }
-        throw $e;
-    }
-
-    $this->mailer->queueWelcomeEmail($email);
-
-    return new Response('', 201);
-}
+``` { .php .ex-good title="Recommended · RegisterController.php" }
+--8<-- "software-engineer/09-signup-review/en/RegisterController.php"
 ```
 
 The connection `$this->db` and `$this->mailer` are <span class="term" data-term="dependency-injection">injected through the constructor</span>. An unexpected error bubbles up to the global handler, which logs it and returns a generic error, with no internal detail. `PASSWORD_ARGON2ID` is an alternative to `PASSWORD_DEFAULT` if the extension is available.
@@ -1628,6 +1191,8 @@ The connection `$this->db` and `$this->mailer` are <span class="term" data-term=
 #### Possible oral answer
 
 > "I rank first: three security blockers (SQL injection, MD5, hardcoded credentials), then the important problems (validation, uniqueness, HTTP codes), then the suggestions. I write each comment with the concrete risk and a proposal, labelled blocking or not. For a first MR with that many points, I go and talk about it live, I start with what is good, and I offer to fix the first point together. And I look for why it happened: often, an example or a CI check is missing."
+
+<div class="exec-run" data-exercise="software-engineer/09-signup-review"></div>
 
 **Read next**: [Code review](../../knowledge/qualite.md#code-review), [Prove every comment](../../knowledge/qualite.md#proving-every-comment), [Injection](../../knowledge/securite.md#injection), [Storing a password](../../knowledge/securite.md#storing-a-password), [Secrets](../../knowledge/securite.md#secrets), [Security: SQL injection](../../knowledge/sql.md#security-sql-injection), [Dependency injection](../../knowledge/design-patterns.md#dependency-injection), [Preparing my MR and receiving a review](../../knowledge/qualite.md#preparing-my-mr-and-receiving-a-review), [Constraints: the database keeps the rules](../../knowledge/sql.md#constraints-the-database-keeps-the-rules), [Account enumeration](../../knowledge/securite.md#account-enumeration).
 
@@ -1846,148 +1411,20 @@ PlaceOrder --calls--> OrderStore (port) <--implements-- SqliteOrderStore (prod),
 PlaceOrder --calls--> Notifier (port)   <--implements-- SmtpNotifier (prod), FakeNotifier (test)
 ```
 
-``` { .python .ex-good title="Recommended" }
-import sqlite3
-from typing import Protocol
-
-# What changes: the magic numbers become named constants
-VAT_RATE = 0.20
-LOYALTY_MIN_ORDERS = 10
-DISCOUNT_FACTOR = 0.9
-
-
-# What changes: a named business error, which still inherits from Exception
-class OutOfStockError(Exception):
-    pass
-
-
-# What changes: a single contract for every discount
-class Discount(Protocol):
-    def apply(self, subtotal: float, order: dict) -> float: ...
-
-
-# Good: no discount is a discount like any other
-class NoDiscount:
-    def apply(self, subtotal: float, order: dict) -> float:
-        return subtotal
-
-
-# Good: the loyalty discount honors the contract
-class LoyaltyDiscount:
-    def apply(self, subtotal: float, order: dict) -> float:
-        if order["customer"]["orders_count"] > LOYALTY_MIN_ORDERS:
-            return subtotal * DISCOUNT_FACTOR
-        return subtotal
-
-
-# What changes: the coupon code moves to the constructor, the signature is the same for all
-class CouponDiscount:
-    def __init__(self, code: str) -> None:
-        self._code = code
-
-    def apply(self, subtotal: float, order: dict) -> float:
-        if self._code == "ETE10":
-            return subtotal * DISCOUNT_FACTOR
-        return subtotal
-
-
-# What changes: the VAT-inclusive calculation is written once, as a pure function
-def price_with_vat(order: dict, discount: Discount) -> float:
-    subtotal = sum(item["price"] * item["qty"] for item in order["items"])
-    return round(discount.apply(subtotal, order) * (1 + VAT_RATE), 2)
-
-
-# What changes: the storage port, described in business words
-class OrderStore(Protocol):
-    def stock_of(self, product_id: int) -> int: ...
-    def save(self, customer_id: int, total: float) -> None: ...
-
-
-# What changes: the notification port only exposes what the business needs
-class Notifier(Protocol):
-    def order_confirmed(self, email: str, total: float) -> None: ...
-
-
-# What changes: a short orchestration that receives its dependencies
-class PlaceOrder:
-    def __init__(self, store: OrderStore, notifier: Notifier) -> None:
-        self._store = store
-        self._notifier = notifier
-
-    # Good: check stock, compute, save, notify, in that order
-    def execute(self, order: dict, discount: Discount) -> float:
-        for item in order["items"]:
-            if self._store.stock_of(item["id"]) < item["qty"]:
-                raise OutOfStockError(item["id"])
-        total = price_with_vat(order, discount)
-        self._store.save(order["customer"]["id"], total)
-        self._notifier.order_confirmed(order["customer"]["email"], total)
-        return total
-
-
-# Good: the SQLite adapter receives its connection instead of creating it
-class SqliteOrderStore:
-    def __init__(self, connection: sqlite3.Connection) -> None:
-        self._connection = connection
-
-    # Good: one parameterized query per call
-    def stock_of(self, product_id: int) -> int:
-        row = self._connection.execute(
-            "SELECT stock FROM products WHERE id = ?", (product_id,)
-        ).fetchone()
-        return row[0]
-
-    # Good: the write and its commit stay in the adapter
-    def save(self, customer_id: int, total: float) -> None:
-        self._connection.execute(
-            "INSERT INTO orders (customer_id, total) VALUES (?, ?)", (customer_id, total)
-        )
-        self._connection.commit()
+``` { .python .ex-good title="Recommended · place_order.py" }
+--8<-- "software-engineer/11-place-order/en/place_order.py"
 ```
 
 The old `quote(order)` becomes `price_with_vat(order, NoDiscount())`, identically. `SmtpNotifier` follows the same model as `SqliteOrderStore`: it receives the SMTP host through its constructor. The real objects are wired once, at application startup:
 
-``` { .python .ex-good title="Recommended" }
-# Good: the real adapters are wired once, at startup
-place_order = PlaceOrder(SqliteOrderStore(sqlite3.connect("shop.db")), SmtpNotifier("smtp.example.com"))
+``` { .python .ex-good title="Recommended · composition.py" }
+--8<-- "software-engineer/11-place-order/en/composition.py"
 ```
 
 And the test needs neither a database nor a server:
 
-``` { .python .ex-good title="Recommended" }
-# Good: a fake store that keeps stock in memory and records the saves
-class FakeStore:
-    def __init__(self, stock: dict[int, int]) -> None:
-        self.stock = stock
-        self.saved: list[tuple[int, float]] = []
-
-    def stock_of(self, product_id: int) -> int:
-        return self.stock[product_id]
-
-    def save(self, customer_id: int, total: float) -> None:
-        self.saved.append((customer_id, total))
-
-
-# Good: a fake notifier that records the e-mails instead of sending them
-class FakeNotifier:
-    def __init__(self) -> None:
-        self.sent: list[tuple[str, float]] = []
-
-    def order_confirmed(self, email: str, total: float) -> None:
-        self.sent.append((email, total))
-
-
-# Good: the coupon then VAT, checked without a database or an SMTP server
-def test_coupon_is_applied_then_vat() -> None:
-    store, notifier = FakeStore({1: 5}), FakeNotifier()
-    order = {"customer": {"id": 7, "email": "ada@example.com", "orders_count": 0},
-             "items": [{"id": 1, "price": 50.0, "qty": 2}]}
-
-    total = PlaceOrder(store, notifier).execute(order, CouponDiscount("ETE10"))
-
-    assert total == 108.0
-    assert store.saved == [(7, 108.0)]
-    assert notifier.sent == [("ada@example.com", 108.0)]
+``` { .python .ex-good title="Recommended · test_place_order.py" }
+--8<-- "software-engineer/11-place-order/en/test_place_order.py"
 ```
 
 #### 5. What I would not change
@@ -2005,6 +1442,8 @@ def test_coupon_is_applied_then_vat() -> None:
 #### Possible oral answer
 
 > "I see four families of problems. A Singleton and two `new` hidden in the method: that is tight coupling, and it is why nothing is testable. A coupon discount that does not honor the contract of the other discounts, hence the `isinstance`: a Liskov violation, and every new discount will force a change to `process`. A method that does four things. And the VAT-inclusive calculation written twice. I start by extracting the price calculation as a pure function, tested right away, then I fix the discount signature, then I inject the storage and the e-mail sending so I can test `process` with fakes. I do not add a factory nor an interface for every class: two ports are enough, because they are the two external dependencies."
+
+<div class="exec-run" data-exercise="software-engineer/11-place-order"></div>
 
 **Read next**: [SOLID](../../knowledge/principes-conception.md#solid), [STUPID: the six smells to avoid](../../knowledge/principes-conception.md#stupid-the-six-smells-to-avoid), [L: Liskov substitution](../../knowledge/principes-conception.md#l-liskov-substitution), [YAGNI and the rule of three](../../knowledge/principes-conception.md#yagni-and-rule-of-three), [Singleton](../../knowledge/design-patterns.md#singleton), [Dependency injection](../../knowledge/design-patterns.md#dependency-injection), [Strategy](../../knowledge/design-patterns-comportement.md#strategy), [Hexagonal architecture and clean architecture](../../knowledge/architecture.md#hexagonal-and-clean-architecture), [Naming by intent](../../knowledge/principes-conception.md#naming-by-intent).
 

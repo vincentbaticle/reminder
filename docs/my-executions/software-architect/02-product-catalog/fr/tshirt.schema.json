@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "required": ["color", "size"],
+  "properties": {
+    "color": {"type": "string"},
+    "size": {"enum": ["S", "M", "L", "XL"]}
+  },
+  "additionalProperties": false
+}

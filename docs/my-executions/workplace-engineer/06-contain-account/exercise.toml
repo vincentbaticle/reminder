@@ -1,0 +1,10 @@
+title.fr = "Répondre à un compte compromis"
+title.en = "Responding to a compromised account"
+page = "entretiens/workplace-engineer/exercices"
+anchor.fr = "exercice-6-repondre-a-un-compte-compromis"
+anchor.en = "exercise-6-responding-to-a-compromised-account"
+runtime = "browser"
+packages = []
+
+[[steps]]
+run = "pytest"

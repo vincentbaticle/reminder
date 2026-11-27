@@ -1,0 +1,10 @@
+title.fr = "Concevoir les tests d'un champ de période de réservation"
+title.en = "Designing the tests of a booking period field"
+page = "entretiens/qa-engineer/exercices"
+anchor.fr = "exercice-1-concevoir-les-tests-dun-champ-de-periode-de-reservation"
+anchor.en = "exercise-1-designing-the-tests-of-a-booking-period-field"
+runtime = "browser"
+packages = []
+
+[[steps]]
+run = "pytest"

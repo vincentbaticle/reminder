@@ -1,0 +1,4 @@
+répartition : p = 0.45
+semaine 1 : +2.50 points, intervalle +1.70 à +3.30
+semaine 2 : +0.70 points, intervalle -0.09 à +1.49
+garde-fou notifications : +0.30 points, borne haute +0.64, ok=False

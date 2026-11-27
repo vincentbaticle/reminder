@@ -1,0 +1,4 @@
+billing-service                4.0.1      0 major version(s) behind
+notifications-service          unknown    unknown lag
+orders-service                 2.3.0      2 major version(s) behind
+search-service                 unknown    unknown lag

@@ -1,0 +1,44 @@
+# Bien : le plan est produit dans la MR, vérifié par un script, puis relu
+stages: [plan, check, apply]
+
+# Bien : l'image officielle a terraform pour point d'entrée, je le vide pour que GitLab lance un shell
+.terraform:
+  image:
+    name: hashicorp/terraform:1.9.8
+    entrypoint: [""]
+
+plan:
+  extends: .terraform
+  stage: plan
+  script:
+    - terraform init -input=false
+    - terraform plan -input=false -out=plan.tfplan
+    - terraform show -json plan.tfplan > plan.json
+  artifacts:
+    paths: [plan.tfplan, plan.json]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# Bien : le contrôle tourne dans une image Python, l'image Terraform n'en contient pas
+check:
+  stage: check
+  image: python:3.12.7-slim
+  needs: [plan]
+  script:
+    - python3 check_plan.py plan.json
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# Bien : l'application se fait seulement sur la branche principale, après le contrôle et la relecture
+apply:
+  extends: .terraform
+  stage: apply
+  script:
+    - terraform init -input=false
+    - terraform apply -input=false plan.tfplan
+  needs: [plan, check]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual

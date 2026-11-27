@@ -1,0 +1,8 @@
+name: se-09-signup-review-en
+services:
+  tests:
+    build: ../docker
+    network_mode: none
+    volumes:
+      - .:/work:ro
+    command: ["php", "/deps/vendor/bin/phpunit", "--bootstrap", "bootstrap.php", "--do-not-cache-result", "tests"]

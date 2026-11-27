@@ -1,0 +1,13 @@
+title.fr = "Automatiser arrivées et départs depuis le SIRH"
+title.en = "Automating joiners and leavers from the HRIS"
+page = "entretiens/workplace-engineer/exercices"
+anchor.fr = "exercice-1-automatiser-arrivees-et-departs-depuis-le-sirh"
+anchor.en = "exercise-1-automating-joiners-and-leavers-from-the-hris"
+runtime = "docker"
+requires = "Docker"
+
+[[steps]]
+run = "docker compose run --rm tests"
+
+[[steps]]
+run = "docker compose down -v"

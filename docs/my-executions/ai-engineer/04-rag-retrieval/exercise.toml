@@ -1,0 +1,14 @@
+title.fr = "Évaluer la recherche d'un RAG"
+title.en = "Evaluate the retrieval of a RAG"
+page = "entretiens/ai-engineer/exercices"
+anchor.fr = "exercice-4-evaluer-la-recherche-dun-rag"
+anchor.en = "exercise-4-evaluate-the-retrieval-of-a-rag"
+runtime = "browser"
+packages = []
+
+[[steps]]
+run = "pytest"
+
+[[steps]]
+run = "python retrieval_eval.py"
+expect = "output.txt"

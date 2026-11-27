@@ -1,0 +1,23 @@
+ticket_id,created_at,category,handling_minutes,reopened
+T-10231,2026-07-01,accès à une application,20,false
+T-10232,2026-07-05,arrivée d'un salarié,125,true
+T-10233,2026-07-09,réinitialisation de mot de passe,3,false
+T-10234,2026-07-13,réinitialisation de MFA,8,false
+T-10235,2026-07-17,Wi-Fi et réseau,25,true
+T-10236,2026-07-21,,15,false
+T-10237,2026-07-25,accès à une application,15,false
+T-10238,2026-07-29,réinitialisation de mot de passe,3,false
+T-10239,2026-08-02,réinitialisation de MFA,6,false
+T-10240,2026-08-06,Wi-Fi et réseau,30,false
+T-10241,2026-08-10,accès à une application,25,true
+T-10242,2026-08-14,réinitialisation de mot de passe,2,false
+T-10243,2026-08-18,réinitialisation de MFA,,false
+T-10244,2026-08-22,accès à une application,20,false
+T-10245,2026-08-26,réinitialisation de mot de passe,4,false
+T-10246,2026-08-30,accès à une application,20,false
+T-10247,2026-09-03,réinitialisation de mot de passe,3,false
+T-10248,2026-09-07,accès à une application,30,false
+T-10249,2026-09-11,réinitialisation de mot de passe,3,false
+T-10250,2026-09-15,accès à une application,10,false
+T-10251,2026-09-19,réinitialisation de mot de passe,3,false
+T-10252,2026-09-23,réinitialisation de mot de passe,4,false

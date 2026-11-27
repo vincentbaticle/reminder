@@ -1,0 +1,10 @@
+title.fr = "Coaching technique : un développeur propose une solution fragile"
+title.en = "Technical coaching: a developer proposes a fragile solution"
+page = "entretiens/staff-engineer/exercices"
+anchor.fr = "exercice-12-coaching-technique-un-developpeur-propose-une-solution-fragile"
+anchor.en = "exercise-12-technical-coaching-a-developer-proposes-a-fragile-solution"
+runtime = "browser"
+packages = []
+
+[[steps]]
+run = "pytest"

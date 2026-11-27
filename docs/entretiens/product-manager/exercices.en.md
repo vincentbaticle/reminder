@@ -189,7 +189,7 @@ Avoid: counting events from one day to the next. A person who opens ten recipes 
 
 ``` { .sql .ex-bad title="Avoid" }
 -- Avoid: events, not people, and Sunday compared with Saturday
-SELECT DATE(event_time) AS day, COUNT(*) AS events
+SELECT CAST(event_time AS DATE) AS day, COUNT(*) AS events
 FROM events
 WHERE event_time >= CURRENT_DATE - INTERVAL '2 days'
 GROUP BY 1
@@ -198,35 +198,8 @@ ORDER BY 1;
 
 Good: distinct users, per platform, compared with the average of the four previous same weekdays.
 
-``` { .sql .ex-good title="Recommended" }
--- Good: distinct users per day and per platform, over 29 days
-WITH daily AS (
-    SELECT
-        DATE(event_time) AS day,
-        platform,
-        COUNT(DISTINCT user_id) AS active_users
-    FROM events
-    WHERE event_name = 'recipe_opened'
-      AND event_time >= CURRENT_DATE - INTERVAL '29 days'
-      AND event_time < CURRENT_DATE
-    GROUP BY 1, 2
-)
--- Good: yesterday compared with the four previous same weekdays
-SELECT
-    today.platform,
-    today.active_users,
-    ROUND(AVG(past.active_users)) AS same_weekday_avg,
-    ROUND(
-        100.0 * (today.active_users - AVG(past.active_users)) / AVG(past.active_users),
-        1
-    ) AS change_pct
-FROM daily AS today
-JOIN daily AS past
-  ON past.platform = today.platform
- AND past.day IN (today.day - 7, today.day - 14, today.day - 21, today.day - 28)
-WHERE today.day = CURRENT_DATE - 1
-GROUP BY today.platform, today.active_users
-ORDER BY change_pct;
+``` { .sql .ex-good title="Recommended · active_users_by_platform.sql" }
+--8<-- "product-manager/02-active-users-drop/en/active_users_by_platform.sql"
 ```
 
 Result (example):
@@ -250,22 +223,8 @@ The drop is real (all three platforms have data, web and iOS are stable) and con
 
 Version 5.0 of the Android app shipped on Thursday, in a staged rollout in the app store.
 
-``` { .sql .ex-good title="Recommended" }
--- Good: the login funnel per version, on Android, since release 5.0
-SELECT
-    app_version,
-    COUNT(DISTINCT user_id) FILTER (WHERE event_name = 'app_opened') AS opened,
-    COUNT(DISTINCT user_id) FILTER (WHERE event_name = 'login_succeeded') AS logged_in,
-    ROUND(
-        100.0 * COUNT(DISTINCT user_id) FILTER (WHERE event_name = 'login_succeeded')
-        / NULLIF(COUNT(DISTINCT user_id) FILTER (WHERE event_name = 'app_opened'), 0),
-        1
-    ) AS login_rate_pct
-FROM events
-WHERE platform = 'android'
-  AND event_time >= DATE '2026-11-12'
-GROUP BY app_version
-ORDER BY app_version;
+``` { .sql .ex-good title="Recommended · login_funnel_by_version.sql" }
+--8<-- "product-manager/02-active-users-drop/en/login_funnel_by_version.sql"
 ```
 
 | Step, Android, Sunday (example) | Average of 4 Sundays | Sunday 15 | Version 4.9 only | Version 5.0 only |
@@ -307,6 +266,8 @@ Hypothesis: 5.0 logs users out on update, and the login link sent by email opens
 #### Possible oral answer
 
 > "I first check the drop is real, with distinct users and a comparison with the same weekday. It is, and it comes only from Android. No external cause: it would hit every platform. Segmenting by version, I see only 5.0 loses users, at the login step. The hypothesis, a login link that opens the browser, is checked in ten minutes. I halt the rollout, we fix it, we help blocked users, and I add an alert per version."
+
+<div class="exec-run" data-exercise="product-manager/02-active-users-drop"></div>
 
 **Read next**: [Investigating a metric drop](../../knowledge/product-management.md#investigating-a-metric-drop), [Funnel and activation](../../knowledge/product-management.md#funnel-and-activation), [Progressive deployment](../../knowledge/livraison.md#progressive-deployment), [Deciding with data](../../knowledge/donnees-decision.md#deciding-with-data)
 
@@ -422,31 +383,8 @@ WHERE created_at >= DATE '2026-11-02';
 
 Good: the share of users who create a list then cook the recipe within 7 days.
 
-``` { .sql .ex-good title="Recommended" }
--- Good: one row per user and recipe, at the first list created
-WITH lists AS (
-    SELECT user_id, recipe_id, MIN(created_at) AS list_at
-    FROM shopping_lists
-    WHERE created_at >= DATE '2026-11-02'
-      AND created_at < DATE '2026-11-30'
-    GROUP BY user_id, recipe_id
-),
--- Good: the listed recipe is cooked within the next 7 days
-cooked AS (
-    SELECT DISTINCT l.user_id
-    FROM lists AS l
-    JOIN recipe_cooked AS c
-      ON c.user_id = l.user_id
-     AND c.recipe_id = l.recipe_id
-     AND c.cooked_at BETWEEN l.list_at AND l.list_at + INTERVAL '7 days'
-)
--- Good: a rate, with its denominator visible
-SELECT
-    COUNT(DISTINCT l.user_id) AS users_with_list,
-    COUNT(DISTINCT c.user_id) AS users_who_cooked,
-    ROUND(100.0 * COUNT(DISTINCT c.user_id) / COUNT(DISTINCT l.user_id), 1) AS list_to_cook_pct
-FROM lists AS l
-LEFT JOIN cooked AS c ON c.user_id = l.user_id;
+``` { .sql .ex-good title="Recommended · list_to_cook_rate.sql" }
+--8<-- "product-manager/04-success-metric/en/list_to_cook_rate.sql"
 ```
 
 #### 2. The metrics table
@@ -495,6 +433,8 @@ If               adoption under 5%: the feature is removed, the lesson written d
 
 > "I do not count lists created: that always goes up. I measure the target behaviour, a list followed by a recipe cooked within the week, and the team's outcome, new sign-ups' second dish. I add a guardrail, recipe session duration, in case the button makes people leave. I write the tracking plan before development, the target, the reading date and the decision I will take in each case, with a control group thanks to the flag."
 
+<div class="exec-run" data-exercise="product-manager/04-success-metric"></div>
+
 **Read next**: [HEART](../../knowledge/product-management.md#heart), [Guardrail metrics](../../knowledge/product-management.md#guardrail-metrics), [Outcomes over outputs](../../knowledge/product-management.md#outcomes-over-outputs), [Definition of done](../../knowledge/product-management.md#definition-of-done), [Avoiding the Goodhart trap](../../knowledge/culture-entreprise.md#avoiding-the-goodhart-trap)
 
 ## Exercise 5. Read the result of an A/B test
@@ -537,58 +477,13 @@ if rate_b > rate_a:
 #### 2. Read in order: split, effect per week, guardrail
 
 ``` { .python .ex-good title="Recommended · ab_read.py" }
-"""Read an A/B test result: sample ratio, confidence interval per week, guardrail."""
-
-from math import sqrt
-from statistics import NormalDist
-
-Z_95 = NormalDist().inv_cdf(0.975)
-GUARDRAIL_MAX_INCREASE = 0.005
-
-
-# Good: the sample ratio is checked before reading the effect
-def srm_p_value(n_a: int, n_b: int, expected_share_a: float = 0.5) -> float:
-    """Return the p-value of a chi-squared test (1 degree of freedom) on the group sizes."""
-    total = n_a + n_b
-    expected_a = total * expected_share_a
-    z = (n_a - expected_a) / sqrt(total * expected_share_a * (1 - expected_share_a))
-    return 2 * (1 - NormalDist().cdf(abs(z)))
-
-
-# Good: a difference with its 95% interval, not a percentage alone
-def diff_with_ci(n_a: int, x_a: int, n_b: int, x_b: int) -> tuple[float, float, float]:
-    """Return the difference B minus A in points, with its 95% confidence interval."""
-    p_a, p_b = x_a / n_a, x_b / n_b
-    se = sqrt(p_a * (1 - p_a) / n_a + p_b * (1 - p_b) / n_b)
-    diff = p_b - p_a
-    return 100 * diff, 100 * (diff - Z_95 * se), 100 * (diff + Z_95 * se)
-
-
-# Good: each week is read separately, to spot a novelty effect
-def report() -> None:
-    """Print the checks in the order they must be read."""
-    n_a, n_b = 20_000, 20_150
-    print(f"split: p = {srm_p_value(n_a, n_b):.2f}")
-    weeks = {"week 1": (3_980, 4_513), "week 2": (4_020, 4_191)}
-    for label, (x_a, x_b) in weeks.items():
-        diff, low, high = diff_with_ci(n_a, x_a, n_b, x_b)
-        print(f"{label}: {diff:+.2f} points, interval {low:+.2f} to {high:+.2f}")
-    diff, low, high = diff_with_ci(n_a, 600, n_b, 665)
-    ok = high / 100 <= GUARDRAIL_MAX_INCREASE
-    print(f"notifications guardrail: {diff:+.2f} points, upper bound {high:+.2f}, ok={ok}")
-
-
-if __name__ == "__main__":
-    report()
+--8<-- "product-manager/05-ab-test-read/en/ab_read.py"
 ```
 
 Script output:
 
-``` { .text .ex-illus title="Illustration" }
-split: p = 0.45
-week 1: +2.50 points, interval +1.70 to +3.30
-week 2: +0.70 points, interval -0.09 to +1.49
-notifications guardrail: +0.30 points, upper bound +0.64, ok=False
+``` { .text .ex-ref title="Reference · output of python ab_read.py" }
+--8<-- "product-manager/05-ab-test-read/en/output.txt"
 ```
 
 [Take with caution: intervals computed with the normal approximation for two proportions; an experimentation tool may give slightly different values.]
@@ -620,6 +515,8 @@ The tool's "+8% significant" is true for the average, but it hides what matters:
 #### Possible oral answer
 
 > "I first check the split: 20,000 against 20,150, compatible with chance. Then I read the difference week by week, with its interval: +2.5 points the first week, +0.7 the second with an interval that contains zero. On regular users, that is the signature of a novelty effect. The guardrail is not safe yet either. I extend by two weeks before deciding, and I keep a small holdout group if we roll out."
+
+<div class="exec-run" data-exercise="product-manager/05-ab-test-read"></div>
 
 **Read next**: [Experimenting with an A/B test](../../knowledge/product-management.md#experimenting-with-an-ab-test), [A/B testing](../../knowledge/donnees-decision.md#ab-testing), [Guardrail metrics](../../knowledge/product-management.md#guardrail-metrics)
 

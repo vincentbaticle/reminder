@@ -1,0 +1,8 @@
+catégorie                        tickets  heures  médiane min  rouverts
+accès à une application                7       2           20       14%
+arrivée d'un salarié                   1       2          125      100%
+Wi-Fi et réseau                        2       1           28       50%
+réinitialisation de mot de passe       8       0            3        0%
+non classé                             1       0           15        0%
+réinitialisation de MFA                2       0            7        0%
+lignes ignorées : 1

@@ -1,0 +1,15 @@
+# Good: the same package analyzed, with external packages
+[tool.importlinter]
+root_package = "orders"
+include_external_packages = true
+
+# Good: existing violations listed, the list only shrinks
+[[tool.importlinter.contracts]]
+name = "The domain depends on no technology"
+type = "forbidden"
+source_modules = ["orders.domain", "orders.application"]
+forbidden_modules = ["orders.infrastructure", "sqlalchemy"]
+ignore_imports = [
+    "orders.domain.invoice -> orders.infrastructure.pdf",
+    "orders.application.export -> sqlalchemy",
+]

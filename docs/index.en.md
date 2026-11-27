@@ -93,7 +93,7 @@ hide:
 
     Map of scales (code, application, system, infrastructure, enterprise), architecture styles, hexagonal architecture (when, why, how), information system urbanization and TOGAF, DDD, CAP and PACELC, replication and quorum, sagas, CQRS, resilience (retry, circuit breaker), high availability, RTO and RPO, capacity estimation, C4 and fitness functions, company tech radar.
 
-    *:material-calendar-check: Updated on 2026-11-26*
+    *:material-calendar-check: Updated on 2026-11-27*
 
     [:octicons-arrow-right-24: Open](knowledge/architecture.md)
 
@@ -520,6 +520,16 @@ For each role, the questions asked with an answer outline and links to the Knowl
 ## Miscellaneous
 
 <div class="grid cards group-misc" markdown>
+
+-   :material-play-circle-outline:{ .lg .middle } **My executions**
+
+    ---
+
+    Run the code of the interview exercises: in the browser with Pyodide, without installing anything, or locally after a clone, with Docker for those that need a real service.
+
+    *:material-calendar-check: Updated on 2026-11-27*
+
+    [:octicons-arrow-right-24: Open](my-executions/index.md)
 
 -   :material-translate:{ .lg .middle } **Common expressions (multilingual)**
 

@@ -1,0 +1,10 @@
+title.fr = "Repérer les défauts de conception d'une classe et la refactorer"
+title.en = "Spot the design flaws of a class and refactor it"
+page = "entretiens/software-engineer/exercices"
+anchor.fr = "exercice-11-reperer-les-defauts-de-conception-dune-classe-et-la-refactorer"
+anchor.en = "exercise-11-spot-the-design-flaws-of-a-class-and-refactor-it"
+runtime = "browser"
+packages = ["sqlite3"]
+
+[[steps]]
+run = "pytest"

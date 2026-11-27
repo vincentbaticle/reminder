@@ -107,11 +107,17 @@ Personal cheat sheets published as a MkDocs Material site, in French (default) a
 
 ## Rule: interview pages
 
-- `docs/entretiens/<role>/` holds one folder per role (`staff-engineer`, `devx-engineer`, `qa-engineer`, `software-engineer`, `software-architect`, `workplace-engineer`, `product-manager`, `data-analyst`) with `questions.md` (pivot page) and `exercices.md` (live exercises with worked answers), each with its `.en.md`. Nav group `Entretiens` (English `Interviews`), home group `### Entretiens` / `### Interviews`, README group `## Entretiens`.
+- `docs/entretiens/<role>/` holds one folder per role (`staff-engineer`, `devx-engineer`, `qa-engineer`, `software-engineer`, `software-architect`, `workplace-engineer`, `product-manager`, `data-analyst`, `ai-engineer`) with `questions.md` (pivot page) and `exercices.md` (live exercises with worked answers), each with its `.en.md`. Nav group `Entretiens` (English `Interviews`), home group `### Entretiens` / `### Interviews`, README group `## Entretiens`.
 - The pivot page `questions.md` lists, theme by theme, the questions asked for the role (quoted as the interviewer says them), each with a short first-person answer outline (3 to 6 lines) and links to the Knowledge sections that hold the full answer. It gathers the questions of the `## Ce qu'on demande en entretien` sections of every Knowledge page relevant to the role. A notion an answer needs but no Knowledge page explains is added to the right Knowledge page, not written at length in the pivot page.
 - The exercise page `exercices.md` keeps each exercise complete (statement, questions to ask, worked answer, code, oral phrasing), and links each notion to its Knowledge section.
 - Both pages keep the disclaimer, the audience box, hover terms, the code block kinds and verdict comments, `## Mesurer le succès` and `## Pièges à éviter`. They skip scale badges, status pills, maturity boxes and the `## Ce qu'on demande en entretien` section (the whole page is about that). Questions quoted from the interviewer may say "tu"; everything else stays in the first person.
 - Links from these pages to Knowledge use relative paths: `../../knowledge/qualite.md#anchor`. Each Knowledge page whose interview section matches a role links back to that role's pivot page.
+
+## Rule: runnable exercises (My executions)
+
+- The code of an interview exercise lives in `docs/my-executions/<role>/<NN-slug>/` with an `exercise.toml` manifest and `fr/` and `en/` folders (same code, comments in the page's language), plus its tests. The exercise page includes each file with `--8<-- "<role>/<NN-slug>/<lang>/<file>"` inside the code fence (pymdownx.snippets, base path `docs/my-executions`), never a copy, and places `<div class="exec-run" data-exercise="<role>/<NN-slug>"></div>` before the exercise's "À relire" / "Read next" line.
+- `runtime = "browser"` when it runs in Pyodide 0.27.7 (Python 3.12, stdlib with sqlite3, pytest, pydantic, duckdb, pandas, numpy, pyyaml, pinned in `requirements-executions.txt` to the same versions): no network, no subprocess. SQL runs on DuckDB (or SQLite for SQLite dialects such as osquery). Dotfiles are copied to the site by the hook. Docker stacks: unique top-level `name:` and no new network (`network_mode: bridge`/`none`/`service:db`). `runtime = "docker"` with `requires` and a self-contained `compose.yaml` only when a real service or another language is needed; the pages and the catalog then tell the reader to clone and run locally.
+- `mise run executions` (or `-- <filter> --lang fr --runtime docker`) runs them; the CI job `executions` must pass before the site is published. The `tools/mkdocs_hook.py` hook writes `my-executions/catalog.json` read by `docs/javascripts/executions.js`.
 
 ## Rule: typography
 

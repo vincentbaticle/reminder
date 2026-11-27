@@ -1,0 +1,23 @@
+title.fr = "Rendre un Dockerfile rapide à reconstruire"
+title.en = "Make a Dockerfile quick to rebuild"
+page = "entretiens/devx-engineer/exercices"
+anchor.fr = "exercice-2-rendre-un-dockerfile-rapide-a-reconstruire"
+anchor.en = "exercise-2-make-a-dockerfile-quick-to-rebuild"
+runtime = "docker"
+requires = "Docker build"
+packages = []
+
+[[steps]]
+run = "docker compose build"
+
+[[steps]]
+run = "docker compose up -d --wait api"
+
+[[steps]]
+run = "docker compose run --rm dev-tests"
+
+[[steps]]
+run = "sh check_image.sh"
+
+[[steps]]
+run = "docker compose down -v"

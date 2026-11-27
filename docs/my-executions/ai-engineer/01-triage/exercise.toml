@@ -1,0 +1,10 @@
+title.fr = "Valider la sortie d'un modèle de triage"
+title.en = "Validate the output of a triage model"
+page = "entretiens/ai-engineer/exercices"
+anchor.fr = "exercice-1-valider-la-sortie-dun-modele-de-triage"
+anchor.en = "exercise-1-validate-the-output-of-a-triage-model"
+runtime = "browser"
+packages = ["pydantic"]
+
+[[steps]]
+run = "pytest"

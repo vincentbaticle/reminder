@@ -1,0 +1,24 @@
+# Exemple : la cible prod servie avec un contrôle de santé, la cible dev qui lance les tests sur le code monté
+name: devx-engineer-02-dockerfile-fr
+services:
+  api:
+    build:
+      context: .
+      target: prod
+    network_mode: bridge
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+  dev-tests:
+    build:
+      context: .
+      target: dev
+    network_mode: bridge
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./src:/app/src:ro
+      - ./tests:/app/tests:ro
+    command: ["uv", "run", "--frozen", "pytest", "-q", "-p", "no:cacheprovider"]

@@ -75,6 +75,7 @@ Pour chaque métier, les questions avec une piste de réponse et des liens vers 
 ## Divers
 
 - [Expressions courantes (multilingue)](docs/knowledge/expressions.md) : expressions françaises courantes et leur équivalent anglais (page bilingue unique)
+- [Mes exécutions](docs/my-executions/index.md) : lancer le code des exercices d'entretien dans le navigateur (Pyodide) ou en local, avec Docker pour ceux qui ont besoin d'un vrai service
 - [Veille technique par métier](docs/knowledge/veille.md) : pourquoi, quand et comment faire sa veille, sources pour architecte, DevX, QA, développeur, workplace, product manager et data analyst
 
 ## Lancer le site en local
@@ -105,6 +106,7 @@ Les fois suivantes : `git pull` puis `mise run serve`.
 | lire le site en local                              | `mise run serve`   |
 | vérifier qu'aucun lien n'est cassé                 | `mise run build`   |
 | réinstaller les dépendances                        | `mise run install` |
+| lancer les exercices (Docker pour certains)        | `mise run executions` |
 
 ### Ajouter ou modifier une page
 

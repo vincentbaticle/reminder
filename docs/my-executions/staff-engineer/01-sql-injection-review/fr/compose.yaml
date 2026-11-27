@@ -1,0 +1,9 @@
+# Exemple : PHP 8.3 et PHPUnit, sans réseau, sur les fichiers de l'exercice en lecture seule
+name: staff-engineer-01-fr
+services:
+  tests:
+    build: .
+    network_mode: none
+    volumes:
+      - ./:/exercise:ro
+    command: ["/deps/vendor/bin/phpunit", "--do-not-cache-result", "GetUserTest.php"]

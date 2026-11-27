@@ -1,0 +1,44 @@
+stages:
+  - validate
+  - test
+  - package
+
+# Bien : annuler les pipelines dépassés, cacher les dépendances selon le lockfile
+default:
+  interruptible: true
+  cache:
+    key:
+      files: [composer.lock]
+    paths: [vendor/]
+
+# Bien : le contrôle le plus rapide d'abord
+lint:
+  stage: validate
+  script:
+    - composer validate --strict
+    - vendor/bin/phpcs
+
+# Bien : démarre dès que lint a fini, grâce à needs
+unit_tests:
+  stage: test
+  needs: [lint]
+  script:
+    - vendor/bin/phpunit --testsuite unit
+
+# Bien : ne tourne que si la MR touche le code ou les dépendances
+integration_tests:
+  stage: test
+  needs: [lint]
+  rules:
+    - changes:
+        - src/**/*
+        - tests/integration/**/*
+        - composer.lock
+  script:
+    - vendor/bin/phpunit --testsuite integration
+
+# Exemple : l'image n'est construite qu'après les tests
+build:
+  stage: package
+  script:
+    - docker build -t app:$CI_COMMIT_SHA .

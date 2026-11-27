@@ -1,0 +1,7 @@
+# Bien : rien de local ni d'inutile dans le contexte de construction
+.git
+.venv
+.uv-cache
+__pycache__
+tests
+*.md

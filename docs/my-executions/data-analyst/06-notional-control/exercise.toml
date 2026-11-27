@@ -1,0 +1,10 @@
+title.fr = "Concevoir et recetter un nouveau contrôle"
+title.en = "Designing and acceptance testing a new check"
+page = "entretiens/data-analyst/exercices"
+anchor.fr = "exercice-6-concevoir-et-recetter-un-nouveau-controle"
+anchor.en = "exercise-6-designing-and-acceptance-testing-a-new-check"
+runtime = "browser"
+packages = ["duckdb"]
+
+[[steps]]
+run = "pytest"

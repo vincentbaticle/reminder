@@ -1,0 +1,3 @@
+per request, no cache: 0.0255 $
+per month, no cache:   15,300 $
+per month, 90% cache:  6,822 $

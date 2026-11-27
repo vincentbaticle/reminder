@@ -1,0 +1,10 @@
+title.fr = "Tester le code qui lit une revue de code générée"
+title.en = "Test the code that reads a generated code review"
+page = "entretiens/ai-engineer/exercices"
+anchor.fr = "exercice-2-tester-le-code-qui-lit-une-revue-de-code-generee"
+anchor.en = "exercise-2-test-the-code-that-reads-a-generated-code-review"
+runtime = "browser"
+packages = []
+
+[[steps]]
+run = "pytest"

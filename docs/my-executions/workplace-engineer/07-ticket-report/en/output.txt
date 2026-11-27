@@ -1,0 +1,8 @@
+category                         tickets   hours   median min  reopened
+application access                     7       2           20       14%
+employee onboarding                    1       2          125      100%
+Wi-Fi and network                      2       1           28       50%
+password reset                         8       0            3        0%
+uncategorized                          1       0           15        0%
+MFA reset                              2       0            7        0%
+skipped rows: 1

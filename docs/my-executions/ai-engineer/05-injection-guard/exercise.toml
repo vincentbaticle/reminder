@@ -1,0 +1,10 @@
+title.fr = "Protéger un agent de support contre l'injection de prompt"
+title.en = "Protect a support agent against prompt injection"
+page = "entretiens/ai-engineer/exercices"
+anchor.fr = "exercice-5-proteger-un-agent-de-support-contre-linjection-de-prompt"
+anchor.en = "exercise-5-protect-a-support-agent-against-prompt-injection"
+runtime = "browser"
+packages = []
+
+[[steps]]
+run = "pytest"

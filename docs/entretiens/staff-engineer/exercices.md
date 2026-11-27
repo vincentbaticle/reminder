@@ -76,27 +76,8 @@ préfère) :
 
 #### Proposition corrigée
 
-``` { .php .ex-good title="Recommandé" }
-<?php
-
-declare(strict_types=1);
-
-// Bien : requête préparée, typage strict, contrat de retour explicite
-function getUser(PDO $db, int $id): ?array
-{
-    if ($id <= 0) {
-        throw new InvalidArgumentException('User ID must be positive.');
-    }
-
-    $statement = $db->prepare(
-        'SELECT id, email, display_name FROM users WHERE id = :id'
-    );
-    $statement->execute(['id' => $id]);
-
-    $user = $statement->fetch(PDO::FETCH_ASSOC);
-
-    return $user === false ? null : $user;
-}
+``` { .php .ex-good title="Recommandé · get_user.php" }
+--8<-- "staff-engineer/01-sql-injection-review/fr/get_user.php"
 ```
 
 Cette version suppose que le contrat retenu est : identifiant positif,
@@ -105,9 +86,11 @@ de données. Une autre convention peut être acceptable si elle est
 cohérente dans l'application.
 
 La ligne `declare(strict_types=1);` est indispensable : sans elle, le
-type `int $id` ne protège pas complètement. PHP convertit une chaîne
-comme `"1 OR 1=1"` en `1` (avec un simple avertissement) au lieu de la
-refuser. Avec elle, PHP lève une `TypeError`. Ce mode s'applique aux
+type `int $id` ne protège pas complètement. Depuis PHP 8, une chaîne
+comme `"1 OR 1=1"` est déjà refusée, mais PHP accepte encore `" 1"` ou
+`"1.0"`, et convertit `"1.5"` en `1` (avec un simple avertissement de
+dépréciation) au lieu de la refuser. Avec elle, toute chaîne déclenche
+une `TypeError`. Ce mode s'applique aux
 appels écrits dans le fichier qui le déclare : il doit donc aussi figurer
 dans les fichiers qui appellent `getUser`. Le plus simple est d'en faire
 une règle du projet, vérifiée automatiquement.
@@ -116,33 +99,8 @@ Version Python équivalente. Les annotations de type Python ne sont pas
 vérifiées à l'exécution : le contrôle `isinstance` joue le rôle de
 `strict_types`, et mypy signale l'erreur avant même l'exécution.
 
-``` { .python .ex-good title="Recommandé · version Python" }
-import sqlite3
-from typing import TypedDict
-
-
-# Exemple : le type renvoyé, une ligne de la table users
-class User(TypedDict):
-    id: int
-    email: str
-    display_name: str
-
-
-# Bien : type vérifié à l'exécution, requête paramétrée, None si absent
-def get_user(db: sqlite3.Connection, user_id: int) -> User | None:
-    if not isinstance(user_id, int):
-        raise TypeError("User ID must be an int.")
-    if user_id <= 0:
-        raise ValueError("User ID must be positive.")
-
-    row = db.execute(
-        "SELECT id, email, display_name FROM users WHERE id = :id",
-        {"id": user_id},
-    ).fetchone()
-
-    if row is None:
-        return None
-    return User(id=row[0], email=row[1], display_name=row[2])
+``` { .python .ex-good title="Recommandé · version Python · users.py" }
+--8<-- "staff-engineer/01-sql-injection-review/fr/users.py"
 ```
 
 #### Tests à prévoir
@@ -155,26 +113,12 @@ def get_user(db: sqlite3.Connection, user_id: int) -> User | None:
 5.  Une erreur de base de données remonte selon la convention d'erreur
     du projet.
 
-Exemples de <span class="term" data-term="integration-test">tests d'intégration</span> (le schéma de test et la configuration
-PDO sont à adapter au projet ; le fichier de test déclare lui aussi
-`strict_types`) :
+Exemples de <span class="term" data-term="integration-test">tests d'intégration</span>, ici sur une base SQLite en mémoire (le
+schéma de test et la configuration PDO sont à adapter au projet ; le
+fichier de test déclare lui aussi `strict_types`) :
 
-``` { .php .ex-good title="Recommandé · tests d'intégration" }
-// Bien : un utilisateur absent donne null
-public function testReturnsNullWhenUserDoesNotExist(): void
-{
-    $user = getUser($this->pdo, 999999);
-
-    self::assertNull($user);
-}
-
-// Bien : une chaîne hostile est refusée avant la requête
-public function testRejectsHostileStringId(): void
-{
-    $this->expectException(TypeError::class);
-
-    getUser($this->pdo, '1 OR 1=1');
-}
+``` { .php .ex-good title="Recommandé · tests d'intégration · GetUserTest.php" }
+--8<-- "staff-engineer/01-sql-injection-review/fr/GetUserTest.php"
 ```
 
 #### Ce qu'un Staff Engineer doit ajouter
@@ -198,6 +142,8 @@ public function testRejectsHostileStringId(): void
 > Ensuite, je cherche le même motif dans tous les dépôts. S'il revient,
 > j'ajoute une règle d'analyse automatique qui le bloque dans les
 > nouvelles MR, plutôt qu'une simple consigne dans la documentation. »
+
+<div class="exec-run" data-exercise="staff-engineer/01-sql-injection-review"></div>
 
 **À relire** : [SQL : Sécurité : l'injection SQL](../../knowledge/sql.md#securite-linjection-sql), [Qualité : Règles de code qui évitent des défauts](../../knowledge/qualite.md#regles-de-code-qui-evitent-des-defauts), [Qualité : Revue de code](../../knowledge/qualite.md#revue-de-code), [Livraison : Contrôles automatiques avant la fusion](../../knowledge/livraison.md#controles-automatiques-avant-la-fusion)
 
@@ -278,38 +224,12 @@ création complète en parcours.
 
 #### 4. Exemple de test unitaire du calcul
 
-``` { .php .ex-good title="Recommandé · calcul du total" }
-// Bien : montants en centimes entiers, entrées invalides refusées
-final class OrderTotal
-{
-    public static function calculate(array $items): int
-    {
-        $total = 0;
-
-        foreach ($items as $item) {
-            if ($item['quantity'] <= 0 || $item['unit_price_cents'] < 0) {
-                throw new InvalidArgumentException('Invalid order item.');
-            }
-
-            $total += $item['quantity'] * $item['unit_price_cents'];
-        }
-
-        return $total;
-    }
-}
+``` { .php .ex-good title="Recommandé · calcul du total · OrderTotal.php" }
+--8<-- "staff-engineer/02-order-total-unit-test/fr/OrderTotal.php"
 ```
 
-``` { .php .ex-good title="Recommandé · test unitaire" }
-// Bien : un test rapide, sans base ni réseau, sur la règle de calcul
-public function testCalculatesTotalInCents(): void
-{
-    $total = OrderTotal::calculate([
-        ['quantity' => 2, 'unit_price_cents' => 1250],
-        ['quantity' => 1, 'unit_price_cents' => 500],
-    ]);
-
-    self::assertSame(3000, $total);
-}
+``` { .php .ex-good title="Recommandé · test unitaire · OrderTotalTest.php" }
+--8<-- "staff-engineer/02-order-total-unit-test/fr/OrderTotalTest.php"
 ```
 
 Les montants sont stockés en unités monétaires mineures (centimes ici)
@@ -359,6 +279,8 @@ ligne exécutée ne garantit pas une assertion pertinente.
 > mesurerais leur valeur, leur fragilité et leur coût, puis je
 > déplacerais les scénarios vers des tests plus ciblés quand c'est
 > possible. »
+
+<div class="exec-run" data-exercise="staff-engineer/02-order-total-unit-test"></div>
 
 **À relire** : [Concevoir les tests : Test basé sur les risques](../../knowledge/conception-tests.md#test-base-sur-les-risques), [Qualité : Choisir le bon niveau de test](../../knowledge/qualite.md#choisir-le-bon-niveau-de-test), [Qualité : Tests d'intégration avec Testcontainers](../../knowledge/qualite.md#tests-dintegration-avec-testcontainers), [Qualité : Stratégie face à un test instable](../../knowledge/qualite.md#strategie-face-a-un-test-instable), [Qualité : L'argent en centimes entiers](../../knowledge/qualite.md#largent-en-centimes-entiers), [Qualité : Simuler un tiers en erreur ou lent](../../knowledge/qualite.md#simuler-un-tiers-en-erreur-ou-lent)
 
@@ -410,50 +332,7 @@ Collecter sur une période représentative :
 Exemple conceptuel de `.gitlab-ci.yml` :
 
 ``` { .yaml .ex-good title="Recommandé · .gitlab-ci.yml (illustratif)" }
-stages:
-  - validate
-  - test
-  - package
-
-# Bien : annuler les pipelines dépassés, cacher les dépendances selon le lockfile
-default:
-  interruptible: true
-  cache:
-    key:
-      files: [composer.lock]
-    paths: [vendor/]
-
-# Bien : le contrôle le plus rapide d'abord
-lint:
-  stage: validate
-  script:
-    - composer validate --strict
-    - vendor/bin/phpcs
-
-# Bien : démarre dès que lint a fini, grâce à needs
-unit_tests:
-  stage: test
-  needs: [lint]
-  script:
-    - vendor/bin/phpunit --testsuite unit
-
-# Bien : ne tourne que si la MR touche le code ou les dépendances
-integration_tests:
-  stage: test
-  needs: [lint]
-  rules:
-    - changes:
-        - src/**/*
-        - tests/integration/**/*
-        - composer.lock
-  script:
-    - vendor/bin/phpunit --testsuite integration
-
-# Exemple : l'image n'est construite qu'après les tests
-build:
-  stage: package
-  script:
-    - docker build -t app:$CI_COMMIT_SHA .
+--8<-- "staff-engineer/03-fast-ci-pipeline/fr/.gitlab-ci.yml"
 ```
 
 Les jobs d'un même <span class="term" data-term="ci-stage">stage</span> peuvent s'exécuter en parallèle si les runners
@@ -515,6 +394,8 @@ correspondre au dépôt réel.
 > dépendances en cache et ne pas relancer les tests d'un module non
 > modifié. Le succès se mesure à la fois par le délai de feedback et par
 > l'absence de dégradation de la qualité. »
+
+<div class="exec-run" data-exercise="staff-engineer/03-fast-ci-pipeline"></div>
 
 **À relire** : [DevX : Une CI rapide et fiable](../../knowledge/devx.md#une-ci-rapide-et-fiable), [Qualité : CI et livraison](../../knowledge/qualite.md#ci-et-livraison), [Qualité : Paralléliser sans casser](../../knowledge/qualite.md#paralleliser-sans-casser)
 
@@ -672,91 +553,8 @@ requête le voie et reçoive `409` avec `Retry-After`.
 Même logique en Python avec `sqlite3` (la table et la fonction
 `create_order` sont à adapter au projet) :
 
-``` { .python .ex-good title="Recommandé · version Python" }
-import hashlib
-import json
-import sqlite3
-from collections.abc import Callable
-from typing import Any
-
-RETRY_AFTER_SECONDS = 2
-
-JsonDict = dict[str, Any]
-Response = tuple[int, dict[str, str], JsonDict]
-CreateOrder = Callable[[sqlite3.Connection, JsonDict], JsonDict]
-
-
-# Bien : même empreinte pour deux JSON équivalents, quel que soit l'ordre des clés
-def fingerprint(request: JsonDict) -> str:
-    canonical = json.dumps(request, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(canonical.encode()).hexdigest()
-
-
-# Bien : la clé est réservée avant la création, et libérée si la création échoue
-def handle_create_order(
-    db: sqlite3.Connection,
-    customer_id: int,
-    key: str,
-    request: JsonDict,
-    create_order: CreateOrder,
-) -> Response:
-    request_hash = fingerprint(request)
-
-    try:
-        with db:
-            db.execute(
-                "INSERT INTO idempotency_records"
-                " (customer_id, idempotency_key, fingerprint, status, expires_at)"
-                " VALUES (?, ?, ?, 'processing', datetime('now', '+24 hours'))",
-                (customer_id, key, request_hash),
-            )
-    except sqlite3.IntegrityError:
-        return replay(db, customer_id, key, request_hash)
-
-    try:
-        with db:
-            order = create_order(db, request)
-            db.execute(
-                "UPDATE idempotency_records"
-                " SET status = 'completed', response = ?"
-                " WHERE customer_id = ? AND idempotency_key = ?",
-                (json.dumps(order), customer_id, key),
-            )
-    except Exception:
-        with db:
-            db.execute(
-                "DELETE FROM idempotency_records"
-                " WHERE customer_id = ? AND idempotency_key = ?",
-                (customer_id, key),
-            )
-        raise
-
-    return 201, {}, order
-
-
-# Bien : rejouer la réponse enregistrée, ou demander de réessayer plus tard
-def replay(
-    db: sqlite3.Connection, customer_id: int, key: str, request_hash: str
-) -> Response:
-    retry_later: Response = (
-        409,
-        {"Retry-After": str(RETRY_AFTER_SECONDS)},
-        {"error": "Request in progress."},
-    )
-    row = db.execute(
-        "SELECT fingerprint, status, response FROM idempotency_records"
-        " WHERE customer_id = ? AND idempotency_key = ?",
-        (customer_id, key),
-    ).fetchone()
-
-    if row is None:
-        return retry_later
-    stored_hash, status, response = row
-    if stored_hash != request_hash:
-        return 409, {}, {"error": "Key reused with another payload."}
-    if status == "completed":
-        return 201, {}, json.loads(response)
-    return retry_later
+``` { .python .ex-good title="Recommandé · version Python · idempotency.py" }
+--8<-- "staff-engineer/04-idempotent-order-creation/fr/idempotency.py"
 ```
 
 #### Point d'architecture important
@@ -793,6 +591,8 @@ selon le contexte.
 > que la première requête est en cours, et les clés expirent au bout de
 > 24 heures. Je traite ensuite séparément les effets externes comme le
 > paiement. »
+
+<div class="exec-run" data-exercise="staff-engineer/04-idempotent-order-creation"></div>
 
 **À relire** : [API : Les méthodes HTTP](../../knowledge/api-rest-async.md#les-methodes-http), [Architecture : Idempotence](../../knowledge/architecture.md#idempotence), [SQL : Écritures concurrentes](../../knowledge/sql.md#ecritures-concurrentes), [Architecture : Outbox](../../knowledge/architecture.md#outbox), [Architecture : Saga orchestrée ou chorégraphiée](../../knowledge/architecture.md#saga-orchestree-ou-choregraphiee), [SQL : Les contraintes : la base garde les règles](../../knowledge/sql.md#les-contraintes-la-base-garde-les-regles)
 
@@ -1208,13 +1008,8 @@ restent acceptables.
 
 Une page qui liste les commandes est lente. La requête ressemble à ceci :
 
-``` { .sql .ex-illus title="Illustration · la requête de la page lente" }
--- Exemple : les 50 dernières commandes d'un client
-SELECT id, customer_id, created_at, status
-FROM orders
-WHERE customer_id = 123
-ORDER BY created_at DESC
-LIMIT 50;
+``` { .sql .ex-illus title="Illustration · la requête de la page lente · slow_query.sql" }
+--8<-- "staff-engineer/09-sql-keyset-pagination/fr/slow_query.sql"
 ```
 
 « Quelle est ta démarche ? »
@@ -1255,10 +1050,8 @@ autres requêtes.
 
 Exemple :
 
-``` { .sql .ex-good title="Recommandé · index composite" }
--- Bien : le filtre et le tri sont servis par le même index
-CREATE INDEX idx_orders_customer_created
-ON orders (customer_id, created_at);
+``` { .sql .ex-good title="Recommandé · index composite · composite_index.sql" }
+--8<-- "staff-engineer/09-sql-keyset-pagination/fr/composite_index.sql"
 ```
 
 Sous MySQL, `EXPLAIN` le montre : avant, la colonne `Extra` affiche
@@ -1288,21 +1081,12 @@ doit pas être ajouté sans validation.
 Ce que coûte un `OFFSET` profond, comparé à la pagination par clé
 (*keyset*, la forme la plus courante de pagination par curseur) :
 
-``` { .sql .ex-bad title="À éviter · OFFSET profond" }
--- À éviter : la base lit 100 050 entrées d'index pour en garder 50
-SELECT id, customer_id, created_at, status FROM orders
-WHERE customer_id = 123
-ORDER BY created_at DESC, id DESC
-LIMIT 50 OFFSET 100000;
+``` { .sql .ex-bad title="À éviter · OFFSET profond · offset_page.sql" }
+--8<-- "staff-engineer/09-sql-keyset-pagination/fr/offset_page.sql"
 ```
 
-``` { .sql .ex-good title="Recommandé · pagination par clé (keyset)" }
--- Bien : la base repart de la dernière ligne vue et lit 50 entrées
-SELECT id, customer_id, created_at, status FROM orders
-WHERE customer_id = 123
-  AND (created_at, id) < ('2026-03-14 10:22:05', 98431)
-ORDER BY created_at DESC, id DESC
-LIMIT 50;
+``` { .sql .ex-good title="Recommandé · pagination par clé (keyset) · keyset_page.sql" }
+--8<-- "staff-engineer/09-sql-keyset-pagination/fr/keyset_page.sql"
 ```
 
 La première requête lit 100 050 entrées d'index et en jette 100 000 :
@@ -1312,10 +1096,12 @@ curseur) : avec un index `(customer_id, created_at, id)`, la base saute
 directement au bon endroit et lit 50 entrées, quelle que soit la page.
 L'`id` départage deux commandes créées à la même seconde. Limite : on ne
 peut plus sauter directement à la page 2 000, seulement à la suivante.
-Sous MySQL, l'usage de l'index par la comparaison de tuples
-`(created_at, id) < (...)` dépend de la version (à vérifier avec
-`EXPLAIN`) ; la forme développée
-`created_at < ? OR (created_at = ? AND id < ?)` est la plus sûre.
+J'écris la condition sous sa forme développée,
+`created_at < ? OR (created_at = ? AND id < ?)`. La forme courte
+`(created_at, id) < (?, ?)` renvoie les mêmes lignes, mais sous
+MySQL 8.4, `EXPLAIN` montre que la base ne s'en sert pas pour réduire la
+plage lue dans l'index : elle relit les 100 050 entrées du client, comme
+l'`OFFSET`, et le gain disparaît.
 
 #### Réponse orale possible
 
@@ -1327,6 +1113,8 @@ Sous MySQL, l'usage de l'index par la comparaison de tuples
 > et avec des mesures. Si besoin, j'ajoute `status` pour obtenir un
 > index couvrant. Je vérifie ensuite le compromis lecture/écriture et le
 > comportement sur de gros volumes. »
+
+<div class="exec-run" data-exercise="staff-engineer/09-sql-keyset-pagination"></div>
 
 **À relire** : [SQL : Performances](../../knowledge/sql.md#performances), [SQL : EXPLAIN](../../knowledge/sql.md#explain), [SQL : Quand un index aide](../../knowledge/sql.md#quand-un-index-aide), [API : Pagination](../../knowledge/api-rest-async.md#pagination), [SQL : Le problème N+1](../../knowledge/sql.md#le-probleme-n1), [SQL : Index composite : l'ordre des colonnes et l'index couvrant](../../knowledge/sql.md#index-composite-lordre-des-colonnes-et-lindex-couvrant)
 
@@ -1462,20 +1250,20 @@ réseau entre les deux.
 Pour que cette frontière tienne dans le temps, la CI la vérifie
 automatiquement : Deptrac en PHP ou import-linter en Python échouent si
 un autre module appelle directement l'intérieur du module tarifs au lieu
-de passer par son interface. Avec import-linter, un contrat de quatre
-lignes dans `pyproject.toml` suffit :
+de passer par son interface. Avec import-linter, un contrat de
+quelques lignes dans `pyproject.toml` suffit :
 
 ``` { .toml .ex-good title="Recommandé · pyproject.toml" }
-# Bien : les autres modules ne passent que par l'interface app.pricing
-[[tool.importlinter.contracts]]
-name = "Personne n'importe l'intérieur du module tarifs"
-type = "forbidden"
-source_modules = ["app.orders", "app.billing"]
-forbidden_modules = ["app.pricing.internal"]
+--8<-- "staff-engineer/11-modular-monolith-boundary/fr/pyproject.toml"
 ```
 
 `lint-imports` échoue alors si `app.orders` importe
 `app.pricing.internal`, et la seule porte d'entrée reste `app.pricing`.
+La ligne `allow_indirect_imports` compte : sans elle, un contrat
+`forbidden` interdit aussi les chemins indirects. Or `app.orders`
+importe `app.pricing`, qui importe lui-même `app.pricing.internal` : la
+porte d'entrée officielle casserait le contrat et la CI échouerait sur
+du code correct.
 La version complète (couches, exceptions gelées, test de la règle) est
 dans [Architecture : Fitness functions](../../knowledge/architecture.md#fitness-functions).
 
@@ -1506,6 +1294,8 @@ en être pleinement responsable.
 > réellement nécessaire. Un microservice ajoute des coûts opérationnels
 > et des défaillances réseau ; je l'extrais si les bénéfices sont
 > concrets et si une équipe peut en être pleinement responsable. »
+
+<div class="exec-run" data-exercise="staff-engineer/11-modular-monolith-boundary"></div>
 
 **À relire** : [Architecture : Quel style choisir](../../knowledge/architecture.md#quel-style-choisir), [Architecture : Monolithe modulaire](../../knowledge/architecture.md#monolithe-modulaire), [Architecture : Fitness functions](../../knowledge/architecture.md#fitness-functions), [Architecture : Loi de Conway](../../knowledge/architecture.md#loi-de-conway)
 
@@ -1579,21 +1369,8 @@ bien moins cher qu'une mauvaise abstraction ».
 
 Avant : deux fonctions presque identiques, six lignes chacune.
 
-``` { .python .ex-illus title="Illustration · avant" }
-# Exemple : export des commandes, six lignes lisibles
-def export_orders_csv(orders):
-    lines = ["id;date;total"]
-    for order in orders:
-        lines.append(f"{order.id};{order.created_at:%Y-%m-%d};{order.total}")
-    return "\n".join(lines)
-
-
-# Exemple : export des factures, presque identique, acceptable à deux cas
-def export_invoices_csv(invoices):
-    lines = ["id;date;amount"]
-    for invoice in invoices:
-        lines.append(f"{invoice.id};{invoice.issued_at:%Y-%m-%d};{invoice.amount}")
-    return "\n".join(lines)
+``` { .python .ex-illus title="Illustration · avant · before.py" }
+--8<-- "staff-engineer/12-rule-of-three/fr/before.py"
 ```
 
 Proposition en revue : une classe générique à six paramètres, dont
@@ -1619,20 +1396,8 @@ proposée : garder les deux fonctions. Quand un troisième export arrive
 puis une ligne par élément, séparée par `;`) et on factorise seulement
 ça :
 
-``` { .python .ex-good title="Recommandé · factoriser au troisième cas" }
-# Bien : la seule partie vraiment commune, deux paramètres
-def to_csv(header, rows):
-    lines = [";".join(header)]
-    lines += [";".join(str(value) for value in row) for row in rows]
-    return "\n".join(lines)
-
-
-# Bien : chaque export garde ses colonnes lisibles
-def export_refunds_csv(refunds):
-    return to_csv(
-        ["id", "date", "amount"],
-        ([r.id, f"{r.refunded_at:%Y-%m-%d}", r.amount] for r in refunds),
-    )
+``` { .python .ex-good title="Recommandé · factoriser au troisième cas · exports.py" }
+--8<-- "staff-engineer/12-rule-of-three/fr/exports.py"
 ```
 
 La petite fonction `to_csv` a deux paramètres, chaque export garde son
@@ -1649,6 +1414,8 @@ jour où un export en aura réellement besoin.
 > simples et on factorise au troisième cas. Mon rôle est de faire
 > progresser le jugement technique de l'équipe, pas seulement de faire
 > accepter mon implémentation. »
+
+<div class="exec-run" data-exercise="staff-engineer/12-rule-of-three"></div>
 
 **À relire** : [Principes de conception : DRY, WET et AHA](../../knowledge/principes-conception.md#dry-wet-et-aha), [Principes de conception : YAGNI et règle de trois](../../knowledge/principes-conception.md#yagni-et-regle-de-trois), [Qualité : Prouver chaque remarque](../../knowledge/qualite.md#prouver-chaque-remarque)
 

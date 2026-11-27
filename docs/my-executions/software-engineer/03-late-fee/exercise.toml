@@ -1,0 +1,10 @@
+title.fr = "Écrire une fonction pure en TDD"
+title.en = "Write a pure function with TDD"
+page = "entretiens/software-engineer/exercices"
+anchor.fr = "exercice-3-ecrire-une-fonction-pure-en-tdd"
+anchor.en = "exercise-3-write-a-pure-function-with-tdd"
+runtime = "browser"
+packages = []
+
+[[steps]]
+run = "pytest"

@@ -2627,7 +2627,10 @@ name = orders n'importe que l'API publique de billing
 type = forbidden
 source_modules = my_api.orders
 forbidden_modules = my_api.billing.storage
+allow_indirect_imports = True
 ```
+
+`allow_indirect_imports = True` limite la règle aux imports directs. Sans cette ligne, import-linter interdit aussi les chemins indirects : `orders` importe l'API publique de `billing`, qui importe elle-même `billing.storage`, et le contrat échoue sur du code correct.
 
 **Risques.** Un contrôle fragile, qui échoue au hasard, finit désactivé, et la règle disparaît avec lui. Trop de règles bloquent des changements légitimes et poussent à les contourner. Je commence par deux ou trois règles qui protègent une décision écrite dans un ADR, et je supprime celles qui ne servent plus.
 
@@ -2664,6 +2667,7 @@ name = aucun module ne lit le stockage d'un autre
 type = forbidden
 source_modules = my_api.reports
 forbidden_modules = my_api.billing.storage
+allow_indirect_imports = True
 ignore_imports =
     my_api.reports.invoices -> my_api.billing.storage
 ```

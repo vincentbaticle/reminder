@@ -1,0 +1,14 @@
+name: sa-11-fitness-function-fr
+services:
+  tests:
+    image: python:3.12.7-slim
+    network_mode: bridge
+    volumes:
+      - .:/src:ro
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+    command: >-
+      sh -c "pip install -q --root-user-action=ignore import-linter==2.1 pytest==8.1.1
+      && cp -r /src /tmp/work && cd /tmp/work
+      && pytest -q -p no:cacheprovider"

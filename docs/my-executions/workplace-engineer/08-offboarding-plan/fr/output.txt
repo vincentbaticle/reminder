@@ -1,0 +1,9 @@
+J-5       transférer l'administration de sondages à ada@acme.example
+J0 18:00  suspendre grace@acme.example, révoquer sessions et jetons
+J0 18:05  vérifier la désactivation par SCIM dans suite
+J0 18:05  vérifier la désactivation par SCIM dans tickets
+J0 18:05  désactiver le compte de bi (pas de SCIM)
+J0 18:05  désactiver le compte de sondages (pas de SCIM)
+J+1       transférer les fichiers et partager la boîte de grace@acme.example à ada@acme.example
+J+1       vérifier qu'aucun compte actif ne reste, comptes locaux compris
+J+60      archiver puis supprimer (grace@acme.example)

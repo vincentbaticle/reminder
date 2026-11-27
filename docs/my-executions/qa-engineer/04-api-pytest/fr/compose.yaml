@@ -1,0 +1,35 @@
+# Exemple : my-api en local et la suite pytest qui l'appelle, rien d'externe
+name: qa-engineer-04-api-pytest-fr
+
+services:
+  api:
+    image: python:3.12.7-slim
+    working_dir: /app
+    command: python server.py
+    environment:
+      TEST_CLIENT_ID: qa-local
+      TEST_CLIENT_SECRET: local-only-not-a-secret
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ./api:/app:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 1s
+      retries: 30
+
+  tests:
+    image: python:3.12.7-slim
+    working_dir: /work
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      API_BASE_URL: http://api:8000
+      TEST_CLIENT_ID: qa-local
+      TEST_CLIENT_SECRET: local-only-not-a-secret
+      PYTHONDONTWRITEBYTECODE: "1"
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+      PIP_ROOT_USER_ACTION: ignore
+    volumes:
+      - .:/work:ro
+    command: sh -c "pip install --quiet pytest==8.1.1 httpx==0.27.2 && pytest -v -p no:cacheprovider tests"

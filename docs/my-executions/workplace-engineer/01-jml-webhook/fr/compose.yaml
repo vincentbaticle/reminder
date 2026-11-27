@@ -1,0 +1,16 @@
+# Exemple : Python avec requests, le client SCIM parle à un faux serveur SCIM démarré par les tests
+name: workplace-01-jml-fr
+services:
+  tests:
+    image: python:3.12.7-slim
+    working_dir: /work
+    network_mode: bridge
+    volumes:
+      - .:/work:ro
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PIP_ROOT_USER_ACTION: ignore
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+    command: >
+      sh -c "pip install -q pytest==8.1.1 requests==2.32.3
+      && python -m pytest -q -p no:cacheprovider"

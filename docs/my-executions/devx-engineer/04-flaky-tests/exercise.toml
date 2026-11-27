@@ -1,0 +1,14 @@
+title.fr = "Détecter et mettre en quarantaine les tests instables"
+title.en = "Detect and quarantine flaky tests"
+page = "entretiens/devx-engineer/exercices"
+anchor.fr = "exercice-4-detecter-et-mettre-en-quarantaine-les-tests-instables"
+anchor.en = "exercise-4-detect-and-quarantine-flaky-tests"
+runtime = "docker"
+requires = "Python, defusedxml"
+packages = []
+
+[[steps]]
+run = "docker compose run --rm tests"
+
+[[steps]]
+run = "docker compose down -v"

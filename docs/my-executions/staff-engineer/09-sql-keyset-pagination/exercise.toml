@@ -1,0 +1,14 @@
+title.fr = "Performance SQL : diagnostiquer avant d'optimiser"
+title.en = "SQL performance: diagnose before optimizing"
+page = "entretiens/staff-engineer/exercices"
+anchor.fr = "exercice-9-performance-sql-diagnostiquer-avant-doptimiser"
+anchor.en = "exercise-9-sql-performance-diagnose-before-optimizing"
+runtime = "docker"
+requires = "MySQL"
+packages = []
+
+[[steps]]
+run = "docker compose run --rm --build tests"
+
+[[steps]]
+run = "docker compose down -v"

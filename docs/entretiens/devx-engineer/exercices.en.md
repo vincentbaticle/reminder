@@ -63,99 +63,14 @@ These numbers serve as a comparison point, and they keep me from optimizing a jo
 
 The starting configuration, in series: each stage waits for the previous one, so the 28 minutes add up.
 
-``` { .yaml .ex-bad title="Avoid" }
-# Avoid: four stages in series, lint and image wait for the end of the tests
-stages: [install, lint, test, build]
-
-install:
-  stage: install
-  script: [pip install uv, uv sync]
-
-lint:
-  stage: lint
-  script: [uv run ruff check .]
-
-tests:
-  stage: test
-  script: [uv run pytest]
-
-build-image:
-  stage: build
-  script: [docker build -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA" .]
+``` { .yaml .ex-bad title="Avoid · .gitlab-ci.before.yml" }
+--8<-- "devx-engineer/01-ci-pipeline/en/.gitlab-ci.before.yml"
 ```
 
 The version that parallelizes, caches and splits the tests:
 
 ``` { .yaml .ex-good title="Recommended · .gitlab-ci.yml" }
-stages:
-  - test
-  - build
-
-# Good: a new push cancels the old pipeline
-default:
-  image: python:3.12-slim
-  interruptible: true
-
-variables:
-  UV_CACHE_DIR: .uv-cache
-
-# Good: the cache changes only when the lockfile changes
-.python:
-  cache:
-    key:
-      files:
-        - uv.lock
-    paths:
-      - .uv-cache/
-  before_script:
-    - pip install uv==0.4.30
-    - uv sync --frozen
-
-# Good: empty needs, lint starts right away
-lint:
-  stage: test
-  extends: .python
-  needs: []
-  script:
-    - uv run ruff check .
-    - uv run ruff format --check .
-
-# Good: four test shards in parallel, JUnit report kept
-tests:
-  stage: test
-  extends: .python
-  needs: []
-  parallel: 4
-  script:
-    - uv run pytest --splits "$CI_NODE_TOTAL" --group "$CI_NODE_INDEX"
-      --junitxml=report.xml
-  artifacts:
-    when: always
-    reports:
-      junit: report.xml
-
-# Good: the image is built only when code or dependencies change
-build-image:
-  stage: build
-  image: docker:27
-  services:
-    - docker:27-dind
-  needs: []
-  rules:
-    - changes:
-        - Dockerfile
-        - pyproject.toml
-        - uv.lock
-        - src/**/*
-  script:
-    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
-    - docker build
-      --cache-from "$CI_REGISTRY_IMAGE:cache"
-      --build-arg BUILDKIT_INLINE_CACHE=1
-      -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA"
-      -t "$CI_REGISTRY_IMAGE:cache" .
-    - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA"
-    - docker push "$CI_REGISTRY_IMAGE:cache"
+--8<-- "devx-engineer/01-ci-pipeline/en/.gitlab-ci.yml"
 ```
 
 #### uv and the lockfile
@@ -202,6 +117,8 @@ The YAML is illustrative: image versions, Docker cache options and keywords are 
 
 > "First I measure each job's duration and the runner wait, to find the critical path. Here everything is in series, so I start with `needs` to parallelize lint, tests and image. Then a cache keyed on the lockfile, and I split the tests into four shards. We should go from about 28 to 5 minutes of critical path. I watch order-dependent tests for two weeks, and I turn it into a shared component for the other repositories."
 
+<div class="exec-run" data-exercise="devx-engineer/01-ci-pipeline"></div>
+
 **Read next**: [A fast and reliable CI](../../knowledge/devx.md#a-fast-and-reliable-ci), [Shared, versioned CI component](../../knowledge/devx.md#shared-versioned-ci-component), [Parallelizing without breaking](../../knowledge/qualite.md#parallelising-without-breaking-things), [Python: pip, uv](../../knowledge/gestionnaires-paquets.md#python-pip-uv-poetry-pdm-conda), [Theory of constraints](../../knowledge/culture-entreprise.md#theory-of-constraints)
 
 ## Exercise 2. Make a Dockerfile quick to rebuild
@@ -240,48 +157,14 @@ The repository holds `pyproject.toml` and `uv.lock` (the test and lint tools are
 
 #### Proposal
 
-``` { .dockerfile .ex-good title="Recommended" }
-# syntax=docker/dockerfile:1
-# Good: a common slim base, uv copied from its official image
-FROM python:3.12-slim AS base
-WORKDIR /app
-ENV UV_COMPILE_BYTECODE=1 \
-    UV_LINK_MODE=copy \
-    PYTHONUNBUFFERED=1
-COPY --from=ghcr.io/astral-sh/uv:0.4.30 /uv /usr/local/bin/uv
-
-# Good: the lockfile alone first, this layer changes only when dependencies change
-FROM base AS deps
-COPY pyproject.toml uv.lock ./
-RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-install-project --no-dev
-
-# Good: the dev target adds test tools and reloads the code mounted as a volume
-FROM deps AS dev
-RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-install-project
-CMD ["uv", "run", "uvicorn", "my_api.main:app", "--host", "0.0.0.0", "--reload"]
-
-# Good: the prod target copies the code last and runs without root
-FROM deps AS prod
-COPY src ./src
-RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev
-RUN useradd --uid 10001 --no-create-home app
-USER app
-CMD ["/app/.venv/bin/uvicorn", "my_api.main:app", "--host", "0.0.0.0"]
+``` { .dockerfile .ex-good title="Recommended · Dockerfile" }
+--8<-- "devx-engineer/02-dockerfile/en/Dockerfile"
 ```
 
 And a `.dockerignore`:
 
 ``` { .text .ex-good title="Recommended · .dockerignore" }
-# Good: nothing local or useless in the build context
-.git
-.venv
-.uv-cache
-__pycache__
-tests
-*.md
+--8<-- "devx-engineer/02-dockerfile/en/.dockerignore"
 ```
 
 #### Why it is faster
@@ -305,6 +188,8 @@ uv options and uv image version to check in their documentation at the time of u
 #### Possible oral answer
 
 > "The main problem is the layer order: all the code is copied before installing the dependencies, so the cache never helps. I copy the lockfile first, install, then copy the code. I separate a development target and a production target, with a slim image and a non-root user. A code change now rebuilds only the last layer. Then I put this Dockerfile in the template so every new service benefits."
+
+<div class="exec-run" data-exercise="devx-engineer/02-dockerfile"></div>
 
 **Read next**: [Multi-stage image](../../knowledge/kubernetes.md#multi-stage-image-fast-to-rebuild-light-in-production), [Docker: the image](../../knowledge/kubernetes.md#docker-the-image), [Docker Compose and code mounted through a volume](../../knowledge/devx.md#docker-compose-and-code-mounted-through-a-volume), [Golden paths and templates](../../knowledge/devx.md#golden-paths-and-templates)
 
@@ -353,121 +238,7 @@ With this file, `mise install` installs Python 3.12 and uv 0.4.30, every command
 #### Proposal
 
 ``` { .python .ex-good title="Recommended · doctor.py" }
-"""Check that the workstation is ready to work on orders-service."""
-
-import os
-import shutil
-import socket
-import subprocess
-import sys
-from collections.abc import Callable
-from dataclasses import dataclass
-
-MIN_PYTHON = (3, 12)
-REQUIRED_COMMANDS = ("docker", "uv", "git")
-REQUIRED_ENV = ("DATABASE_URL",)
-API_PORT = 8000
-DOCKER_TIMEOUT_SECONDS = 10
-
-
-# Good: each result carries its fix, printed on failure
-@dataclass(frozen=True)
-class CheckResult:
-    """Outcome of one workstation check, with a fix to show on failure."""
-
-    name: str
-    ok: bool
-    fix: str = ""
-
-
-# Good: one check per function, independent of the others
-def check_python_version() -> CheckResult:
-    """Check that the running Python is recent enough."""
-    current = sys.version_info[:2]
-    return CheckResult(
-        name=f"Python >= {MIN_PYTHON[0]}.{MIN_PYTHON[1]}",
-        ok=current >= MIN_PYTHON,
-        fix="run `mise install` at the root of the repository",
-    )
-
-
-# Good: a command missing from the PATH gives a fix, not a stack trace
-def check_command(command: str) -> CheckResult:
-    """Check that a command is available in the PATH."""
-    return CheckResult(
-        name=f"command `{command}`",
-        ok=shutil.which(command) is not None,
-        fix=f"run `mise install`, or install {command}",
-    )
-
-
-# Good: a timeout, so the script does not hang if Docker stops answering
-def check_docker_running() -> CheckResult:
-    """Check that the Docker daemon answers."""
-    name = "Docker running"
-    if shutil.which("docker") is None:
-        return CheckResult(name, False, "install Docker, then start it")
-    try:
-        result = subprocess.run(
-            ["docker", "info"],
-            capture_output=True,
-            timeout=DOCKER_TIMEOUT_SECONDS,
-            check=False,
-        )
-    except subprocess.TimeoutExpired:
-        return CheckResult(name, False, "Docker does not answer: restart it")
-    return CheckResult(name, result.returncode == 0, "start Docker")
-
-
-# Good: an empty variable counts as missing
-def check_env_var(variable: str) -> CheckResult:
-    """Check that an environment variable is set and not empty."""
-    return CheckResult(
-        name=f"variable {variable}",
-        ok=bool(os.environ.get(variable)),
-        fix="run the command from the repository so mise loads [env]",
-    )
-
-
-# Good: the fix gives the command that finds the offending process
-def check_port_free(port: int) -> CheckResult:
-    """Check that nothing already listens on a local port."""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        busy = sock.connect_ex(("127.0.0.1", port)) == 0
-    return CheckResult(
-        name=f"port {port} free",
-        ok=not busy,
-        fix=f"find the process with `lsof -i :{port}` and stop it",
-    )
-
-
-# Good: the list of checks can be replaced in tests
-def all_checks() -> list[Callable[[], CheckResult]]:
-    """List every check to run, in display order."""
-    checks: list[Callable[[], CheckResult]] = [check_python_version]
-    checks += [lambda c=c: check_command(c) for c in REQUIRED_COMMANDS]
-    checks.append(check_docker_running)
-    checks += [lambda v=v: check_env_var(v) for v in REQUIRED_ENV]
-    checks.append(lambda: check_port_free(API_PORT))
-    return checks
-
-
-# Good: everything is printed at once, and the exit code serves CI
-def main() -> int:
-    """Run all checks, print a report and return the exit code."""
-    results = [check() for check in all_checks()]
-    for result in results:
-        status = "OK " if result.ok else "KO "
-        print(f"[{status}] {result.name}")
-        if not result.ok:
-            print(f"       fix: {result.fix}")
-    failures = [r for r in results if not r.ok]
-    print(f"\n{len(results) - len(failures)}/{len(results)} checks OK")
-    return 1 if failures else 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
+--8<-- "devx-engineer/03-doctor/en/doctor.py"
 ```
 
 Sample output:
@@ -488,44 +259,7 @@ Sample output:
 #### Tests
 
 ``` { .python .ex-good title="Recommended · test_doctor.py" }
-"""Tests for the workstation doctor script."""
-
-import doctor
-
-
-# Good: the missing command is simulated instead of depending on the machine
-def test_missing_command_is_reported_with_a_fix(monkeypatch):
-    """A command absent from the PATH fails and suggests mise install."""
-    monkeypatch.setattr(doctor.shutil, "which", lambda _: None)
-
-    result = doctor.check_command("uv")
-
-    assert not result.ok
-    assert "mise install" in result.fix
-
-
-# Good: the empty-string edge case is covered
-def test_empty_env_var_fails(monkeypatch):
-    """An environment variable set to an empty string counts as missing."""
-    monkeypatch.setenv("DATABASE_URL", "")
-
-    assert not doctor.check_env_var("DATABASE_URL").ok
-
-
-# Good: exit code and printed fix are checked together
-def test_main_returns_1_when_a_check_fails(monkeypatch, capsys):
-    """The exit code is non-zero as soon as one check fails."""
-    monkeypatch.setattr(
-        doctor,
-        "all_checks",
-        lambda: [
-            lambda: doctor.CheckResult("a", True),
-            lambda: doctor.CheckResult("b", False, "fix b"),
-        ],
-    )
-
-    assert doctor.main() == 1
-    assert "fix b" in capsys.readouterr().out
+--8<-- "devx-engineer/03-doctor/en/test_doctor.py"
 ```
 
 #### Choices to explain
@@ -544,6 +278,8 @@ def test_main_returns_1_when_a_check_fails(monkeypatch, capsys):
 #### Possible oral answer
 
 > "The doctor runs independent checks, prints everything at once, and gives a fix for each failure. It depends only on the standard library, because it must work on an empty machine. It returns 1 on failure so it can be used in CI. And I run it every week on a blank image, so the setup does not break silently."
+
+<div class="exec-run" data-exercise="devx-engineer/03-doctor"></div>
 
 **Read next**: [Setting up a project in one command](../../knowledge/devx.md#setting-up-a-project-in-one-command), [Development tools: mise, uv](../../knowledge/outils.md#developer-tooling-mise-uv-ruff-yarn), [Onboarding](../../knowledge/devx.md#onboarding)
 
@@ -579,94 +315,19 @@ A <span class="term" data-term="flaky-test">flaky test</span> is a test that fai
 A small collector reads the JUnit report at the end of each pipeline and writes one row per test into a `test_runs` table. A JUnit XML report is the result format produced by pytest (`--junitxml=report.xml`) and most test tools: one `<testcase>` tag per test, with a `<failure>` tag inside when it fails.
 
 ``` { .xml .ex-ref title="Reference · report.xml" }
-<!-- Example: two tests, the second one failing -->
-<testsuite name="pytest" tests="2" failures="1">
-  <testcase classname="tests.test_orders" name="test_create" time="0.12"/>
-  <testcase classname="tests.test_orders" name="test_cancel" time="1.03">
-    <failure message="assert 500 == 200">AssertionError</failure>
-  </testcase>
-</testsuite>
+--8<-- "devx-engineer/04-flaky-tests/en/report.xml"
 ```
 
-``` { .python .ex-good title="Recommended · collector" }
-"""Load JUnit XML reports into rows ready to be stored in test_runs."""
-
-from dataclasses import dataclass
-from pathlib import Path
-
-from defusedxml import ElementTree
-
-
-# Good: one row per run, with the commit that reveals flakiness
-@dataclass(frozen=True)
-class CaseRun:
-    """One execution of one test case in one pipeline."""
-
-    test_name: str
-    commit_sha: str
-    pipeline_id: int
-    status: str
-    duration_s: float
-
-
-# Good: an error counts as a failure, as in CI
-def status_of(testcase) -> str:
-    """Return passed, failed or skipped for a JUnit testcase element."""
-    if testcase.find("failure") is not None or testcase.find("error") is not None:
-        return "failed"
-    if testcase.find("skipped") is not None:
-        return "skipped"
-    return "passed"
-
-
-# Good: defusedxml reads a file whose content we do not fully control
-def parse_report(path: Path, commit_sha: str, pipeline_id: int) -> list[CaseRun]:
-    """Parse one JUnit XML report into CaseRun rows."""
-    root = ElementTree.parse(path).getroot()
-    return [
-        CaseRun(
-            test_name=f"{case.get('classname')}::{case.get('name')}",
-            commit_sha=commit_sha,
-            pipeline_id=pipeline_id,
-            status=status_of(case),
-            duration_s=float(case.get("time") or 0),
-        )
-        for case in root.iter("testcase")
-    ]
+``` { .python .ex-good title="Recommended · collector.py" }
+--8<-- "devx-engineer/04-flaky-tests/en/collector.py"
 ```
 
 `defusedxml` replaces `xml.etree` to read XML without the risk of entity attacks: security scanners like bandit flag `xml.etree` on files whose content is not fully under control.
 
 #### 3. Rank the flaky tests
 
-``` { .sql .ex-good title="Recommended" }
--- Good: a commit counts as flaky if it saw a failure and a success of the same test
-WITH per_commit AS (
-    SELECT
-        test_name,
-        owner_team,
-        commit_sha,
-        BOOL_OR(status = 'failed') AS has_failure,
-        BOOL_OR(status = 'passed') AS has_success
-    FROM test_runs
-    WHERE run_at >= CURRENT_DATE - INTERVAL '14 days'
-    GROUP BY test_name, owner_team, commit_sha
-)
--- Good: the rate divides flaky commits by the commits where the test ran
-SELECT
-    test_name,
-    owner_team,
-    COUNT(*) AS commits_run,
-    COUNT(*) FILTER (WHERE has_failure AND has_success) AS flaky_commits,
-    ROUND(
-        100.0 * COUNT(*) FILTER (WHERE has_failure AND has_success) / COUNT(*),
-        1
-    ) AS flaky_pct
-FROM per_commit
-GROUP BY test_name, owner_team
-HAVING COUNT(*) FILTER (WHERE has_failure AND has_success) > 0
-ORDER BY flaky_commits DESC
-LIMIT 20;
+``` { .sql .ex-good title="Recommended · flaky_tests.sql" }
+--8<-- "devx-engineer/04-flaky-tests/en/flaky_tests.sql"
 ```
 
 The `owner_team` column comes from a code ownership file (<span class="term" data-term="codeowners">CODEOWNERS</span>) or from the service catalogue. Without an owner, the flaky test will never be fixed. `CODEOWNERS` maps a path to a team, line by line:
@@ -683,7 +344,7 @@ A test whose file is under `tests/payments/` is therefore assigned to `team-core
 A `quarantine.txt` file at the root of the repository lists the quarantined tests, one per line, with the related ticket:
 
 ``` { .text .ex-illus title="Illustration · quarantine.txt" }
-tests/test_orders.py::test_cancel_after_payment  # ticket 123, team-core, before 2026-11-15
+--8<-- "devx-engineer/04-flaky-tests/en/demo_repo/quarantine.txt"
 ```
 
 The reflex to avoid: skipping the test. It disappears from the report, and nobody sees any more whether it got fixed or hides a real bug.
@@ -701,31 +362,7 @@ def test_cancel_after_payment():
 A pytest hook in `conftest.py` instead marks the listed tests as non-blocking:
 
 ``` { .python .ex-good title="Recommended · conftest.py" }
-"""Pytest hooks shared by the whole test suite."""
-
-from pathlib import Path
-
-import pytest
-
-QUARANTINE_FILE = Path(__file__).parent.parent / "quarantine.txt"
-
-
-# Good: the ticket reference after # is ignored, a missing file breaks nothing
-def load_quarantine() -> set[str]:
-    """Read quarantined test ids, ignoring the trailing ticket reference."""
-    if not QUARANTINE_FILE.exists():
-        return set()
-    lines = QUARANTINE_FILE.read_text().splitlines()
-    return {line.split("#")[0].strip() for line in lines if line.strip()}
-
-
-# Good: non-strict xfail, the test still runs but no longer blocks the MR
-def pytest_collection_modifyitems(config, items):
-    """Mark quarantined tests as non-blocking, while still running them."""
-    quarantined = load_quarantine()
-    for item in items:
-        if item.nodeid in quarantined:
-            item.add_marker(pytest.mark.xfail(reason="quarantine", strict=False))
+--8<-- "devx-engineer/04-flaky-tests/en/demo_repo/tests/conftest.py"
 ```
 
 The test keeps running, its result stays visible in the report, but it no longer blocks the MR. That is the difference with a `skip`, which hides the problem.
@@ -749,6 +386,8 @@ The test keeps running, its result stays visible in the report, but it no longer
 
 > "I define a flaky test as a test that fails and passes on the same commit. I collect the JUnit reports of all pipelines into a table, and a query gives me the ranking. The worst ones go to quarantine: they still run but no longer block, with a ticket and a deadline for the owning team. I put the mechanism in the common CI template and follow the rerun rate every week."
 
+<div class="exec-run" data-exercise="devx-engineer/04-flaky-tests"></div>
+
 **Read next**: [Flaky test](../../knowledge/qualite.md#flaky-test), [Strategy for a flaky test](../../knowledge/qualite.md#strategy-for-a-flaky-test), [Causes of flakiness](../../knowledge/qualite.md#causes-of-flakiness-that-are-not-test-bugs), [Keeping the history](../../knowledge/qualite.md#keeping-the-history), [A fast and reliable CI](../../knowledge/devx.md#a-fast-and-reliable-ci), [Quarantining without blocking](../../knowledge/qualite.md#quarantining-without-blocking)
 
 ## Exercise 5. Compute the DORA metrics from the data
@@ -757,32 +396,8 @@ The test keeps running, its result stays visible in the report, but it no longer
 
 I have three PostgreSQL tables fed by the deployment tool and the incident tool. I write the queries that give the four <span class="term" data-term="dora-metrics">DORA metrics</span> per service, over the last 90 days.
 
-``` { .sql .ex-illus title="Illustration · schema" }
--- Example: one deployment per row, linked to the deployed commit
-CREATE TABLE deployments (
-    id            BIGINT PRIMARY KEY,
-    service       TEXT NOT NULL,
-    environment   TEXT NOT NULL,
-    commit_sha    TEXT NOT NULL,
-    deployed_at   TIMESTAMPTZ NOT NULL,
-    status        TEXT NOT NULL
-);
-
--- Example: the time of each commit, to compute the lead time
-CREATE TABLE commits (
-    sha           TEXT PRIMARY KEY,
-    service       TEXT NOT NULL,
-    committed_at  TIMESTAMPTZ NOT NULL
-);
-
--- Example: an incident, linked when possible to the deployment at fault
-CREATE TABLE incidents (
-    id             BIGINT PRIMARY KEY,
-    service        TEXT NOT NULL,
-    deployment_id  BIGINT REFERENCES deployments (id),
-    started_at     TIMESTAMPTZ NOT NULL,
-    resolved_at    TIMESTAMPTZ
-);
+``` { .sql .ex-illus title="Illustration · schema.sql" }
+--8<-- "devx-engineer/05-dora-metrics/en/schema.sql"
 ```
 
 In `deployments`, `environment` is `staging` or `production`, and `status` is `success` or `failed`: a rollback is recorded as a new successful deployment. In `incidents`, `deployment_id` stays empty when nobody linked the incident to a deployment, and `resolved_at` stays empty while the incident is open.
@@ -796,71 +411,30 @@ In `deployments`, `environment` is `staging` or `production`, and `status` is `s
 
 #### 1. Deployment frequency
 
-``` { .sql .ex-good title="Recommended" }
--- Good: only successful production deployments count
-SELECT
-    service,
-    ROUND(COUNT(*) / (90 / 7.0), 1) AS deployments_per_week
-FROM deployments
-WHERE environment = 'production'
-  AND status = 'success'
-  AND deployed_at >= NOW() - INTERVAL '90 days'
-GROUP BY service
-ORDER BY deployments_per_week DESC;
+``` { .sql .ex-good title="Recommended · deployment_frequency.sql" }
+--8<-- "devx-engineer/05-dora-metrics/en/deployment_frequency.sql"
 ```
 
 #### 2. Lead time for changes
 
 The lead time goes from the commit to its deployment in production. I take the median, not the mean, so a few commits left for weeks on a branch do not skew it.
 
-``` { .sql .ex-good title="Recommended" }
--- Good: median in hours, insensitive to a few forgotten branches
-SELECT
-    d.service,
-    PERCENTILE_CONT(0.5) WITHIN GROUP (
-        ORDER BY EXTRACT(EPOCH FROM d.deployed_at - c.committed_at) / 3600
-    ) AS median_lead_time_hours
-FROM deployments AS d
-JOIN commits AS c ON c.sha = d.commit_sha
-WHERE d.environment = 'production'
-  AND d.status = 'success'
-  AND d.deployed_at >= NOW() - INTERVAL '90 days'
-GROUP BY d.service;
+``` { .sql .ex-good title="Recommended · lead_time.sql" }
+--8<-- "devx-engineer/05-dora-metrics/en/lead_time.sql"
 ```
 
 Limit of this version: a deployment often contains several commits, and the query measures only the last one. To be exact, each commit must be linked to the first deployment that contains it, by following the Git history. I point this out in the interview: it is exactly the kind of detail that skews a dashboard.
 
 #### 3. Change failure rate
 
-``` { .sql .ex-good title="Recommended" }
--- Good: a deployment linked to at least one incident counts only once
-SELECT
-    d.service,
-    ROUND(
-        100.0 * COUNT(DISTINCT i.deployment_id) / COUNT(DISTINCT d.id),
-        1
-    ) AS change_failure_rate_pct
-FROM deployments AS d
-LEFT JOIN incidents AS i ON i.deployment_id = d.id
-WHERE d.environment = 'production'
-  AND d.status = 'success'
-  AND d.deployed_at >= NOW() - INTERVAL '90 days'
-GROUP BY d.service;
+``` { .sql .ex-good title="Recommended · change_failure_rate.sql" }
+--8<-- "devx-engineer/05-dora-metrics/en/change_failure_rate.sql"
 ```
 
 #### 4. Time to restore
 
-``` { .sql .ex-good title="Recommended" }
--- Good: median in minutes, and incidents still open stay visible separately
-SELECT
-    service,
-    PERCENTILE_CONT(0.5) WITHIN GROUP (
-        ORDER BY EXTRACT(EPOCH FROM resolved_at - started_at) / 60
-    ) AS median_time_to_restore_minutes,
-    COUNT(*) FILTER (WHERE resolved_at IS NULL) AS open_incidents
-FROM incidents
-WHERE started_at >= NOW() - INTERVAL '90 days'
-GROUP BY service;
+``` { .sql .ex-good title="Recommended · time_to_restore.sql" }
+--8<-- "devx-engineer/05-dora-metrics/en/time_to_restore.sql"
 ```
 
 #### Pitfalls to explain
@@ -882,6 +456,8 @@ GROUP BY service;
 #### Possible oral answer
 
 > "I compute the four metrics automatically from deployments, commits and incidents, as medians over 90 days. I point out the limits: a deployment contains several commits, and incidents must be linked to deployments. I show the four together, per service, compared with themselves over time, and I split the lead time to know which step to work on."
+
+<div class="exec-run" data-exercise="devx-engineer/05-dora-metrics"></div>
 
 **Read next**: [Measuring delivery: DORA](../../knowledge/livraison.md#measuring-delivery-dora), [Measuring without monitoring people](../../knowledge/devx.md#measuring-without-monitoring-people), [Accelerate](../../knowledge/textes-fondateurs.md#forsgren-humble-and-kim-accelerate-2018)
 
@@ -919,90 +495,13 @@ The interviewer's answers are in parentheses: the worked answer relies on them.
 #### Proposal
 
 ``` { .python .ex-good title="Recommended · survey.py" }
-"""Summarize developer survey answers per team, with an anonymity threshold."""
-
-from collections import defaultdict
-from dataclasses import dataclass
-
-MIN_RESPONDENTS = 5
-FAVORABLE_SCORES = {4, 5}
-
-
-# Example: one person's answer to one question
-@dataclass(frozen=True)
-class Answer:
-    """One respondent's score for one question."""
-
-    respondent_id: str
-    team: str
-    question: str
-    score: int
-
-
-# Good: the share of 4s and 5s, which does not hide a divided team
-def favorable_share(scores: list[int]) -> float:
-    """Return the percentage of favorable scores (4 or 5)."""
-    favorable = sum(1 for score in scores if score in FAVORABLE_SCORES)
-    return round(100 * favorable / len(scores), 1)
-
-
-# Good: small teams are hidden but count in the ALL total
-def summarize(answers: list[Answer]) -> dict[tuple[str, str], float]:
-    """Return the favorable share per (team, question), hiding small teams."""
-    respondents_per_team: dict[str, set[str]] = defaultdict(set)
-    scores: dict[tuple[str, str], list[int]] = defaultdict(list)
-    for answer in answers:
-        respondents_per_team[answer.team].add(answer.respondent_id)
-        scores[(answer.team, answer.question)].append(answer.score)
-        scores[("ALL", answer.question)].append(answer.score)
-
-    visible_teams = {
-        team for team, people in respondents_per_team.items()
-        if len(people) >= MIN_RESPONDENTS
-    }
-    return {
-        key: favorable_share(values)
-        for key, values in scores.items()
-        if key[0] == "ALL" or key[0] in visible_teams
-    }
-
-
-# Good: a new question has no change, rather than a fake zero
-def evolution(
-    current: dict[tuple[str, str], float],
-    previous: dict[tuple[str, str], float],
-) -> dict[tuple[str, str], float | None]:
-    """Return the change in points since the previous survey, None if new."""
-    return {
-        key: round(value - previous[key], 1) if key in previous else None
-        for key, value in current.items()
-    }
+--8<-- "devx-engineer/06-survey/en/survey.py"
 ```
 
 #### Tests
 
 ``` { .python .ex-good title="Recommended · test_survey.py" }
-"""Tests for the survey summary."""
-
-from survey import Answer, summarize
-
-
-# Example: builds one answer per person for a single question
-def answers_for(team: str, people: int, score: int) -> list[Answer]:
-    """Build one answer per person for a single question."""
-    return [Answer(f"{team}-{i}", team, "ci_fast_enough", score) for i in range(people)]
-
-
-# Good: anonymity threshold and total are checked in the same test
-def test_team_below_threshold_is_hidden_but_counted_in_total():
-    """A 3-person team is not shown alone, but still counts in ALL."""
-    answers = answers_for("team-core", 6, 5) + answers_for("team-tiny", 3, 1)
-
-    result = summarize(answers)
-
-    assert ("team-tiny", "ci_fast_enough") not in result
-    assert result[("team-core", "ci_fast_enough")] == 100.0
-    assert result[("ALL", "ci_fast_enough")] == round(100 * 6 / 9, 1)
+--8<-- "devx-engineer/06-survey/en/test_survey.py"
 ```
 
 #### Sample report
@@ -1026,6 +525,8 @@ Reading: CI improves clearly after the quarter's project, setup is the weakest p
 #### Possible oral answer
 
 > "I compute the share of favourable answers per team and per question, and the change since the previous quarter. A team with fewer than five respondents is never shown on its own, but it counts in the total. I publish the summary within two weeks with three actions, and I cross each question with a system measure."
+
+<div class="exec-run" data-exercise="devx-engineer/06-survey"></div>
 
 **Read next**: [Measuring without monitoring people](../../knowledge/devx.md#measuring-without-monitoring-people), [SPACE and DevEx](../../knowledge/livraison.md#measuring-developer-experience-space-and-devex), [Anonymization or pseudonymization](../../knowledge/ia-entreprise.md#why-anonymous-mode-is-actually-pseudonymisation)
 
@@ -1059,37 +560,7 @@ Copier is a Python tool that generates a project from a template repository and 
 The only proof a template works is a generated project whose CI passes. The job generates a project with default answers, then runs its checks.
 
 ``` { .yaml .ex-good title="Recommended · template .gitlab-ci.yml" }
-stages:
-  - test
-  - release
-
-# Good: one generated project per Python version, then its own checks
-generate-and-test:
-  stage: test
-  image: python:3.12-slim
-  parallel:
-    matrix:
-      - PYTHON_VERSION: ["3.11", "3.12"]
-  script:
-    - apt-get update && apt-get install -y --no-install-recommends git
-    - pip install copier uv
-    - copier copy --defaults --vcs-ref HEAD
-      --data service_name=demo-service
-      --data owner_team=team-devx
-      --data python_version="$PYTHON_VERSION"
-      . /tmp/demo-service
-    - cd /tmp/demo-service
-    - uv sync
-    - uv run ruff check .
-    - uv run pytest
-
-# Example: a version published on tag
-release:
-  stage: release
-  rules:
-    - if: $CI_COMMIT_TAG
-  script:
-    - echo "Version $CI_COMMIT_TAG published"
+--8<-- "devx-engineer/07-template-drift/en/template/.gitlab-ci.yml"
 ```
 
 The `parallel: matrix` tests each combination of answers that changes the result, here the Python version. An option that adds a file (database, worker) also deserves its line in the matrix.
@@ -1099,56 +570,11 @@ The `parallel: matrix` tests each combination of answers that changes the result
 Copier writes into each project a `.copier-answers.yml` file, which contains `_commit`, the template version used. A script reads this file in each repository and compares it with the latest published version.
 
 ``` { .yaml .ex-ref title="Reference · .copier-answers.yml" }
-# Example: template version and answers kept in the generated project
-_commit: v2.3.0
-_src_path: https://gitlab.example.com/devx/python-service-template.git
-service_name: orders-service
-owner_team: team-core
-python_version: "3.12"
+--8<-- "devx-engineer/07-template-drift/en/repos/orders-service/.copier-answers.yml"
 ```
 
 ``` { .python .ex-good title="Recommended · drift_report.py" }
-"""Report which services lag behind the latest service template version."""
-
-import sys
-from pathlib import Path
-
-import yaml
-from packaging.version import InvalidVersion, Version
-
-ANSWERS_FILE = ".copier-answers.yml"
-
-
-# Good: safe_load, and an unreadable version becomes None instead of crashing
-def template_version(repo: Path) -> Version | None:
-    """Return the template version recorded in a repository, if any."""
-    answers_path = repo / ANSWERS_FILE
-    if not answers_path.exists():
-        return None
-    answers = yaml.safe_load(answers_path.read_text()) or {}
-    try:
-        return Version(str(answers.get("_commit", "")).lstrip("v"))
-    except InvalidVersion:
-        return None
-
-
-# Good: repositories with no known version show up too, with -1
-def drift_report(repos_root: Path, latest: Version) -> list[tuple[str, str, int]]:
-    """List (repository, recorded version, major versions behind) rows."""
-    rows = []
-    for repo in sorted(p for p in repos_root.iterdir() if p.is_dir()):
-        version = template_version(repo)
-        if version is None:
-            rows.append((repo.name, "unknown", -1))
-        elif version < latest:
-            rows.append((repo.name, str(version), latest.major - version.major))
-    return rows
-
-
-if __name__ == "__main__":
-    root, latest_version = Path(sys.argv[1]), Version(sys.argv[2])
-    for name, version, behind in drift_report(root, latest_version):
-        print(f"{name:<30} {version:<10} {behind} major version(s) behind")
+--8<-- "devx-engineer/07-template-drift/en/drift_report.py"
 ```
 
 Usage on a folder where all repositories are cloned:
@@ -1176,6 +602,8 @@ python drift_report.py ~/src/all-repos 4.2.0
 #### Possible oral answer
 
 > "I test the template like a product: CI generates a project for each important combination of answers and runs its tests. For the drift, I read the template version recorded in each repository and compare it with the latest one. Then I reduce the drift by moving out of the template what changes often, and by opening automatic update MRs."
+
+<div class="exec-run" data-exercise="devx-engineer/07-template-drift"></div>
 
 **Read next**: [Golden paths and templates](../../knowledge/devx.md#golden-paths-and-templates), [Shared, versioned CI component](../../knowledge/devx.md#shared-versioned-ci-component), [Updating dependencies](../../knowledge/gestionnaires-paquets.md#updating-dependencies), [Developer portal and catalogue](../../knowledge/devx.md#developer-portal-and-catalogue)
 
@@ -1214,61 +642,7 @@ grep -rn "legacy_config\." ~/src/all-repos --include="*.py"
 Python's `ast` module reads the real structure of the code.
 
 ``` { .python .ex-good title="Recommended · inventory.py" }
-"""Inventory the usages of legacy_config across many cloned repositories."""
-
-import ast
-import sys
-from collections import Counter
-from pathlib import Path
-
-TARGET = "legacy_config"
-
-
-# Good: follows import aliases and named imports, not the text
-def used_functions(source: str) -> Counter[str]:
-    """Count the legacy_config functions used in one Python source file."""
-    tree = ast.parse(source)
-    aliases: set[str] = set()
-    usages: Counter[str] = Counter()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            aliases |= {a.asname or a.name for a in node.names if a.name == TARGET}
-        elif isinstance(node, ast.ImportFrom) and node.module == TARGET:
-            usages.update(a.name for a in node.names)
-    for node in ast.walk(tree):
-        if (
-            isinstance(node, ast.Attribute)
-            and isinstance(node.value, ast.Name)
-            and node.value.id in aliases
-        ):
-            usages[node.attr] += 1
-    return usages
-
-
-# Good: an unreadable file is reported and skipped, the inventory goes on
-def inventory(repos_root: Path) -> dict[str, Counter[str]]:
-    """Return the functions used per repository, for repositories that use the library."""
-    result: dict[str, Counter[str]] = {}
-    for repo in sorted(p for p in repos_root.iterdir() if p.is_dir()):
-        total: Counter[str] = Counter()
-        for path in repo.rglob("*.py"):
-            if ".venv" in path.parts:
-                continue
-            try:
-                total += used_functions(path.read_text(encoding="utf-8"))
-            except (SyntaxError, UnicodeDecodeError) as error:
-                print(f"skipped {path}: {error}", file=sys.stderr)
-        if total:
-            result[repo.name] = total
-    return result
-
-
-if __name__ == "__main__":
-    usages = inventory(Path(sys.argv[1]))
-    overall: Counter[str] = sum(usages.values(), Counter())
-    print(f"{len(usages)} repositories use {TARGET}")
-    for function, count in overall.most_common():
-        print(f"  {function:<20} {count} usages")
+--8<-- "devx-engineer/08-library-removal/en/inventory.py"
 ```
 
 Sample output (example numbers):
@@ -1296,12 +670,7 @@ The last line illustrates <span class="term" data-term="hyrum-law">Hyrum's law</
 The freeze is written with ruff's `banned-api` rule (code `TID251`), in each repository's `pyproject.toml` or in the shared ruff configuration:
 
 ``` { .toml .ex-good title="Recommended · pyproject.toml" }
-# Good: any new legacy_config import fails the lint, with the migration link
-[tool.ruff.lint]
-extend-select = ["TID251"]
-
-[tool.ruff.lint.flake8-tidy-imports.banned-api]
-"legacy_config".msg = "removed on April 30, see the migration guide"
+--8<-- "devx-engineer/08-library-removal/en/pyproject.toml"
 ```
 
 A new import then fails CI:
@@ -1339,6 +708,8 @@ Questions: #devx channel
 #### Possible oral answer
 
 > "I start with a reliable inventory using the syntax tree, not a regex, to know which repositories use which functions. That tells me what a codemod can migrate automatically and what needs support. I announce a five-step schedule, I open the MRs myself, I freeze new usages with a lint rule, and I help the last teams directly."
+
+<div class="exec-run" data-exercise="devx-engineer/08-library-removal"></div>
 
 **Read next**: [Large-scale migrations](../../knowledge/devx.md#large-scale-migrations), [Codemod example](../../knowledge/devx.md#codemod-example-changing-an-import-in-48-repositories), [SemVer and deprecation](../../knowledge/devx.md#semver-the-contract-of-an-internal-library-cli-or-component), [Hyrum's law](../../knowledge/lois-et-principes.md#hyrums-law), [Freezing new usages of a deprecated module](../../knowledge/devx.md#freezing-new-usages-of-a-deprecated-module)
 
@@ -1379,76 +750,7 @@ The interviewer's answers are in parentheses: the worked answer relies on them.
 #### Proposal
 
 ``` { .python .ex-good title="Recommended · telemetry.py" }
-"""Anonymous, opt-out usage telemetry for the devx internal CLI."""
-
-import functools
-import json
-import logging
-import os
-import platform
-import time
-import urllib.request
-from collections.abc import Callable
-from typing import Any
-
-TELEMETRY_URL = "https://telemetry.example.com/v1/events"
-TELEMETRY_TIMEOUT_SECONDS = 0.5
-OPT_OUT_VARIABLE = "DEVX_TELEMETRY"
-CLI_VERSION = "1.8.0"
-
-logger = logging.getLogger(__name__)
-
-
-# Good: an opt-out through an environment variable, documented
-def telemetry_enabled() -> bool:
-    """Return False when the developer opted out with DEVX_TELEMETRY=0."""
-    return os.environ.get(OPT_OUT_VARIABLE, "1") != "0"
-
-
-# Good: a time-bound send that never raises an error
-def send_event(event: dict[str, Any]) -> None:
-    """Send one event, never raising and never waiting more than the timeout."""
-    request = urllib.request.Request(
-        TELEMETRY_URL,
-        data=json.dumps(event).encode(),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    try:
-        urllib.request.urlopen(request, timeout=TELEMETRY_TIMEOUT_SECONDS).close()
-    except OSError as error:
-        logger.debug("telemetry not sent: %s", error)
-
-
-# Good: only command, duration, exit code, version, system and team are sent
-def tracked(command_name: str, team: str) -> Callable:
-    """Decorate a CLI command to report its duration and exit code."""
-
-    def decorator(func: Callable[..., int]) -> Callable[..., int]:
-        """Wrap the command function."""
-
-        @functools.wraps(func)
-        def wrapper(*args: Any, **kwargs: Any) -> int:
-            """Run the command, then report it if telemetry is enabled."""
-            start = time.monotonic()
-            exit_code = 1
-            try:
-                exit_code = func(*args, **kwargs)
-                return exit_code
-            finally:
-                if telemetry_enabled():
-                    send_event({
-                        "command": command_name,
-                        "exit_code": exit_code,
-                        "duration_ms": round((time.monotonic() - start) * 1000),
-                        "cli_version": CLI_VERSION,
-                        "os": platform.system(),
-                        "team": team,
-                    })
-
-        return wrapper
-
-    return decorator
+--8<-- "devx-engineer/09-cli-telemetry/en/telemetry.py"
 ```
 
 Usage:
@@ -1468,18 +770,8 @@ The 0.5-second timeout is still noticeable if the server is slow. A sturdier ver
 
 Sample query on the collected events:
 
-``` { .sql .ex-good title="Recommended" }
--- Good: usage, reach, p95 duration and failure rate per command, over 30 days
-SELECT
-    command,
-    COUNT(*) AS runs,
-    COUNT(DISTINCT team) AS teams,
-    PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY duration_ms) / 1000 AS p95_seconds,
-    ROUND(100.0 * COUNT(*) FILTER (WHERE exit_code <> 0) / COUNT(*), 1) AS failure_pct
-FROM cli_events
-WHERE received_at >= NOW() - INTERVAL '30 days'
-GROUP BY command
-ORDER BY runs DESC;
+``` { .sql .ex-good title="Recommended · command_usage.sql" }
+--8<-- "devx-engineer/09-cli-telemetry/en/command_usage.sql"
 ```
 
 | Command | Runs | Teams | p95 | Failures | Decision (example) |
@@ -1499,6 +791,8 @@ Over the last 30 days. Runs: number of times the command was launched. Teams: nu
 #### Possible oral answer
 
 > "I collect the bare minimum to improve the tool: command, duration, exit code, version, system, team. Never a name, nor arguments. Sending can neither fail nor block the command, and an opt-out is documented. With this data, I see that `env-create` is slow and fails one time in five: that is the next project."
+
+<div class="exec-run" data-exercise="devx-engineer/09-cli-telemetry"></div>
 
 **Read next**: [Getting a tool adopted without imposing it](../../knowledge/devx.md#getting-a-tool-adopted-without-imposing-it), [Measuring an AI assistant's usage in a team](../../knowledge/ia-entreprise.md#measuring-ai-assistant-usage-in-a-team), [Leaving the choice to each person](../../knowledge/ia-entreprise.md#letting-each-person-choose), [Measuring without monitoring people](../../knowledge/devx.md#measuring-without-monitoring-people), [Usage telemetry for an internal tool or CLI](../../knowledge/devx.md#usage-telemetry-for-an-internal-tool-or-cli)
 
@@ -1563,20 +857,8 @@ Comparison: each pilot team with its own previous quarter, and with similar team
 
 Sample query for MR size:
 
-``` { .sql .ex-good title="Recommended" }
--- Good: pilots and comparison group side by side, month by month
-SELECT
-    CASE WHEN team IN ('team-core', 'team-web', 'team-data', 'team-legacy')
-         THEN 'pilot' ELSE 'comparison' END AS cohort,
-    DATE_TRUNC('month', merged_at) AS month,
-    PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY lines_added + lines_deleted) AS median_mr_size,
-    PERCENTILE_CONT(0.5) WITHIN GROUP (
-        ORDER BY EXTRACT(EPOCH FROM merged_at - opened_at) / 3600
-    ) AS median_hours_to_merge
-FROM merge_requests
-WHERE merged_at >= DATE '2026-10-01'
-GROUP BY cohort, month
-ORDER BY month, cohort;
+``` { .sql .ex-good title="Recommended · mr_size.sql" }
+--8<-- "devx-engineer/10-ai-assistant/en/mr_size.sql"
 ```
 
 #### 4. Reading the vendor's number
@@ -1615,6 +897,8 @@ The 55% figure comes from a controlled experiment on a short task (writing an HT
 #### Possible oral answer
 
 > "First I set the frame: data, contract, agent rights. Then a six-week pilot with four varied teams, baselines, and a comparison group. I measure lead time, failure rate, MR size and perception, not the suggestion acceptance rate. The 55% figure comes from an isolated task: I do not use it to decide. At the end, a grid says in advance what leads to generalizing, adjusting or stopping."
+
+<div class="exec-run" data-exercise="devx-engineer/10-ai-assistant"></div>
 
 **Read next**: [AI coding assistants](../../knowledge/devx.md#ai-coding-assistants), [Writing an effective instructions file](../../knowledge/ia-agents.md#writing-an-effective-instructions-file), [What the AI Act changes for a dev team](../../knowledge/ia-entreprise.md#what-it-changes-for-a-dev-and-qa-team), [Deciding with data](../../knowledge/donnees-decision.md#deciding-with-data), [Proving a tool's value with a pilot](../../knowledge/devx.md#proving-a-tools-value-with-a-pilot)
 

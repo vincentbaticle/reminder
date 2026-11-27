@@ -1,0 +1,13 @@
+title.fr = "Rédiger un ADR : quelle base pour un catalogue produits ?"
+title.en = "Write an ADR: which database for a product catalog?"
+page = "entretiens/software-architect/exercices"
+anchor.fr = "exercice-2-rediger-un-adr-quelle-base-pour-un-catalogue-produits"
+anchor.en = "exercise-2-write-an-adr-which-database-for-a-product-catalog"
+runtime = "docker"
+requires = "Postgres"
+
+[[steps]]
+run = "docker compose run --rm tests"
+
+[[steps]]
+run = "docker compose down -v"

@@ -1,0 +1,18 @@
+# Avoid: four stages in series, lint and image wait for the end of the tests
+stages: [install, lint, test, build]
+
+install:
+  stage: install
+  script: [pip install uv, uv sync]
+
+lint:
+  stage: lint
+  script: [uv run ruff check .]
+
+tests:
+  stage: test
+  script: [uv run pytest]
+
+build-image:
+  stage: build
+  script: [docker build -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA" .]

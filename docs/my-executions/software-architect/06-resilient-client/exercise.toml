@@ -1,0 +1,10 @@
+title.fr = "Client résilient : timeout, retry avec backoff et jitter, circuit breaker"
+title.en = "Resilient client: timeout, retry with backoff and jitter, circuit breaker"
+page = "entretiens/software-architect/exercices"
+anchor.fr = "exercice-6-client-resilient-timeout-retry-avec-backoff-et-jitter-circuit-breaker"
+anchor.en = "exercise-6-resilient-client-timeout-retry-with-backoff-and-jitter-circuit-breaker"
+runtime = "browser"
+packages = []
+
+[[steps]]
+run = "pytest"

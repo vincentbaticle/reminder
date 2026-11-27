@@ -1,0 +1,4 @@
+split: p = 0.45
+week 1: +2.50 points, interval +1.70 to +3.30
+week 2: +0.70 points, interval -0.09 to +1.49
+notifications guardrail: +0.30 points, upper bound +0.64, ok=False

@@ -1,0 +1,10 @@
+title.fr = "Écrire un contrôle de qualité en Python"
+title.en = "Writing a data quality check in Python"
+page = "entretiens/data-analyst/exercices"
+anchor.fr = "exercice-3-ecrire-un-controle-de-qualite-en-python"
+anchor.en = "exercise-3-writing-a-data-quality-check-in-python"
+runtime = "browser"
+packages = ["pandas"]
+
+[[steps]]
+run = "pytest"

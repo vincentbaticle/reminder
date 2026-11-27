@@ -1,0 +1,10 @@
+title.fr = "Analyser une enquête développeurs sans exposer personne"
+title.en = "Analyse a developer survey without exposing anyone"
+page = "entretiens/devx-engineer/exercices"
+anchor.fr = "exercice-6-analyser-une-enquete-developpeurs-sans-exposer-personne"
+anchor.en = "exercise-6-analyse-a-developer-survey-without-exposing-anyone"
+runtime = "browser"
+packages = []
+
+[[steps]]
+run = "pytest"

@@ -1,0 +1,6 @@
+# Bien : tout nouvel import de legacy_config fait échouer le lint, avec le lien de migration
+[tool.ruff.lint]
+extend-select = ["TID251"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"legacy_config".msg = "retirée le 30 avril, voir le guide de migration"

@@ -189,7 +189,7 @@ flowchart TD
 
 ``` { .sql .ex-bad title="À éviter" }
 -- À éviter : des événements, pas des personnes, et dimanche comparé à samedi
-SELECT DATE(event_time) AS day, COUNT(*) AS events
+SELECT CAST(event_time AS DATE) AS day, COUNT(*) AS events
 FROM events
 WHERE event_time >= CURRENT_DATE - INTERVAL '2 days'
 GROUP BY 1
@@ -198,35 +198,8 @@ ORDER BY 1;
 
 Bien : des utilisateurs distincts, par plateforme, comparés à la moyenne des quatre mêmes jours de semaine précédents.
 
-``` { .sql .ex-good title="Recommandé" }
--- Bien : utilisateurs distincts par jour et par plateforme, sur 29 jours
-WITH daily AS (
-    SELECT
-        DATE(event_time) AS day,
-        platform,
-        COUNT(DISTINCT user_id) AS active_users
-    FROM events
-    WHERE event_name = 'recipe_opened'
-      AND event_time >= CURRENT_DATE - INTERVAL '29 days'
-      AND event_time < CURRENT_DATE
-    GROUP BY 1, 2
-)
--- Bien : hier comparé aux quatre mêmes jours de semaine précédents
-SELECT
-    today.platform,
-    today.active_users,
-    ROUND(AVG(past.active_users)) AS same_weekday_avg,
-    ROUND(
-        100.0 * (today.active_users - AVG(past.active_users)) / AVG(past.active_users),
-        1
-    ) AS change_pct
-FROM daily AS today
-JOIN daily AS past
-  ON past.platform = today.platform
- AND past.day IN (today.day - 7, today.day - 14, today.day - 21, today.day - 28)
-WHERE today.day = CURRENT_DATE - 1
-GROUP BY today.platform, today.active_users
-ORDER BY change_pct;
+``` { .sql .ex-good title="Recommandé · active_users_by_platform.sql" }
+--8<-- "product-manager/02-active-users-drop/fr/active_users_by_platform.sql"
 ```
 
 Résultat (exemple) :
@@ -250,22 +223,8 @@ La baisse est réelle (les trois plateformes ont des données, le web et iOS son
 
 La version 5.0 de l'appli Android est sortie jeudi, en déploiement progressif dans le magasin d'applications.
 
-``` { .sql .ex-good title="Recommandé" }
--- Bien : l'entonnoir de connexion par version, sur Android, depuis la sortie de la 5.0
-SELECT
-    app_version,
-    COUNT(DISTINCT user_id) FILTER (WHERE event_name = 'app_opened') AS opened,
-    COUNT(DISTINCT user_id) FILTER (WHERE event_name = 'login_succeeded') AS logged_in,
-    ROUND(
-        100.0 * COUNT(DISTINCT user_id) FILTER (WHERE event_name = 'login_succeeded')
-        / NULLIF(COUNT(DISTINCT user_id) FILTER (WHERE event_name = 'app_opened'), 0),
-        1
-    ) AS login_rate_pct
-FROM events
-WHERE platform = 'android'
-  AND event_time >= DATE '2026-11-12'
-GROUP BY app_version
-ORDER BY app_version;
+``` { .sql .ex-good title="Recommandé · login_funnel_by_version.sql" }
+--8<-- "product-manager/02-active-users-drop/fr/login_funnel_by_version.sql"
 ```
 
 | Étape, Android, dimanche (exemple) | Moyenne des 4 dimanches | Dimanche 15 | Version 4.9 seule | Version 5.0 seule |
@@ -307,6 +266,8 @@ Le <span class="term" data-term="simpson-paradox">paradoxe de Simpson</span> rap
 #### Réponse orale possible
 
 > « Je vérifie d'abord que la baisse est réelle, avec des utilisateurs distincts et une comparaison au même jour de la semaine. Elle l'est, et elle vient uniquement d'Android. Pas de cause externe : elle toucherait toutes les plateformes. En segmentant par version, je vois que seule la 5.0 perd des utilisateurs, et à l'étape de connexion. L'hypothèse, un lien de connexion qui ouvre le navigateur, se vérifie en dix minutes. J'arrête le déploiement, on corrige, on aide les utilisateurs bloqués, et j'ajoute une alerte par version. »
+
+<div class="exec-run" data-exercise="product-manager/02-active-users-drop"></div>
 
 **À relire** : [Enquêter sur une baisse de métrique](../../knowledge/product-management.md#enqueter-sur-une-baisse-de-metrique), [Entonnoir et activation](../../knowledge/product-management.md#entonnoir-et-activation), [Déploiement progressif](../../knowledge/livraison.md#deploiement-progressif), [Décider avec les données](../../knowledge/donnees-decision.md#decider-avec-les-donnees)
 
@@ -422,31 +383,8 @@ WHERE created_at >= DATE '2026-11-02';
 
 Bien : la part des utilisateurs qui créent une liste puis cuisinent la recette dans les 7 jours.
 
-``` { .sql .ex-good title="Recommandé" }
--- Bien : une ligne par utilisateur et par recette, à la première liste créée
-WITH lists AS (
-    SELECT user_id, recipe_id, MIN(created_at) AS list_at
-    FROM shopping_lists
-    WHERE created_at >= DATE '2026-11-02'
-      AND created_at < DATE '2026-11-30'
-    GROUP BY user_id, recipe_id
-),
--- Bien : la recette de la liste est cuisinée dans les 7 jours qui suivent
-cooked AS (
-    SELECT DISTINCT l.user_id
-    FROM lists AS l
-    JOIN recipe_cooked AS c
-      ON c.user_id = l.user_id
-     AND c.recipe_id = l.recipe_id
-     AND c.cooked_at BETWEEN l.list_at AND l.list_at + INTERVAL '7 days'
-)
--- Bien : un taux, avec son dénominateur visible
-SELECT
-    COUNT(DISTINCT l.user_id) AS users_with_list,
-    COUNT(DISTINCT c.user_id) AS users_who_cooked,
-    ROUND(100.0 * COUNT(DISTINCT c.user_id) / COUNT(DISTINCT l.user_id), 1) AS list_to_cook_pct
-FROM lists AS l
-LEFT JOIN cooked AS c ON c.user_id = l.user_id;
+``` { .sql .ex-good title="Recommandé · list_to_cook_rate.sql" }
+--8<-- "product-manager/04-success-metric/fr/list_to_cook_rate.sql"
 ```
 
 #### 2. Le tableau des métriques
@@ -495,6 +433,8 @@ Si               adoption sous 5 % : la fonction est retirée, la leçon notée
 
 > « Je ne compte pas les listes créées : ça monte toujours. Je mesure le comportement visé, une liste suivie d'une recette cuisinée dans la semaine, et le résultat de l'équipe, le deuxième plat des nouveaux inscrits. J'ajoute un garde-fou, la durée de session de recette, au cas où le bouton ferait partir les gens. J'écris le plan de marquage avant le développement, la cible, la date de lecture et la décision que je prendrai dans chaque cas, avec un groupe témoin grâce au flag. »
 
+<div class="exec-run" data-exercise="product-manager/04-success-metric"></div>
+
 **À relire** : [HEART](../../knowledge/product-management.md#heart), [Métriques garde-fous](../../knowledge/product-management.md#metriques-garde-fous), [Résultats plutôt que livrables](../../knowledge/product-management.md#resultats-plutot-que-livrables), [Définition de terminé](../../knowledge/product-management.md#definition-de-termine), [Éviter le piège de Goodhart](../../knowledge/culture-entreprise.md#eviter-le-piege-de-goodhart)
 
 ## Exercice 5. Lire le résultat d'un A/B test
@@ -537,58 +477,13 @@ if rate_b > rate_a:
 #### 2. Lire dans l'ordre : répartition, effet par semaine, garde-fou
 
 ``` { .python .ex-good title="Recommandé · ab_read.py" }
-"""Read an A/B test result: sample ratio, confidence interval per week, guardrail."""
-
-from math import sqrt
-from statistics import NormalDist
-
-Z_95 = NormalDist().inv_cdf(0.975)
-GUARDRAIL_MAX_INCREASE = 0.005
-
-
-# Bien : le déséquilibre d'échantillon est vérifié avant de lire l'effet
-def srm_p_value(n_a: int, n_b: int, expected_share_a: float = 0.5) -> float:
-    """Return the p-value of a chi-squared test (1 degree of freedom) on the group sizes."""
-    total = n_a + n_b
-    expected_a = total * expected_share_a
-    z = (n_a - expected_a) / sqrt(total * expected_share_a * (1 - expected_share_a))
-    return 2 * (1 - NormalDist().cdf(abs(z)))
-
-
-# Bien : un écart avec son intervalle à 95 %, pas un pourcentage seul
-def diff_with_ci(n_a: int, x_a: int, n_b: int, x_b: int) -> tuple[float, float, float]:
-    """Return the difference B minus A in points, with its 95% confidence interval."""
-    p_a, p_b = x_a / n_a, x_b / n_b
-    se = sqrt(p_a * (1 - p_a) / n_a + p_b * (1 - p_b) / n_b)
-    diff = p_b - p_a
-    return 100 * diff, 100 * (diff - Z_95 * se), 100 * (diff + Z_95 * se)
-
-
-# Bien : chaque semaine est lue à part, pour repérer un effet de nouveauté
-def report() -> None:
-    """Print the checks in the order they must be read."""
-    n_a, n_b = 20_000, 20_150
-    print(f"répartition : p = {srm_p_value(n_a, n_b):.2f}")
-    weeks = {"semaine 1": (3_980, 4_513), "semaine 2": (4_020, 4_191)}
-    for label, (x_a, x_b) in weeks.items():
-        diff, low, high = diff_with_ci(n_a, x_a, n_b, x_b)
-        print(f"{label} : {diff:+.2f} points, intervalle {low:+.2f} à {high:+.2f}")
-    diff, low, high = diff_with_ci(n_a, 600, n_b, 665)
-    ok = high / 100 <= GUARDRAIL_MAX_INCREASE
-    print(f"garde-fou notifications : {diff:+.2f} points, borne haute {high:+.2f}, ok={ok}")
-
-
-if __name__ == "__main__":
-    report()
+--8<-- "product-manager/05-ab-test-read/fr/ab_read.py"
 ```
 
 Sortie du script :
 
-``` { .text .ex-illus title="Illustration" }
-répartition : p = 0.45
-semaine 1 : +2.50 points, intervalle +1.70 à +3.30
-semaine 2 : +0.70 points, intervalle -0.09 à +1.49
-garde-fou notifications : +0.30 points, borne haute +0.64, ok=False
+``` { .text .ex-ref title="Référence · sortie de python ab_read.py" }
+--8<-- "product-manager/05-ab-test-read/fr/output.txt"
 ```
 
 [À prendre avec précaution : intervalles calculés avec l'approximation normale de deux proportions ; un outil d'expérimentation peut donner des valeurs légèrement différentes.]
@@ -620,6 +515,8 @@ Le « +8 % significatif » de l'outil est vrai pour la moyenne, mais il cache l'
 #### Réponse orale possible
 
 > « Je vérifie d'abord la répartition : 20 000 contre 20 150, compatible avec le hasard. Ensuite je lis l'écart semaine par semaine, avec son intervalle : +2,5 points la première semaine, +0,7 la deuxième avec un intervalle qui contient zéro. Sur des utilisateurs habitués, c'est la signature d'un effet de nouveauté. Le garde-fou n'est pas encore sûr non plus. Je prolonge de deux semaines avant de décider, et je garde un petit groupe témoin si on généralise. »
+
+<div class="exec-run" data-exercise="product-manager/05-ab-test-read"></div>
 
 **À relire** : [Expérimenter avec un A/B test](../../knowledge/product-management.md#experimenter-avec-un-ab-test), [A/B testing](../../knowledge/donnees-decision.md#ab-testing), [Métriques garde-fous](../../knowledge/product-management.md#metriques-garde-fous)
 

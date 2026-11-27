@@ -1,0 +1,14 @@
+title.fr = "Concevoir une CI utile plutôt qu'une CI interminable"
+title.en = "Design a useful CI rather than an endless one"
+page = "entretiens/staff-engineer/exercices"
+anchor.fr = "exercice-3-concevoir-une-ci-utile-plutot-quune-ci-interminable"
+anchor.en = "exercise-3-design-a-useful-ci-rather-than-an-endless-one"
+runtime = "docker"
+requires = "PyYAML"
+packages = []
+
+[[steps]]
+run = "docker compose run --rm --build tests"
+
+[[steps]]
+run = "docker compose down -v"

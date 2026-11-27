@@ -505,6 +505,16 @@ Pour chaque métier, les questions posées avec une piste de réponse et des lie
 
     [:octicons-arrow-right-24: Questions](entretiens/data-analyst/questions.md) · [:octicons-arrow-right-24: Exercices](entretiens/data-analyst/exercices.md)
 
+-   :material-robot-outline:{ .lg .middle } **AI Engineer**
+
+    ---
+
+    LLM, contexte et prompts, RAG et son évaluation, agents, MCP, hooks et permissions, evals et pass^k, injection de prompt, passerelle LLM, coût, AI Act.
+
+    *:material-calendar-check: Mis à jour le 27/11/2026*
+
+    [:octicons-arrow-right-24: Questions](entretiens/ai-engineer/questions.md) · [:octicons-arrow-right-24: Exercices](entretiens/ai-engineer/exercices.md)
+
 </div>
 
 ## Divers

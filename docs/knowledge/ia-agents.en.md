@@ -1240,7 +1240,7 @@ The typical questions:
 
 What makes a good answer: name the mechanism, give a concrete example, then say **what the model does not guarantee and which deterministic mechanism covers it** (test, hook, permission). That is what separates an enthusiastic user's answer from an engineer's.
 
-The questions by role, with more detailed answers and worked exercises: [QA Engineer](../entretiens/qa-engineer/questions.md), [Software Engineer](../entretiens/software-engineer/questions.md).
+The questions by role, with more detailed answers and worked exercises: [QA Engineer](../entretiens/qa-engineer/questions.md), [Software Engineer](../entretiens/software-engineer/questions.md), [AI Engineer](../entretiens/ai-engineer/questions.md).
 
 ## What to use in which situation
 

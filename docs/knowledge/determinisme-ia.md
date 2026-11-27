@@ -1145,7 +1145,7 @@ Les questions typiques :
 
 Ce qui fait une bonne réponse : dire où exactement la sortie du modèle est vérifiée, et ce que la vérification ne couvre pas.
 
-Les questions par métier, avec des réponses plus détaillées et des exercices corrigés : [QA Engineer](../entretiens/qa-engineer/questions.md), [Software Engineer](../entretiens/software-engineer/questions.md), [Product Manager](../entretiens/product-manager/questions.md).
+Les questions par métier, avec des réponses plus détaillées et des exercices corrigés : [QA Engineer](../entretiens/qa-engineer/questions.md), [Software Engineer](../entretiens/software-engineer/questions.md), [Product Manager](../entretiens/product-manager/questions.md), [AI Engineer](../entretiens/ai-engineer/questions.md).
 
 ## Quoi utiliser dans quelle situation
 

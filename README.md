@@ -70,6 +70,7 @@ Pour chaque métier, les questions avec une piste de réponse et des liens vers 
 - Workplace Engineer : [questions](docs/entretiens/workplace-engineer/questions.md), [exercices en direct](docs/entretiens/workplace-engineer/exercices.md)
 - Product Manager : [questions](docs/entretiens/product-manager/questions.md), [exercices en direct](docs/entretiens/product-manager/exercices.md)
 - Data Analyst : [questions](docs/entretiens/data-analyst/questions.md), [exercices en direct](docs/entretiens/data-analyst/exercices.md)
+- AI Engineer : [questions](docs/entretiens/ai-engineer/questions.md), [exercices en direct](docs/entretiens/ai-engineer/exercices.md)
 
 ## Divers
 

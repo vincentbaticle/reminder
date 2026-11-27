@@ -8000,6 +8000,42 @@ window.REMINDER_TERMS = {
    "definition": "Predetermined Change Control Plan : plan décrit à l’avance à l’autorité (FDA) qui liste les modifications prévues d’un modèle médical, leur méthode de validation et l’évaluation de leur impact.",
    "example": "Le fabricant prévoit de réentraîner le modèle chaque année sur de nouvelles images, avec un seuil de performance minimum décrit dans le PCCP.",
    "example_is_code": false
+  },
+  "recall-at-k": {
+   "term": "Recall@k",
+   "definition": "Part des questions d’un jeu d’évaluation dont le bon passage figure parmi les k premiers résultats de la recherche.",
+   "example": "Sur 50 questions annotées, le bon passage est dans les 3 premiers résultats pour 41 d’entre elles : recall@3 = 0,82.",
+   "example_is_code": false
+  },
+  "mrr": {
+   "term": "MRR (mean reciprocal rank)",
+   "definition": "Moyenne, sur toutes les questions, de 1 divisé par le rang du bon résultat : 1 s’il arrive premier, 0,5 deuxième, 0 s’il est absent.",
+   "example": "Trois questions, bon passage aux rangs 1, 2 et absent : MRR = (1 + 0,5 + 0) / 3 = 0,5.",
+   "example_is_code": false
+  },
+  "context-engineering": {
+   "term": "Context engineering",
+   "definition": "Décider de tout ce que le modèle voit à chaque tour (instructions, fichiers, résultats d’outils, historique, mémoire), et pas seulement de la formulation de la demande.",
+   "example": "Au lieu d’allonger le prompt, Ada donne à l’agent la commande de test et le chemin des deux fichiers utiles, et retire 100 lignes de règles périmées.",
+   "example_is_code": false
+  },
+  "lethal-trifecta": {
+   "term": "Lethal trifecta",
+   "definition": "Expression de Simon Willison (2025) : un agent devient exploitable par injection de prompt quand il réunit accès à des données privées, lecture de contenus non fiables et moyen d’envoyer des données vers l’extérieur.",
+   "example": "Un agent qui lit les tickets, peut lire .env et peut envoyer des e-mails réunit les trois ; si l’e-mail devient un brouillon validé par un humain, l’attaque ne sort plus.",
+   "example_is_code": false
+  },
+  "luhn": {
+   "term": "Algorithme de Luhn",
+   "definition": "Somme de contrôle simple qui valide un numéro de carte bancaire : une faute de frappe sur un chiffre la fait échouer.",
+   "example": "def luhn_ok(number: str) -> bool:\n    total = 0\n    for i, d in enumerate(int(c) for c in reversed(number)):\n        total += d if i % 2 == 0 else (d * 2 - 9 if d > 4 else d * 2)\n    return total % 10 == 0\n\nluhn_ok(\"4111111111111111\")  # True",
+   "example_is_code": true
+  },
+  "canonical-answer": {
+   "term": "Réponse canonique",
+   "definition": "Réponse écrite et relue par l’équipe responsable, renvoyée telle quelle à tout le monde sur un sujet sensible, au lieu d’une réponse rédigée par le modèle.",
+   "example": "Toute question sur le report des congés payés reçoit le même paragraphe validé par les RH, avec le lien vers la note officielle.",
+   "example_is_code": false
   }
  },
  "en": {
@@ -15999,6 +16035,42 @@ window.REMINDER_TERMS = {
    "term": "PCCP",
    "definition": "Predetermined Change Control Plan: a plan described in advance to the authority (FDA) listing a medical model's planned changes, their validation method and how their impact is assessed.",
    "example": "The manufacturer plans to retrain the model every year on new images, with a minimum performance threshold described in the PCCP.",
+   "example_is_code": false
+  },
+  "recall-at-k": {
+   "term": "Recall@k",
+   "definition": "Share of the questions in an evaluation set whose correct passage is among the first k search results.",
+   "example": "Out of 50 annotated questions, the correct passage is in the top 3 results for 41 of them: recall@3 = 0.82.",
+   "example_is_code": false
+  },
+  "mrr": {
+   "term": "MRR (mean reciprocal rank)",
+   "definition": "Average, over all questions, of 1 divided by the rank of the correct result: 1 if it comes first, 0.5 second, 0 if it is missing.",
+   "example": "Three questions, correct passage at ranks 1, 2 and missing: MRR = (1 + 0.5 + 0) / 3 = 0.5.",
+   "example_is_code": false
+  },
+  "context-engineering": {
+   "term": "Context engineering",
+   "definition": "Deciding everything the model sees at each turn (instructions, files, tool results, history, memory), not only how the request is worded.",
+   "example": "Instead of making the prompt longer, Ada gives the agent the test command and the path of the two useful files, and removes 100 lines of stale rules.",
+   "example_is_code": false
+  },
+  "lethal-trifecta": {
+   "term": "Lethal trifecta",
+   "definition": "Simon Willison’s phrase (2025): an agent becomes exploitable by prompt injection when it combines access to private data, exposure to untrusted content and a way to send data out.",
+   "example": "An agent that reads tickets, can read .env and can send e-mails has all three; if the e-mail becomes a draft approved by a human, the attack can no longer get out.",
+   "example_is_code": false
+  },
+  "luhn": {
+   "term": "Luhn algorithm",
+   "definition": "A simple checksum that validates a payment card number: a typo on one digit makes it fail.",
+   "example": "def luhn_ok(number: str) -> bool:\n    total = 0\n    for i, d in enumerate(int(c) for c in reversed(number)):\n        total += d if i % 2 == 0 else (d * 2 - 9 if d > 4 else d * 2)\n    return total % 10 == 0\n\nluhn_ok(\"4111111111111111\")  # True",
+   "example_is_code": true
+  },
+  "canonical-answer": {
+   "term": "Canonical answer",
+   "definition": "An answer written and reviewed by the team in charge, returned as is to everyone on a sensitive topic, instead of an answer drafted by the model.",
+   "example": "Every question about carrying over paid leave gets the same paragraph approved by HR, with the link to the official note.",
    "example_is_code": false
   }
  }

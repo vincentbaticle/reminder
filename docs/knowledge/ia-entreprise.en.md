@@ -763,4 +763,4 @@ The typical questions:
 
 What makes a good answer: separate **what is measured or required by a text** from what is opinion, date the rules and figures, since they change fast, and say where the line is (tools measured, not people judged).
 
-The questions by role, with more detailed answers and worked exercises: [Staff Engineer](../entretiens/staff-engineer/questions.md), [DevX Engineer](../entretiens/devx-engineer/questions.md), [QA Engineer](../entretiens/qa-engineer/questions.md), [Software Architect](../entretiens/software-architect/questions.md).
+The questions by role, with more detailed answers and worked exercises: [Staff Engineer](../entretiens/staff-engineer/questions.md), [DevX Engineer](../entretiens/devx-engineer/questions.md), [QA Engineer](../entretiens/qa-engineer/questions.md), [Software Architect](../entretiens/software-architect/questions.md), [AI Engineer](../entretiens/ai-engineer/questions.md).

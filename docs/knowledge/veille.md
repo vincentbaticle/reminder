@@ -4,10 +4,10 @@
     Ces notes sont des pense-bêtes personnels, pas une source de vérité. Elles reflètent ma compréhension et mes choix : leur contenu reste subjectif, malgré les citations et les références qu'il contient. Il peut être incomplet, simplifié, inexact ou dépassé. Vérifiez toujours dans la documentation officielle avant de l'appliquer. Ce contenu est fourni tel quel, sans aucune garantie : son utilisation se fait sous votre seule responsabilité.
 
 !!! audience "Pour qui, pour quoi"
-    - **Métiers** : développeur, QA, architecte, ingénieur plateforme ou DevX, ingénieur workplace, product manager, data analyst.
+    - **Métiers** : développeur, QA, architecte, ingénieur plateforme ou DevX, ingénieur workplace, product manager, data analyst, AI engineer.
     - **Usages** : je prépare un entretien où l'on me demande « comment fais-tu ta veille ? » ; je cherche trois sources fiables pour mon métier sans m'abonner à trente ; mon équipe doit choisir un outil de test et je veux savoir s'il est assez mûr ; je veux un créneau et une méthode qui tiennent dans une semaine chargée.
 
-Faire de la veille, c'est suivre ce qui change dans mon métier (outils, pratiques, idées) sans y passer mes journées. Cette page dit pourquoi, quand et comment la faire, puis liste les sources les plus citées pour sept métiers : architecte, DevX et plateforme, QA, développeur, workplace et IT interne, product manager, data analyst.
+Faire de la veille, c'est suivre ce qui change dans mon métier (outils, pratiques, idées) sans y passer mes journées. Cette page dit pourquoi, quand et comment la faire, puis liste les sources les plus citées pour huit métiers : architecte, DevX et plateforme, QA, développeur, workplace et IT interne, product manager, data analyst, AI engineer.
 
 !!! noob "As noob"
     La veille, c'est comme regarder la météo avant une randonnée : quelques minutes régulières suffisent pour ne pas être surpris par l'orage, sans devenir météorologue. Je ne cherche pas à tout savoir, seulement à voir venir ce qui va toucher mon travail. La phrase à retenir : **une veille utile est courte, régulière et tournée vers mes prochaines décisions.**
@@ -177,6 +177,19 @@ Pièges :
 | [ESMA, questions-réponses](https://www.esma.europa.eu/questions-and-answers) (mises à jour régulièrement) | site officiel | les réponses officielles aux cas ambigus de déclaration, à citer quand une règle se discute |
 | [Comité de Bâle, publications](https://www.bis.org/bcbs/) (BCBS 239 publié en janvier 2013) | textes de référence | les principes de qualité des données de risque attendus des banques |
 
+## AI engineer
+
+| Source | Format | Pourquoi la suivre |
+|---|---|---|
+| [Simon Willison's Weblog](https://simonwillison.net/) (depuis 2002) | blog, notes quotidiennes | essais concrets des nouveaux modèles et outils, et la référence sur l'injection de prompt (« The lethal trifecta », juin 2025) ; complète [Sécurité du contexte](ia-agents.md#securite-du-contexte) |
+| [Anthropic Engineering](https://www.anthropic.com/engineering) (date de création non indiquée) | articles techniques | evals d'agents, context engineering, conception d'outils pour agents ; source d'éditeur, à croiser |
+| [Chip Huyen, « AI Engineering »](https://huyenchip.com/books/) (O'Reilly, 2025) | livre | construire des applications sur des modèles existants : évaluation, RAG, agents, coût et latence |
+| [Hamel Husain](https://hamel.dev/) (date de création à vérifier) | blog, cours | évaluer un produit à base de LLM : analyse d'erreurs, jeux d'évaluation, juges ; complète [Tester un système à base d'agents](ia-capacites.md#tester-un-systeme-a-base-dagents) |
+| [Eugene Yan](https://eugeneyan.com/) (date de création à vérifier) | blog | patterns de systèmes à base de LLM, évaluation, recherche et recommandation, avec des retours d'expérience |
+| [Latent Space](https://www.latent.space/) (swyx et Alessio Fanelli, depuis 2023, à vérifier) | newsletter, podcast | l'actualité du métier d'AI engineer, entretiens avec les équipes qui construisent les outils |
+| [OWASP Top 10 for LLM Applications](https://genai.owasp.org/llm-top-10/) (édition 2025) | référentiel | les risques de sécurité propres aux LLM, à relire à chaque nouvelle édition |
+| [Model Context Protocol](https://modelcontextprotocol.io/) (spécification publiée en novembre 2024, versions datées) | spécification | ce que MCP permet vraiment, version par version ; détail dans [MCP](ia-capacites.md#mcp-model-context-protocol) |
+
 ## Mesurer le succès
 
 Je sais que ma veille marche quand elle change des décisions, pas quand je lis beaucoup. Avant de changer ma méthode, je note une base : par exemple, sur les trois derniers mois, combien de sujets j'ai essayés et combien de choix d'équipe citaient une source. Je reprends la même mesure trois mois plus tard. La métrique garde-fou est le temps passé : si la veille dépasse le créneau prévu (1 h par semaine dans mon exemple), elle grignote le travail au lieu de l'aider.
@@ -219,11 +232,12 @@ Les questions typiques :
 - « Comment suis-tu les failles qui touchent les postes de travail ? » Pour répondre : je cite une source de failles réellement exploitées et une source d'alertes, et je dis comment elles décident de l'urgence d'un déploiement ([Workplace et IT interne](#workplace-et-it-interne)).
 - « Quels auteurs produit lis-tu, et qu'as-tu changé grâce à eux ? » Pour répondre : je cite deux sources et une pratique que j'ai essayée, comme un entretien utilisateur par semaine ([Product manager](#product-manager)).
 - « Comment suis-tu les évolutions réglementaires qui touchent tes contrôles ? » Pour répondre : je cite les actualités et les questions-réponses de l'ESMA, et je dis comment une nouvelle norme devient une analyse d'impact sur les champs contrôlés ([Data analyst](#data-analyst)).
+- « Les modèles changent chaque mois : comment restes-tu à jour sans tout essayer ? » Pour répondre : je cite deux sources qui testent en pratique, je garde mon jeu d'évaluation et je n'essaie un nouveau modèle que sur lui, pas sur une impression ([AI engineer](#ai-engineer)).
 - « Comment restes-tu à jour sur les outils de test ? » Pour répondre : je lis les notes de version de l'outil, une newsletter de test, et je suis une communauté comme Ministry of Testing ([QA](#qa)).
 
 Ce qui fait une bonne réponse : montrer une habitude régulière plutôt qu'une liste de noms, avec une méthode, deux ou trois sources vraiment lues, et un exemple de chose essayée puis partagée.
 
-Les questions par métier, avec des réponses plus détaillées et des exercices corrigés : [Staff Engineer](../entretiens/staff-engineer/questions.md), [DevX Engineer](../entretiens/devx-engineer/questions.md), [QA Engineer](../entretiens/qa-engineer/questions.md), [Software Engineer](../entretiens/software-engineer/questions.md), [Software Architect](../entretiens/software-architect/questions.md), [Workplace Engineer](../entretiens/workplace-engineer/questions.md), [Product Manager](../entretiens/product-manager/questions.md), [Data Analyst](../entretiens/data-analyst/questions.md).
+Les questions par métier, avec des réponses plus détaillées et des exercices corrigés : [Staff Engineer](../entretiens/staff-engineer/questions.md), [DevX Engineer](../entretiens/devx-engineer/questions.md), [QA Engineer](../entretiens/qa-engineer/questions.md), [Software Engineer](../entretiens/software-engineer/questions.md), [Software Architect](../entretiens/software-architect/questions.md), [Workplace Engineer](../entretiens/workplace-engineer/questions.md), [Product Manager](../entretiens/product-manager/questions.md), [Data Analyst](../entretiens/data-analyst/questions.md), [AI Engineer](../entretiens/ai-engineer/questions.md).
 
 ## Quoi suivre selon le besoin
 
@@ -240,3 +254,5 @@ Les questions par métier, avec des réponses plus détaillées et des exercices
 | je suis product manager et je veux progresser sur la discovery, comme apprendre à interviewer des utilisateurs sans orienter leurs réponses | Product Talk, SVPG, Nielsen Norman Group |
 | je suis data analyst dans une équipe de contrôle et je veux savoir à temps qu'une nouvelle norme change les champs à déclarer | actualités et questions-réponses de l'ESMA |
 | je veux écrire des requêtes et des scripts de contrôle plus sûrs, sans pièges de `NULL` ni de types | Modern SQL, « Python for Data Analysis », notes de version de pandas |
+| un nouveau modèle sort chaque mois et je veux savoir lequel mérite un essai sur mon assistant, sans croire chaque annonce | Simon Willison's Weblog, Latent Space, puis mon propre jeu d'évaluation |
+| je construis une fonctionnalité à base de LLM et je ne sais pas comment prouver qu'elle marche | Hamel Husain, Eugene Yan, « AI Engineering » de Chip Huyen |

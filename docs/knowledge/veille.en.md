@@ -4,10 +4,10 @@
     These notes are personal cheat sheets, not a source of truth. They reflect my own understanding and choices: their content remains subjective, despite the quotes and references it contains. It may be incomplete, simplified, inaccurate or outdated. Always check the official documentation before applying it. This content is provided as is, without any warranty: you use it at your own risk.
 
 !!! audience "Who and what for"
-    - **Roles**: developer, QA engineer, architect, platform or DevX engineer, workplace engineer, product manager, data analyst.
+    - **Roles**: developer, QA engineer, architect, platform or DevX engineer, workplace engineer, product manager, data analyst, AI engineer.
     - **Uses**: I prepare an interview where I am asked "how do you keep up to date?"; I look for three reliable sources for my role without subscribing to thirty; my team has to pick a test tool and I want to know whether it is mature enough; I want a slot and a method that fit in a busy week.
 
-Tech watch means keeping up with what changes in my job (tools, practices, ideas) without spending my days on it. This page says why, when and how to do it, then lists the most quoted sources for seven roles: architect, DevX and platform, QA, developer, workplace and internal IT, product manager, data analyst.
+Tech watch means keeping up with what changes in my job (tools, practices, ideas) without spending my days on it. This page says why, when and how to do it, then lists the most quoted sources for eight roles: architect, DevX and platform, QA, developer, workplace and internal IT, product manager, data analyst, AI engineer.
 
 !!! noob "As noob"
     Tech watch is like checking the weather before a hike: a few regular minutes are enough not to be caught by the storm, without becoming a meteorologist. I do not try to know everything, only to see coming what will affect my work. The takeaway: **useful tech watch is short, regular and aimed at my next decisions.**
@@ -177,6 +177,19 @@ Traps:
 | [ESMA, questions and answers](https://www.esma.europa.eu/questions-and-answers) (updated regularly) | official website | the official answers to ambiguous reporting cases, to quote when a rule is debated |
 | [Basel Committee, publications](https://www.bis.org/bcbs/) (BCBS 239 published in January 2013) | reference texts | the risk data quality principles expected from banks |
 
+## AI engineer
+
+| Source | Format | Why follow it |
+|---|---|---|
+| [Simon Willison's Weblog](https://simonwillison.net/) (since 2002) | blog, daily notes | hands-on trials of new models and tools, and the reference on prompt injection ("The lethal trifecta", June 2025); complements [Context security](ia-agents.md#context-security) |
+| [Anthropic Engineering](https://www.anthropic.com/engineering) (creation date not stated) | technical articles | agent evals, context engineering, tool design for agents; vendor source, cross-check it |
+| [Chip Huyen, "AI Engineering"](https://huyenchip.com/books/) (O'Reilly, 2025) | book | building applications on existing models: evaluation, RAG, agents, cost and latency |
+| [Hamel Husain](https://hamel.dev/) (creation date to check) | blog, courses | evaluating an LLM product: error analysis, evaluation sets, judges; complements [Testing an agent-based system](ia-capacites.md#testing-an-agent-based-system) |
+| [Eugene Yan](https://eugeneyan.com/) (creation date to check) | blog | patterns for LLM-based systems, evaluation, search and recommendation, with field reports |
+| [Latent Space](https://www.latent.space/) (swyx and Alessio Fanelli, since 2023, to check) | newsletter, podcast | news of the AI engineer job, interviews with the teams that build the tools |
+| [OWASP Top 10 for LLM Applications](https://genai.owasp.org/llm-top-10/) (2025 edition) | reference list | the security risks specific to LLMs, to reread at each new edition |
+| [Model Context Protocol](https://modelcontextprotocol.io/) (specification published in November 2024, dated versions) | specification | what MCP really allows, version by version; details in [MCP](ia-capacites.md#mcp-model-context-protocol) |
+
 ## Measuring success
 
 I know my tech watch works when it changes decisions, not when I read a lot. Before changing my method, I write down a baseline: for example, over the last three months, how many topics I tried and how many team choices quoted a source. I take the same measure three months later. The guard metric is the time spent: if the watch goes beyond the planned slot (1 hour a week in my example), it eats into the work instead of helping it.
@@ -219,11 +232,12 @@ The typical questions:
 - "How do you follow the vulnerabilities that affect employee laptops?" How I answer: I name a source of actually exploited vulnerabilities and an alert source, and I say how they decide how urgent a rollout is ([Workplace and internal IT](#workplace-and-internal-it)).
 - "Which product authors do you read, and what did you change thanks to them?" How I answer: I name two sources and one practice I tried, like one user interview a week ([Product manager](#product-manager)).
 - "How do you follow the regulatory changes that affect your checks?" How I answer: I cite ESMA's news and questions and answers, and I say how a new standard becomes an impact analysis on the checked fields ([Data analyst](#data-analyst)).
+- "Models change every month: how do you stay up to date without trying everything?" How I answer: I name two sources that test hands-on, I keep my own evaluation set and I only try a new model against it, not on a feeling ([AI engineer](#ai-engineer)).
 - "How do you stay up to date on test tools?" How I answer: I read the tool's release notes and a testing newsletter, and I follow a community like Ministry of Testing ([QA](#qa)).
 
 What makes a good answer: show a regular habit rather than a list of names, with a method, two or three sources really read, and an example of something tried then shared.
 
-The questions by role, with more detailed answers and worked exercises: [Staff Engineer](../entretiens/staff-engineer/questions.md), [DevX Engineer](../entretiens/devx-engineer/questions.md), [QA Engineer](../entretiens/qa-engineer/questions.md), [Software Engineer](../entretiens/software-engineer/questions.md), [Software Architect](../entretiens/software-architect/questions.md), [Workplace Engineer](../entretiens/workplace-engineer/questions.md), [Product Manager](../entretiens/product-manager/questions.md), [Data Analyst](../entretiens/data-analyst/questions.md).
+The questions by role, with more detailed answers and worked exercises: [Staff Engineer](../entretiens/staff-engineer/questions.md), [DevX Engineer](../entretiens/devx-engineer/questions.md), [QA Engineer](../entretiens/qa-engineer/questions.md), [Software Engineer](../entretiens/software-engineer/questions.md), [Software Architect](../entretiens/software-architect/questions.md), [Workplace Engineer](../entretiens/workplace-engineer/questions.md), [Product Manager](../entretiens/product-manager/questions.md), [Data Analyst](../entretiens/data-analyst/questions.md), [AI Engineer](../entretiens/ai-engineer/questions.md).
 
 ## What to follow for which need
 
@@ -240,3 +254,5 @@ The questions by role, with more detailed answers and worked exercises: [Staff E
 | I am a product manager and want to get better at discovery, like learning to interview users without leading their answers | Product Talk, SVPG, Nielsen Norman Group |
 | I am a data analyst in a control team and I want to know in time that a new standard changes the fields to report | ESMA news and questions and answers |
 | I want to write safer control queries and scripts, without `NULL` or type pitfalls | Modern SQL, "Python for Data Analysis", pandas release notes |
+| a new model comes out every month and I want to know which one deserves a trial on my assistant, without believing every announcement | Simon Willison's Weblog, Latent Space, then my own evaluation set |
+| I build an LLM-based feature and I do not know how to prove it works | Hamel Husain, Eugene Yan, Chip Huyen's "AI Engineering" |

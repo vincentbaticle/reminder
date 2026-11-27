@@ -1145,7 +1145,7 @@ The typical questions:
 
 What makes a good answer: saying exactly where the model's output is checked, and what the check does not cover.
 
-The questions by role, with more detailed answers and worked exercises: [QA Engineer](../entretiens/qa-engineer/questions.md), [Software Engineer](../entretiens/software-engineer/questions.md), [Product Manager](../entretiens/product-manager/questions.md).
+The questions by role, with more detailed answers and worked exercises: [QA Engineer](../entretiens/qa-engineer/questions.md), [Software Engineer](../entretiens/software-engineer/questions.md), [Product Manager](../entretiens/product-manager/questions.md), [AI Engineer](../entretiens/ai-engineer/questions.md).
 
 ## What to use in which situation
 

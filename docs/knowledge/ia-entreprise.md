@@ -763,4 +763,4 @@ Les questions typiques :
 
 Ce qui fait une bonne réponse : séparer **ce qui est mesuré ou imposé par un texte** de ce qui relève de l'opinion, dater les règles et les chiffres, puisqu'ils changent vite, et dire où passe la limite (des outils mesurés, pas des personnes jugées).
 
-Les questions par métier, avec des réponses plus détaillées et des exercices corrigés : [Staff Engineer](../entretiens/staff-engineer/questions.md), [DevX Engineer](../entretiens/devx-engineer/questions.md), [QA Engineer](../entretiens/qa-engineer/questions.md), [Software Architect](../entretiens/software-architect/questions.md).
+Les questions par métier, avec des réponses plus détaillées et des exercices corrigés : [Staff Engineer](../entretiens/staff-engineer/questions.md), [DevX Engineer](../entretiens/devx-engineer/questions.md), [QA Engineer](../entretiens/qa-engineer/questions.md), [Software Architect](../entretiens/software-architect/questions.md), [AI Engineer](../entretiens/ai-engineer/questions.md).

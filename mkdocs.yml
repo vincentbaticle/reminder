@@ -202,6 +202,9 @@ nav:
       - Data Analyst:
           - Questions: entretiens/data-analyst/questions.md
           - Exercices en direct: entretiens/data-analyst/exercices.md
+      - AI Engineer:
+          - Questions: entretiens/ai-engineer/questions.md
+          - Exercices en direct: entretiens/ai-engineer/exercices.md
   - Divers:
       - Expressions courantes (multilingue): knowledge/expressions.md
       - Veille technique par métier: knowledge/veille.md

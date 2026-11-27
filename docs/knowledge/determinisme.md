@@ -98,7 +98,7 @@ Avant de corriger, je nomme la source. Un `sleep(2)` ajouté au hasard cache un 
 | **concurrence** : threads, requêtes en parallèle, rendu du navigateur | le clic part avant que le bouton soit actif ; deux commandes prennent la dernière place | attendre un état, jamais une durée ; simulation déterministe |
 | **réseau et services externes** | l'API météo de test répond en 8 s certains jours | faux service, réponses enregistrées ([Isoler le monde extérieur](#isoler-le-monde-exterieur)) |
 | **environnement** : versions de dépendances, image de base, variables | vert en local, rouge en CI après une mise à jour d'une dépendance transitive | lockfile, image épinglée par digest, build reproductible |
-| **calcul flottant** entre machines | le replay d'un jeu diverge sur ARM et pas sur x64 ; un entraînement sur GPU ne redonne pas la même perte | options de compilation, virgule fixe, ordre de sommation fixé ([jeu vidéo](determinisme-jeu-video.md#flottants-plateformes-et-virgule-fixe), [calcul parallèle](donnees-decision.md#calcul-parallele-et-sommes-de-flottants)) |
+| **calcul flottant** entre machines | le replay d'un jeu diverge sur ARM et pas sur x64 ; un entraînement sur GPU ne redonne pas la même perte | options de compilation, virgule fixe, ordre de sommation fixé ([jeu vidéo](determinisme-ia.md#flottants-plateformes-et-virgule-fixe), [calcul parallèle](donnees-decision.md#calcul-parallele-et-sommes-de-flottants)) |
 | **modèle d'IA** | la skill produit un résumé différent à chaque fois | propriétés vérifiées, réponses enregistrées, taux de réussite ([Tester une skill](ia-capacites.md#tester-une-skill)) |
 
 ### Pousser le non-déterminisme aux bords
@@ -608,7 +608,7 @@ Les sections précédentes valent partout. Dans certains domaines, le détermini
 
 | Domaine | Pourquoi il a besoin de déterminisme | Ce qui casse sans lui | Où c'est expliqué |
 |---|---|---|---|
-| jeu vidéo | les machines des joueurs recalculent la même partie à partir des seules commandes, et un replay n'est qu'une graine et une liste d'entrées | la partie se désynchronise entre deux joueurs, le replay montre autre chose que ce qui s'est passé | [Déterminisme dans le jeu vidéo](determinisme-jeu-video.md) |
+| jeu vidéo | les machines des joueurs recalculent la même partie à partir des seules commandes, et un replay n'est qu'une graine et une liste d'entrées | la partie se désynchronise entre deux joueurs, le replay montre autre chose que ce qui s'est passé | [Jeu vidéo et IA](determinisme-ia.md#jeu-video-et-ia) |
 | systèmes embarqués et temps réel | le frein ou l'airbag doit réagir dans un délai garanti, à chaque fois : c'est le déterminisme du **temps**, pas seulement du résultat | la bonne réponse arrive trop tard, ce qui revient à une mauvaise réponse | [Systèmes embarqués et temps réel](temps-reel.md) |
 | réplication et consensus | chaque copie applique les mêmes opérations dans le même ordre et doit arriver au même état | deux réplicas divergent sans erreur visible, et la bascule montre d'autres données | [Réplication par machine à états](architecture.md#replication-par-machine-a-etats) |
 | systèmes distribués critiques | une seule graine pilote horloge, réseau et pannes simulés, pour rejouer un bug rare | le bug qui arrive une fois par mois n'est jamais reproduit | [Simulation déterministe](architecture.md#simulation-deterministe-des-systemes-distribues) |
@@ -621,6 +621,10 @@ Les sections précédentes valent partout. Dans certains domaines, le détermini
 | finance et reporting réglementaire | un montant est exact au centime, et un rapport passé se recalcule à l'identique pour un audit | un écart d'arrondi fait rejeter le rapport, l'auditeur ne retrouve pas le chiffre déclaré | [Calculs exacts et rapports rejouables](reporting-reglementaire.md#calculs-exacts-et-rapports-rejouables) |
 | builds et chaîne d'approvisionnement | deux builds des mêmes sources donnent le même binaire au bit près | personne ne peut prouver que le binaire publié vient bien de ces sources | [Builds reproductibles](gestionnaires-paquets.md#builds-reproductibles) |
 | front-end avec rendu serveur | le HTML rendu par le serveur et le premier rendu du navigateur doivent être identiques | erreur d'hydratation, page qui clignote ou perd ses gestionnaires d'événements | [Rendu déterministe et hydratation](front-end.md#rendu-deterministe-et-hydratation) |
+| IA générative, dans tous les domaines | le modèle ne répond jamais deux fois pareil, alors que tests, documentation, jeux et dispositifs médicaux ont besoin de résultats stables | tests instables, réponses contradictoires aux clients, résultats qu'on ne sait pas réexpliquer | [Déterminisme et IA](determinisme-ia.md) |
+| écriture et enregistrement de tests avec l'IA | un test est un juge, il doit dire la même chose à chaque lancement | test auto-réparant qui passe sur le mauvais bouton, données de test qui changent à chaque lancement | [Écrire et enregistrer des tests avec l'IA](determinisme-ia.md#ecrire-et-enregistrer-des-tests-avec-lia) |
+| information et documentation | deux personnes qui posent la même question doivent recevoir la même réponse | l'assistant donne deux délais de remboursement différents | [Fournir de l'information et de la documentation](determinisme-ia.md#fournir-de-linformation-et-de-la-documentation) |
+| médical et santé | un résultat validé doit pouvoir être expliqué et refait à l'identique | un modèle modifié sans validation, un examen passé qu'on ne peut plus réexpliquer | [Médical et santé](determinisme-ia.md#medical-et-sante) |
 | agents d'IA et skills | le modèle ne répond jamais deux fois pareil : je sépare ce qui se teste de façon déterministe de ce qui se mesure en taux | une skill publiée se déclenche à tort ou casse sur un script renommé | [Tester une skill](ia-capacites.md#tester-une-skill) |
 
 **Comment lire cette carte.** Le socle de cette page (graine, horloge, ordre, isolation) s'applique dans chaque domaine. La colonne « Où c'est expliqué » ajoute ce que le domaine a de propre : le pas fixe d'un jeu, l'échéance d'une tâche temps réel, le rejeu d'un workflow, l'arrondi d'un montant.
@@ -683,7 +687,7 @@ Les questions par métier, avec des réponses plus détaillées et des exercices
 | mon test E2E clique avant que la page soit prête, sur le runner chargé seulement | attente d'un état avec `expect(...).toHaveText`, jamais `waitForTimeout` |
 | mon service appelle une API partenaire lente ou changeante | faux service (WireMock, `page.route`) ou cassette (pytest-recording) |
 | la CI casse un mardi sans aucun commit | lockfile, installation verrouillée, image épinglée par digest |
-| je veux rejouer exactement la partie qu'un joueur a signalée | [Déterminisme dans le jeu vidéo](determinisme-jeu-video.md) |
+| je veux rejouer exactement la partie qu'un joueur a signalée | [Jeu vidéo et IA](determinisme-ia.md#jeu-video-et-ia) |
 | mon système répliqué a un bug qui arrive une fois par mois | [Simulation déterministe](architecture.md#simulation-deterministe-des-systemes-distribues) |
 | je veux tester une skill d'agent avant de la partager | [Tester une skill](ia-capacites.md#tester-une-skill) |
 

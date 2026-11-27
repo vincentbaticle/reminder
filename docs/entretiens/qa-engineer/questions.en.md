@@ -364,10 +364,11 @@ In a QA interview, many questions really mean "tell me about the most interestin
 
 - I do not compare exact text: I check properties (format, fields present, expected refusal), I measure a pass rate over several runs, and I keep an evaluation set replayed on each prompt or model change.
 - Temperature 0 does not make the model deterministic: I put determinism in the code around the model.
+- To write tests with AI, I freeze what it produces (test reviewed and committed, data generated once) and refuse tests that heal themselves at run time.
 - For an agent skill, I test the deterministic part on every MR (the `SKILL.md` header, the scripts, the code that reads the response, on recorded responses), and measure the rest with an eval of N runs, as pass@k or pass^k depending on the need.
 - For the AI Act, I place the use in the four risk levels and I separate provider and deployer: a coding assistant is usually not a high-risk system.
 
-**Read next**: [Testing an agent-based system](../../knowledge/ia-capacites.md#testing-an-agent-based-system), [Testing a skill](../../knowledge/ia-capacites.md#testing-a-skill), [What it changes for a dev and QA team](../../knowledge/ia-entreprise.md#what-it-changes-for-a-dev-and-qa-team)
+**Read next**: [Testing an agent-based system](../../knowledge/ia-capacites.md#testing-an-agent-based-system), [Testing a skill](../../knowledge/ia-capacites.md#testing-a-skill), [Determinism and AI](../../knowledge/determinisme-ia.md), [What it changes for a dev and QA team](../../knowledge/ia-entreprise.md#what-it-changes-for-a-dev-and-qa-team)
 
 ### "How do you keep up to date on test tools? Which book made an impression on you?"
 

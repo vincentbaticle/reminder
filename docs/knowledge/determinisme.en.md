@@ -98,7 +98,7 @@ Before fixing, I name the source. A `sleep(2)` added at random hides an ordering
 | **concurrency**: threads, parallel requests, browser rendering | the click fires before the button is enabled; two orders take the last seat | wait for a state, never a duration; deterministic simulation |
 | **network and external services** | the test weather API answers in 8 s on some days | fake service, recorded responses ([Isolating the outside world](#isolating-the-outside-world)) |
 | **environment**: dependency versions, base image, variables | green locally, red in CI after a transitive dependency update | lockfile, image pinned by digest, reproducible build |
-| **floating point** across machines | a game replay diverges on ARM and not on x64; a GPU training run does not give the same loss again | compiler options, fixed point, fixed summation order ([video games](determinisme-jeu-video.md#floats-platforms-and-fixed-point), [parallel computing](donnees-decision.md#parallel-computing-and-floating-point-sums)) |
+| **floating point** across machines | a game replay diverges on ARM and not on x64; a GPU training run does not give the same loss again | compiler options, fixed point, fixed summation order ([video games](determinisme-ia.md#floats-platforms-and-fixed-point), [parallel computing](donnees-decision.md#parallel-computing-and-floating-point-sums)) |
 | **AI model** | the skill produces a different summary every time | checked properties, recorded responses, success rate ([Testing a skill](ia-capacites.md#testing-a-skill)) |
 
 ### Push non-determinism to the edges
@@ -608,7 +608,7 @@ The previous sections apply everywhere. In some domains, determinism is no longe
 
 | Domain | Why it needs determinism | What breaks without it | Where it is explained |
 |---|---|---|---|
-| video games | the players' machines recompute the same game from the commands alone, and a replay is just a seed and a list of inputs | the game desyncs between two players, the replay shows something other than what happened | [Determinism in video games](determinisme-jeu-video.md) |
+| video games | the players' machines recompute the same game from the commands alone, and a replay is just a seed and a list of inputs | the game desyncs between two players, the replay shows something other than what happened | [Video games and AI](determinisme-ia.md#video-games-and-ai) |
 | embedded and real-time systems | the brake or the airbag must react within a guaranteed delay, every time: it is determinism of **time**, not only of the result | the right answer arrives too late, which amounts to a wrong answer | [Embedded and real-time systems](temps-reel.md) |
 | replication and consensus | every copy applies the same operations in the same order and must reach the same state | two replicas diverge with no visible error, and the failover shows other data | [State machine replication](architecture.md#state-machine-replication) |
 | critical distributed systems | one seed drives the simulated clock, network and faults, to replay a rare bug | the bug that happens once a month is never reproduced | [Deterministic simulation](architecture.md#deterministic-simulation-of-distributed-systems) |
@@ -621,6 +621,10 @@ The previous sections apply everywhere. In some domains, determinism is no longe
 | finance and regulatory reporting | an amount is exact to the cent, and a past report is recomputed identically for an audit | a rounding difference gets the report rejected, the auditor cannot find the declared figure | [Exact computations and replayable reports](reporting-reglementaire.md#exact-computations-and-replayable-reports) |
 | builds and supply chain | two builds of the same sources give the same binary, bit for bit | nobody can prove the published binary really comes from those sources | [Reproducible builds](gestionnaires-paquets.md#reproducible-builds) |
 | front end with server rendering | the HTML rendered by the server and the browser's first render must be identical | hydration error, a page that flickers or loses its event handlers | [Deterministic rendering and hydration](front-end.md#deterministic-rendering-and-hydration) |
+| generative AI, in every domain | the model never answers the same way twice, while tests, documentation, games and medical devices need stable results | flaky tests, contradictory answers to customers, results nobody can re-explain | [Determinism and AI](determinisme-ia.md) |
+| writing and recording tests with AI | a test is a judge, it must say the same thing on every run | a self-healing test that passes on the wrong button, test data that changes on every run | [Writing and recording tests with AI](determinisme-ia.md#writing-and-recording-tests-with-ai) |
+| information and documentation | two people asking the same question must get the same answer | the assistant gives two different refund periods | [Providing information and documentation](determinisme-ia.md#providing-information-and-documentation) |
+| medicine and health | a validated result must be explainable and redoable identically | a model changed without validation, a past exam nobody can re-explain | [Medicine and health](determinisme-ia.md#medicine-and-health) |
 | AI agents and skills | the model never answers the same way twice: I separate what can be tested deterministically from what is measured as a rate | a published skill triggers wrongly or breaks on a renamed script | [Testing a skill](ia-capacites.md#testing-a-skill) |
 
 **How to read this map.** The core of this page (seed, clock, order, isolation) applies in every domain. The "Where it is explained" column adds what is specific to the domain: a game's fixed timestep, a real-time task's deadline, a workflow's replay, an amount's rounding.
@@ -683,7 +687,7 @@ The questions by role, with more detailed answers and worked exercises: [QA Engi
 | my E2E test clicks before the page is ready, on the busy runner only | wait for a state with `expect(...).toHaveText`, never `waitForTimeout` |
 | my service calls a slow or changing partner API | fake service (WireMock, `page.route`) or cassette (pytest-recording) |
 | CI breaks on a Tuesday with no commit | lockfile, locked install, image pinned by digest |
-| I want to replay exactly the game a player reported | [Determinism in video games](determinisme-jeu-video.md) |
+| I want to replay exactly the game a player reported | [Video games and AI](determinisme-ia.md#video-games-and-ai) |
 | my replicated system has a bug that happens once a month | [Deterministic simulation](architecture.md#deterministic-simulation-of-distributed-systems) |
 | I want to test an agent skill before sharing it | [Testing a skill](ia-capacites.md#testing-a-skill) |
 

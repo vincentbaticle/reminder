@@ -117,16 +117,6 @@ hide:
 
     [:octicons-arrow-right-24: Ouvrir](knowledge/sql.md)
 
--   :material-gamepad-variant-outline:{ .lg .middle } **Déterminisme dans le jeu vidéo**
-
-    ---
-
-    Boucle à pas fixe, flottants et virgule fixe, lockstep et rollback, hash d'état et désynchronisation, génération procédurale par graine, replays, tester un jeu déterministe.
-
-    *:material-calendar-check: Mis à jour le 26/11/2026*
-
-    [:octicons-arrow-right-24: Ouvrir](knowledge/determinisme-jeu-video.md)
-
 -   :material-chip:{ .lg .middle } **Systèmes embarqués et temps réel**
 
     ---
@@ -271,7 +261,7 @@ hide:
 
     Sources de variation, graine et générateur, horloge injectée, ordre et concurrence, cassettes, suite de tests déterministe, et la carte des domaines : jeu vidéo, temps réel, réplication, workflows durables, données, finance, builds, front-end, agents.
 
-    *:material-calendar-check: Mis à jour le 26/11/2026*
+    *:material-calendar-check: Mis à jour le 27/11/2026*
 
     [:octicons-arrow-right-24: Ouvrir](knowledge/determinisme.md)
 
@@ -360,6 +350,16 @@ hide:
     *:material-calendar-check: Mis à jour le 17/11/2026*
 
     [:octicons-arrow-right-24: Ouvrir](knowledge/ia-entreprise.md)
+
+-   :material-scale-balance:{ .lg .middle } **Déterminisme et IA**
+
+    ---
+
+    Pourquoi un modèle ne répond jamais pareil, l'IA à la conception et le déterminisme à l'exécution, écrire et enregistrer des tests, documentation et assistants, jeu vidéo (pas fixe, lockstep, rollback, replays, IA dans le jeu), médical (algorithme verrouillé, PCCP), finance, juridique, support, extraction, revue de code.
+
+    *:material-calendar-check: Mis à jour le 27/11/2026*
+
+    [:octicons-arrow-right-24: Ouvrir](knowledge/determinisme-ia.md)
 
 </div>
 
@@ -451,7 +451,7 @@ Pour chaque métier, les questions posées avec une piste de réponse et des lie
 
     Stratégie par les risques, conception de tests, exploratoire, automatisation, API, contrat et performance, CI, accessibilité, go/no-go.
 
-    *:material-calendar-check: Mis à jour le 26/11/2026*
+    *:material-calendar-check: Mis à jour le 27/11/2026*
 
     [:octicons-arrow-right-24: Questions](entretiens/qa-engineer/questions.md) · [:octicons-arrow-right-24: Exercices](entretiens/qa-engineer/exercices.md)
 
@@ -461,7 +461,7 @@ Pour chaque métier, les questions posées avec une piste de réponse et des lie
 
     Code lisible, tests, refactoring, revue et Git, API et bases, concurrence et cache, sécurité et production, conception de système.
 
-    *:material-calendar-check: Mis à jour le 26/11/2026*
+    *:material-calendar-check: Mis à jour le 27/11/2026*
 
     [:octicons-arrow-right-24: Questions](entretiens/software-engineer/questions.md) · [:octicons-arrow-right-24: Exercices](entretiens/software-engineer/exercices.md)
 
@@ -517,7 +517,7 @@ Pour chaque métier, les questions posées avec une piste de réponse et des lie
 
     Les expressions françaises les plus courantes, leur sens et leur vrai équivalent anglais, avec un exemple. Page bilingue.
 
-    *:material-calendar-check: Mis à jour le 26/11/2026*
+    *:material-calendar-check: Mis à jour le 27/11/2026*
 
     [:octicons-arrow-right-24: Ouvrir](knowledge/expressions.md)
 
@@ -527,7 +527,7 @@ Pour chaque métier, les questions posées avec une piste de réponse et des lie
 
     Pourquoi, quand et comment faire sa veille, et les sources à suivre pour l'architecte, la DevX et la plateforme, la QA, le développeur, le workplace et le product manager.
 
-    *:material-calendar-check: Mis à jour le 26/11/2026*
+    *:material-calendar-check: Mis à jour le 27/11/2026*
 
     [:octicons-arrow-right-24: Ouvrir](knowledge/veille.md)
 

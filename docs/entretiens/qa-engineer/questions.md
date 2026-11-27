@@ -364,10 +364,11 @@ En entretien QA, beaucoup de questions demandent en réalité « raconte-moi le 
 
 - Je ne compare pas un texte exact : je vérifie des propriétés (format, champs présents, refus attendu), je mesure un taux de réussite sur plusieurs passages, et je garde un jeu d'évaluations rejoué à chaque changement de prompt ou de modèle.
 - La température 0 ne rend pas le modèle déterministe : je mets le déterminisme dans le code qui entoure le modèle.
+- Pour écrire des tests avec l'IA, je fige ce qu'elle produit (test relu et committé, données générées une fois) et je refuse les tests qui se réparent seuls à l'exécution.
 - Pour une skill d'agent, je teste à chaque MR ce qui est déterministe (l'en-tête du `SKILL.md`, les scripts, le code qui lit la réponse, sur des réponses enregistrées), et je mesure le reste par une eval de N lancements, en pass@k ou pass^k selon le besoin.
 - Pour l'AI Act, je situe l'usage dans les quatre niveaux de risque et je distingue fournisseur et déployeur : un assistant de code n'est en général pas un système à haut risque.
 
-**À relire** : [Tester un système à base d'agents](../../knowledge/ia-capacites.md#tester-un-systeme-a-base-dagents), [Tester une skill](../../knowledge/ia-capacites.md#tester-une-skill), [Ce que ça change pour une équipe de dev et de QA](../../knowledge/ia-entreprise.md#ce-que-ca-change-pour-une-equipe-de-dev-et-de-qa)
+**À relire** : [Tester un système à base d'agents](../../knowledge/ia-capacites.md#tester-un-systeme-a-base-dagents), [Tester une skill](../../knowledge/ia-capacites.md#tester-une-skill), [Déterminisme et IA](../../knowledge/determinisme-ia.md), [Ce que ça change pour une équipe de dev et de QA](../../knowledge/ia-entreprise.md#ce-que-ca-change-pour-une-equipe-de-dev-et-de-qa)
 
 ### « Comment restes-tu à jour sur les outils de test ? Quel livre t'a marqué ? »
 

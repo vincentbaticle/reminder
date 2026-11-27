@@ -165,7 +165,7 @@ Les sources citées dans les plans sont datées : les citer montre que je connai
 - Dans les tests, ça supprime les tests instables ; dans certains domaines, c'est une condition de fonctionnement : le rejeu d'un workflow durable, la réplication par machine à états, le lockstep d'un jeu en réseau, le recalcul d'un rapport réglementaire.
 - En embarqué temps réel, le déterminisme porte aussi sur le temps : tenir l'échéance dans le pire cas.
 
-**À relire** : [Déterminisme](../../knowledge/determinisme.md), [Le déterminisme par domaine](../../knowledge/determinisme.md#le-determinisme-par-domaine), [Déterminisme et rejeu](../../knowledge/architecture.md#determinisme-et-rejeu), [Déterminisme dans le jeu vidéo](../../knowledge/determinisme-jeu-video.md), [Systèmes embarqués et temps réel](../../knowledge/temps-reel.md).
+**À relire** : [Déterminisme](../../knowledge/determinisme.md), [Le déterminisme par domaine](../../knowledge/determinisme.md#le-determinisme-par-domaine), [Déterminisme et rejeu](../../knowledge/architecture.md#determinisme-et-rejeu), [Déterminisme et IA](../../knowledge/determinisme-ia.md), [Systèmes embarqués et temps réel](../../knowledge/temps-reel.md).
 
 ## Code existant, refactoring et dette technique
 

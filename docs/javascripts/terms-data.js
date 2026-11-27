@@ -7970,6 +7970,36 @@ window.REMINDER_TERMS = {
    "definition": "Modified Condition/Decision Coverage : chaque condition d’une décision doit avoir montré, dans un test, qu’elle change à elle seule le résultat. Exigée par DO-178C au niveau le plus critique.",
    "example": "Pour (pédale ET vitesse) OU urgence, 4 tests suffisent à montrer l’effet de chaque condition.",
    "example_is_code": false
+  },
+  "llm-temperature": {
+   "term": "Température (modèle de langage)",
+   "definition": "Réglage qui dit à quel point le modèle ose choisir des mots moins probables. À 0, il prend le plus probable, sans garantie d’obtenir deux fois la même réponse.",
+   "example": "À température 0, dix demandes de nom de fonction donnent presque toujours parse_order, mais pas forcément à chaque fois.",
+   "example_is_code": false
+  },
+  "model-version-pinning": {
+   "term": "Version de modèle épinglée",
+   "definition": "Appeler une version précise et datée d’un modèle d’IA plutôt qu’un alias qui suit la dernière version, pour que le comportement ne change pas sans qu’on le décide.",
+   "example": "model=\"model-2026-09-15\"  # pas \"model-latest\"",
+   "example_is_code": true
+  },
+  "self-healing-test": {
+   "term": "Test auto-réparant",
+   "definition": "Test dont l’outil cherche lui-même un autre élément quand le sélecteur échoue, souvent avec une IA, pendant l’exécution. Le test devient non déterministe et peut passer sur le mauvais élément.",
+   "example": "Le bouton « Payer » est introuvable, l’outil clique sur « Annuler » à la place et le test reste vert.",
+   "example_is_code": false
+  },
+  "locked-algorithm": {
+   "term": "Algorithme verrouillé",
+   "definition": "Modèle d’un dispositif médical qui, une fois validé, donne toujours le même résultat pour la même entrée et n’apprend plus en production ; toute modification passe par une nouvelle validation.",
+   "example": "Le détecteur de nodules version 3.2 donne le même score pour la même radio en 2026 et en 2028.",
+   "example_is_code": false
+  },
+  "pccp": {
+   "term": "PCCP",
+   "definition": "Predetermined Change Control Plan : plan décrit à l’avance à l’autorité (FDA) qui liste les modifications prévues d’un modèle médical, leur méthode de validation et l’évaluation de leur impact.",
+   "example": "Le fabricant prévoit de réentraîner le modèle chaque année sur de nouvelles images, avec un seuil de performance minimum décrit dans le PCCP.",
+   "example_is_code": false
   }
  },
  "en": {
@@ -15939,6 +15969,36 @@ window.REMINDER_TERMS = {
    "term": "MC/DC",
    "definition": "Modified Condition/Decision Coverage: each condition of a decision must have shown, in a test, that it alone changes the result. Required by DO-178C at the most critical level.",
    "example": "For (pedal AND speed) OR emergency, 4 tests are enough to show the effect of each condition.",
+   "example_is_code": false
+  },
+  "llm-temperature": {
+   "term": "Temperature (language model)",
+   "definition": "Setting that says how boldly the model picks less likely words. At 0, it takes the most likely one, with no guarantee of getting the same answer twice.",
+   "example": "At temperature 0, ten requests for a function name almost always give parse_order, but not necessarily every time.",
+   "example_is_code": false
+  },
+  "model-version-pinning": {
+   "term": "Pinned model version",
+   "definition": "Calling a precise, dated version of an AI model rather than an alias that follows the latest one, so behavior does not change unless I decide it.",
+   "example": "model=\"model-2026-09-15\"  # not \"model-latest\"",
+   "example_is_code": true
+  },
+  "self-healing-test": {
+   "term": "Self-healing test",
+   "definition": "A test whose tool looks for another element by itself when the selector fails, often with AI, during the run. The test becomes non-deterministic and can pass on the wrong element.",
+   "example": "The \"Pay\" button cannot be found, the tool clicks \"Cancel\" instead and the test stays green.",
+   "example_is_code": false
+  },
+  "locked-algorithm": {
+   "term": "Locked algorithm",
+   "definition": "A medical device model that, once validated, always gives the same result for the same input and no longer learns in production; any change goes through a new validation.",
+   "example": "Nodule detector version 3.2 gives the same score for the same X-ray in 2026 and in 2028.",
+   "example_is_code": false
+  },
+  "pccp": {
+   "term": "PCCP",
+   "definition": "Predetermined Change Control Plan: a plan described in advance to the authority (FDA) listing a medical model's planned changes, their validation method and how their impact is assessed.",
+   "example": "The manufacturer plans to retrain the model every year on new images, with a minimum performance threshold described in the PCCP.",
    "example_is_code": false
   }
  }

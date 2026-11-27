@@ -122,6 +122,7 @@ Traps:
 | [Google Testing Blog](https://testing.googleblog.com/) (since 2007) | blog | testing at scale, flaky tests, "Testing on the Toilet" |
 | [Test Automation University](https://testautomationu.applitools.com/) (Applitools, since 2019) | free courses | Playwright, Cypress, API tests; a vendor's platform, most courses independent of its product |
 | [DevelopSense](https://developsense.com/) (Michael Bolton) and [Satisfice](https://www.satisfice.com/) (James Bach) (creation dates not stated) | blogs | testing as an investigation and critical thinking activity, not only execution |
+| [Hamel Husain, blog](https://hamel.dev/) (articles on evals since 2024) | blog | evaluating an LLM-based product: case sets, judges, error analysis ([Determinism and AI](determinisme-ia.md)) |
 | [Playwright release notes](https://playwright.dev/docs/release-notes) | documentation | a new version roughly every month: new APIs, changes to anticipate |
 | [ISTQB](https://www.istqb.org/) and [CFTL](https://www.cftl.fr/) (French board) | standards, syllabi | shared vocabulary and changes to the certifications |
 
@@ -136,7 +137,7 @@ Traps:
 | [Lobsters](https://lobste.rs/) (since 2012, to check) | community aggregator | more technical and calmer than Hacker News |
 | [Devoxx France](https://www.devoxx.fr/) (since 2012) | conference, online videos | the year's talks, mostly in French |
 | [GitHub Changelog](https://github.blog/changelog/) (creation date not stated) | changelog | changes to the most used development and CI tools |
-| [Gaffer On Games](https://gafferongames.com/) (Glenn Fiedler, articles since 2004) | blog | game networking, fixed timestep, determinism and floating point: the reference everyone cites ([Determinism in video games](determinisme-jeu-video.md)) |
+| [Gaffer On Games](https://gafferongames.com/) (Glenn Fiedler, articles since 2004) | blog | game networking, fixed timestep, determinism and floating point: the reference everyone cites ([Video games and AI](determinisme-ia.md#video-games-and-ai)) |
 | [Embedded.fm](https://embedded.fm/) (podcast, creation date to check) and [The Embedded Muse](https://www.ganssle.com/) (Jack Ganssle, newsletter, creation date to check) | podcast, newsletter | embedded and real-time systems, from hardware to software ([Embedded and real-time systems](temps-reel.md)) |
 
 ## Workplace and internal IT

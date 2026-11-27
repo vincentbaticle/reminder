@@ -122,6 +122,7 @@ Pièges :
 | [Google Testing Blog](https://testing.googleblog.com/) (depuis 2007) | blog | tests à grande échelle, tests instables, « Testing on the Toilet » |
 | [Test Automation University](https://testautomationu.applitools.com/) (Applitools, depuis 2019) | cours gratuits | Playwright, Cypress, tests d'API ; plateforme d'un éditeur, cours indépendants de son produit pour la plupart |
 | [DevelopSense](https://developsense.com/) (Michael Bolton) et [Satisfice](https://www.satisfice.com/) (James Bach) (dates de création non indiquées) | blogs | le test comme activité de recherche et d'esprit critique, pas seulement d'exécution |
+| [Hamel Husain, blog](https://hamel.dev/) (articles sur les evals depuis 2024) | blog | évaluer un produit à base de LLM : jeux de cas, juges, analyse des erreurs ([Déterminisme et IA](determinisme-ia.md)) |
 | [Notes de version de Playwright](https://playwright.dev/docs/release-notes) | documentation | une nouvelle version par mois environ : nouvelles API, changements à anticiper |
 | [ISTQB](https://www.istqb.org/) et [CFTL](https://www.cftl.fr/) (comité français) | normes, syllabus | vocabulaire commun et évolutions des certifications |
 
@@ -136,7 +137,7 @@ Pièges :
 | [Lobsters](https://lobste.rs/) (depuis 2012, à vérifier) | agrégateur communautaire | plus technique et plus calme que Hacker News |
 | [Devoxx France](https://www.devoxx.fr/) (depuis 2012) | conférence, vidéos en ligne | les conférences de l'année, en français pour la plupart |
 | [GitHub Changelog](https://github.blog/changelog/) (date de création non indiquée) | journal des nouveautés | évolutions des outils de développement et de CI les plus utilisés |
-| [Gaffer On Games](https://gafferongames.com/) (Glenn Fiedler, articles depuis 2004) | blog | réseau des jeux, boucle à pas fixe, déterminisme et flottants : la référence citée partout ([Déterminisme dans le jeu vidéo](determinisme-jeu-video.md)) |
+| [Gaffer On Games](https://gafferongames.com/) (Glenn Fiedler, articles depuis 2004) | blog | réseau des jeux, boucle à pas fixe, déterminisme et flottants : la référence citée partout ([Jeu vidéo et IA](determinisme-ia.md#jeu-video-et-ia)) |
 | [Embedded.fm](https://embedded.fm/) (podcast, date de création à vérifier) et [The Embedded Muse](https://www.ganssle.com/) (Jack Ganssle, newsletter, date de création à vérifier) | podcast, newsletter | systèmes embarqués et temps réel, du matériel au logiciel ([Systèmes embarqués et temps réel](temps-reel.md)) |
 
 ## Workplace et IT interne

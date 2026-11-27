@@ -15,7 +15,6 @@ Mes pense-bêtes, à lire en ligne sur **[vincentbaticle.github.io/reminder](htt
 - [Architecture et systèmes distribués](docs/knowledge/architecture.md) : carte des échelles, styles, architecture hexagonale, urbanisation du SI et TOGAF, DDD, CAP et PACELC, sagas, CQRS, résilience, haute disponibilité, RTO et RPO, estimation de capacité, C4, tech radar d'entreprise
 - [Front-end et applications web](docs/knowledge/front-end.md) : React, application web sur mobile et PWA, micro front-ends, design system, stratégies de rendu, bundlers
 - [SQL](docs/knowledge/sql.md) : requêtes, jointures, transactions, index, faire grandir une base (vertical ou horizontal), migrer un schéma sans interruption, pièges, injection, SQL pour la QA
-- [Déterminisme dans le jeu vidéo](docs/knowledge/determinisme-jeu-video.md) : boucle à pas fixe, flottants et virgule fixe, lockstep et rollback, hash d'état, génération procédurale, replays, tester un jeu déterministe
 - [Systèmes embarqués et temps réel](docs/knowledge/temps-reel.md) : temps réel dur, WCET, rate monotonic, inversion de priorité, exécutif cyclique, Linux PREEMPT_RT, SIL, HIL et MC/DC
 
 ### API et sécurité
@@ -49,6 +48,7 @@ Mes pense-bêtes, à lire en ligne sur **[vincentbaticle.github.io/reminder](htt
 - [Agents, skills et contexte](docs/knowledge/ia-agents.md) : construire un contexte pertinent (context engineering), CLAUDE.md, mémoire, MCP, skills, sub-agents, hooks, plugins et mods, CI, orchestrateurs, et quoi utiliser quand
 - [Agents : outils, MCP, skills et hooks](docs/knowledge/ia-capacites.md) : outils, permissions, MCP, skills, sub-agents, hooks, plugins, mods, mode non interactif
 - [IA en entreprise](docs/knowledge/ia-entreprise.md) : mesurer l'usage des assistants sans surveiller, pseudonymisation, EU AI Act, débats sur l'intelligence des modèles
+- [Déterminisme et IA](docs/knowledge/determinisme-ia.md) : pourquoi un modèle ne répond jamais pareil, l'IA à la conception et le déterminisme à l'exécution, tests écrits et enregistrés avec l'IA, documentation et assistants, jeu vidéo, médical, finance, juridique, support, extraction de documents, revue de code
 
 ### Culture
 

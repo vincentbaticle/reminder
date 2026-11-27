@@ -117,16 +117,6 @@ hide:
 
     [:octicons-arrow-right-24: Open](knowledge/sql.md)
 
--   :material-gamepad-variant-outline:{ .lg .middle } **Determinism in video games**
-
-    ---
-
-    Fixed timestep, floats and fixed point, lockstep and rollback, state hash and desync, seeded procedural generation, replays, testing a deterministic game.
-
-    *:material-calendar-check: Updated on 2026-11-26*
-
-    [:octicons-arrow-right-24: Open](knowledge/determinisme-jeu-video.md)
-
 -   :material-chip:{ .lg .middle } **Embedded and real-time systems**
 
     ---
@@ -271,7 +261,7 @@ hide:
 
     Sources of variation, seed and generator, injected clock, order and concurrency, cassettes, deterministic test suite, and the map of domains: video games, real time, replication, durable workflows, data, finance, builds, front end, agents.
 
-    *:material-calendar-check: Updated on 2026-11-26*
+    *:material-calendar-check: Updated on 2026-11-27*
 
     [:octicons-arrow-right-24: Open](knowledge/determinisme.md)
 
@@ -360,6 +350,16 @@ hide:
     *:material-calendar-check: Updated on 2026-11-17*
 
     [:octicons-arrow-right-24: Open](knowledge/ia-entreprise.md)
+
+-   :material-scale-balance:{ .lg .middle } **Determinism and AI**
+
+    ---
+
+    Why a model never answers the same way, AI at design time and determinism at run time, writing and recording tests, documentation and assistants, video games (fixed timestep, lockstep, rollback, replays, AI in the game), medicine (locked algorithm, PCCP), finance, legal, support, extraction, code review.
+
+    *:material-calendar-check: Updated on 2026-11-27*
+
+    [:octicons-arrow-right-24: Open](knowledge/determinisme-ia.md)
 
 </div>
 
@@ -451,7 +451,7 @@ For each role, the questions asked with an answer outline and links to the Knowl
 
     Risk-based strategy, test design, exploratory testing, automation, API, contract and performance, CI, accessibility, go/no-go.
 
-    *:material-calendar-check: Updated on 2026-11-26*
+    *:material-calendar-check: Updated on 2026-11-27*
 
     [:octicons-arrow-right-24: Questions](entretiens/qa-engineer/questions.md) · [:octicons-arrow-right-24: Exercises](entretiens/qa-engineer/exercices.md)
 
@@ -461,7 +461,7 @@ For each role, the questions asked with an answer outline and links to the Knowl
 
     Readable code, tests, refactoring, review and Git, APIs and databases, concurrency and caching, security and production, system design.
 
-    *:material-calendar-check: Updated on 2026-11-26*
+    *:material-calendar-check: Updated on 2026-11-27*
 
     [:octicons-arrow-right-24: Questions](entretiens/software-engineer/questions.md) · [:octicons-arrow-right-24: Exercises](entretiens/software-engineer/exercices.md)
 
@@ -517,7 +517,7 @@ For each role, the questions asked with an answer outline and links to the Knowl
 
     The most common French expressions, their meaning and their real English equivalent, with an example. Bilingual page.
 
-    *:material-calendar-check: Updated on 2026-11-26*
+    *:material-calendar-check: Updated on 2026-11-27*
 
     [:octicons-arrow-right-24: Open](knowledge/expressions.md)
 
@@ -527,7 +527,7 @@ For each role, the questions asked with an answer outline and links to the Knowl
 
     Why, when and how to keep up, and the sources to follow for architects, DevX and platform, QA, developers, workplace and product managers.
 
-    *:material-calendar-check: Updated on 2026-11-26*
+    *:material-calendar-check: Updated on 2026-11-27*
 
     [:octicons-arrow-right-24: Open](knowledge/veille.md)
 

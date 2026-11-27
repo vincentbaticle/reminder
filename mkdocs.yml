@@ -98,7 +98,7 @@ plugins:
             Front-end et applications web: Front end and web apps
             Concevoir les tests: Designing tests
             Déterminisme: Determinism
-            Déterminisme dans le jeu vidéo: Determinism in video games
+            Déterminisme et IA: Determinism and AI
             Systèmes embarqués et temps réel: Embedded and real-time systems
             "Agents : outils, MCP, skills et hooks": "Agents: tools, MCP, skills and hooks"
 
@@ -145,7 +145,6 @@ nav:
           - Architecture et systèmes distribués: knowledge/architecture.md
           - Front-end et applications web: knowledge/front-end.md
           - SQL: knowledge/sql.md
-          - Déterminisme dans le jeu vidéo: knowledge/determinisme-jeu-video.md
           - Systèmes embarqués et temps réel: knowledge/temps-reel.md
       - API et sécurité:
           - API REST et asynchrone: knowledge/api-rest-async.md
@@ -171,6 +170,7 @@ nav:
           - Agents, skills et contexte: knowledge/ia-agents.md
           - "Agents : outils, MCP, skills et hooks": knowledge/ia-capacites.md
           - IA en entreprise: knowledge/ia-entreprise.md
+          - Déterminisme et IA: knowledge/determinisme-ia.md
       - Culture:
           - Textes fondateurs: knowledge/textes-fondateurs.md
           - Lois et principes éponymes: knowledge/lois-et-principes.md

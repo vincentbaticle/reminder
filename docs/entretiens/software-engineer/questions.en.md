@@ -165,7 +165,7 @@ The sources quoted in the outlines are dated: quoting them shows I know the stat
 - In tests, it removes flaky tests; in some domains, it is a condition for working at all: a durable workflow's replay, state machine replication, a networked game's lockstep, recomputing a regulatory report.
 - In real-time embedded work, determinism is also about time: meeting the deadline in the worst case.
 
-**Read next**: [Determinism](../../knowledge/determinisme.md), [Determinism by domain](../../knowledge/determinisme.md#determinism-by-domain), [Determinism and replay](../../knowledge/architecture.md#determinism-and-replay), [Determinism in video games](../../knowledge/determinisme-jeu-video.md), [Embedded and real-time systems](../../knowledge/temps-reel.md).
+**Read next**: [Determinism](../../knowledge/determinisme.md), [Determinism by domain](../../knowledge/determinisme.md#determinism-by-domain), [Determinism and replay](../../knowledge/architecture.md#determinism-and-replay), [Determinism and AI](../../knowledge/determinisme-ia.md), [Embedded and real-time systems](../../knowledge/temps-reel.md).
 
 ## Existing code, refactoring and technical debt
 

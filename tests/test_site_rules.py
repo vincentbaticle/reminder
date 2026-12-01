@@ -6,8 +6,7 @@ from pathlib import Path
 
 import pytest
 
-BANNED = {"—": "em dash", "–": "en dash", "←": "arrow", "↑": "arrow", "→": "arrow",
-          "↓": "arrow"}
+BANNED = {chr(0x2014): "em dash", chr(0x2013): "en dash", **{chr(c): "arrow" for c in range(0x2190, 0x2194)}}
 TEXT_SUFFIXES = {".md", ".py", ".js", ".css", ".toml", ".yml", ".yaml", ".sql", ".txt", ".ts", ".php", ".tf", ".json"}
 SINGLE_LANGUAGE_PAGES = {"knowledge/expressions.md"}
 DISCLAIMER = {"fr": '!!! warning "Avertissement"', "en": '!!! warning "Disclaimer"'}
@@ -44,7 +43,7 @@ def test_no_em_dash_en_dash_or_arrow(root):
     for path in written_files(root):
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             for char, name in BANNED.items():
-                if char in line and path.name != Path(__file__).name:
+                if char in line:
                     offenders.append(f"{path.relative_to(root)}:{number} {name}")
     assert not offenders
 

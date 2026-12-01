@@ -119,6 +119,11 @@ Personal cheat sheets published as a MkDocs Material site, in French (default) a
 - `runtime = "browser"` when it runs in Pyodide 0.27.7 (Python 3.12, stdlib with sqlite3, pytest, pydantic, duckdb, pandas, numpy, pyyaml, pinned in `requirements-executions.txt` to the same versions): no network, no subprocess. SQL runs on DuckDB (or SQLite for SQLite dialects such as osquery). Dotfiles are copied to the site by the hook. Docker stacks: unique top-level `name:` and no new network (`network_mode: bridge`/`none`/`service:db`). `runtime = "docker"` with `requires` and a self-contained `compose.yaml` only when a real service or another language is needed; the pages and the catalog then tell the reader to clone and run locally.
 - `mise run executions` (or `-- <filter> --lang fr --runtime docker`) runs them; the CI job `executions` must pass before the site is published. The `tools/mkdocs_hook.py` hook writes `my-executions/catalog.json` read by `docs/javascripts/executions.js`.
 
+## Rule: tests
+
+- `tests/` holds the unit tests of `tools/` (runner, MkDocs hook), regression tests of the exercises (manifests, anchors, includes, Pyodide limits, Docker stacks) and of the site rules a script can check (typography, bilingual twins, disclaimer, hover terms, nav, code block kinds), plus checks on the built `site/` (local links, catalog). `tests/e2e/` drives the built site in Chromium with Playwright (Pyodide from the CDN). Run `mise run test` before any commit, `mise run test-e2e` when `executions.js`, the hook or an exercise changes; the CI runs both before publishing.
+- A rule added to this file that a script can check gets its test in `tests/test_site_rules.py` in the same commit. A bug fixed in a tool gets a test that fails without the fix.
+
 ## Rule: typography
 
 No em dash, no en dash and no Unicode arrow anywhere (pages, commits, README). Use a colon, a comma, parentheses or words. Box-drawing characters in trees and diagrams are fine.

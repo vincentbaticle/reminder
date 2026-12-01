@@ -107,6 +107,8 @@ Les fois suivantes : `git pull` puis `mise run serve`.
 | vérifier qu'aucun lien n'est cassé                 | `mise run build`   |
 | réinstaller les dépendances                        | `mise run install` |
 | lancer les exercices (Docker pour certains)        | `mise run executions` |
+| lancer les tests unitaires et de non-régression    | `mise run test`    |
+| tester les boutons d'exécution dans Chromium       | `mise run test-e2e` |
 
 ### Ajouter ou modifier une page
 

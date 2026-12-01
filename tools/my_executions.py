@@ -3,6 +3,9 @@
 Each exercise lives in docs/my-executions/<role>/<NN-slug>/ with an exercise.toml
 manifest and one folder per page language (fr/, en/) holding the code and its tests.
 
+PYODIDE_PACKAGES lists the Pyodide packages an exercise may load in the browser, with their
+version in that Pyodide release (None: part of the Python build, nothing to pin locally).
+
 Usage:
     python tools/my_executions.py list
     python tools/my_executions.py run [FILTER] [--lang fr|en|all] [--runtime browser|docker|all]
@@ -23,6 +26,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 EXERCISES_DIR = ROOT / "docs" / "my-executions"
 PYODIDE_VERSION = "0.27.7"
+PYODIDE_PACKAGES = {
+    "pytest": "8.1.1",
+    "pydantic": "2.10.5",
+    "duckdb": "1.1.2",
+    "pandas": "2.2.3",
+    "numpy": "2.0.2",
+    "pyyaml": "6.0.2",
+    "sqlite3": None,
+}
+RUNTIMES = ("browser", "docker")
 LANGS = ("fr", "en")
 IGNORED_NAMES = {"__pycache__", ".pytest_cache", ".ruff_cache", ".hypothesis", ".import_linter_cache", "node_modules"}
 STEP_TIMEOUT_SECONDS = 600
@@ -69,10 +82,10 @@ class Exercise:
         }
 
 
-def load_exercises() -> list[Exercise]:
-    """All exercises, sorted by role then number."""
+def load_exercises(root: Path | None = None) -> list[Exercise]:
+    """All exercises under root (default: docs/my-executions), sorted by role then number."""
     exercises = []
-    for manifest in sorted(EXERCISES_DIR.glob("*/*/exercise.toml")):
+    for manifest in sorted((root or EXERCISES_DIR).glob("*/*/exercise.toml")):
         data = tomllib.loads(manifest.read_text(encoding="utf-8"))
         folder = manifest.parent
         exercises.append(
@@ -92,9 +105,9 @@ def load_exercises() -> list[Exercise]:
     return exercises
 
 
-def catalog() -> dict:
+def catalog(root: Path | None = None) -> dict:
     """The whole catalog as a JSON-ready dict."""
-    return {"pyodide": PYODIDE_VERSION, "exercises": [e.to_json() for e in load_exercises()]}
+    return {"pyodide": PYODIDE_VERSION, "exercises": [e.to_json() for e in load_exercises(root)]}
 
 
 def command_for(step: str) -> list[str] | None:
@@ -130,11 +143,11 @@ def run_step(step: dict, cwd: Path) -> tuple[bool, str]:
     return True, output
 
 
-def run(filter_text: str, langs: list[str], runtime: str) -> int:
+def run(filter_text: str, langs: list[str], runtime: str, root: Path | None = None) -> int:
     """Run the selected exercises and print a summary; exit code 1 if one fails."""
     docker_ok = shutil.which("docker") is not None
     failures, skipped, passed = [], [], 0
-    for exercise in load_exercises():
+    for exercise in load_exercises(root):
         if filter_text not in exercise.id or runtime not in ("all", exercise.runtime):
             continue
         if exercise.runtime == "docker" and not docker_ok:
@@ -156,7 +169,7 @@ def run(filter_text: str, langs: list[str], runtime: str) -> int:
     return 1 if failures else 0
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     """Command line entry point."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -164,10 +177,10 @@ def main() -> None:
     run_parser = sub.add_parser("run")
     run_parser.add_argument("filter", nargs="?", default="")
     run_parser.add_argument("--lang", choices=[*LANGS, "all"], default="all")
-    run_parser.add_argument("--runtime", choices=["browser", "docker", "all"], default="all")
+    run_parser.add_argument("--runtime", choices=[*RUNTIMES, "all"], default="all")
     catalog_parser = sub.add_parser("catalog")
     catalog_parser.add_argument("output", type=Path)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     if args.command == "list":
         for exercise in load_exercises():

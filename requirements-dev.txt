@@ -1,0 +1,2 @@
+# Tests of the site and of the exercise runners (pytest comes with requirements-executions.txt)
+playwright==1.49.1

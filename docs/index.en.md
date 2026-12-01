@@ -481,7 +481,7 @@ For each role, the questions asked with an answer outline and links to the Knowl
 
     Identity and SSO, SCIM, joiners and leavers, MDM and zero-touch, endpoint security, workplace as code, Google Workspace and tenant hardening, SaaS and Slack, ITSM and L3 support, compromised account.
 
-    *:material-calendar-check: Updated on 2026-11-26*
+    *:material-calendar-check: Updated on 2026-12-01*
 
     [:octicons-arrow-right-24: Questions](entretiens/workplace-engineer/questions.md) · [:octicons-arrow-right-24: Exercises](entretiens/workplace-engineer/exercices.md)
 

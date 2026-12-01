@@ -9,6 +9,8 @@
 
 Cette page rassemble des exercices pratiques avec corrigés détaillés. Elle complète [Entretien Workplace Engineer : les questions](questions.md). Il n'existe pas de réponse unique : je dispose ici de **réponses de référence concrètes** (scripts, requêtes, configurations, plans et chronologies) et d'une formulation orale.
 
+Chaque exercice commence par une partie **En clair** : la situation racontée simplement, les mots à connaître avant de lire l'énoncé, une image de la vie courante, et ce que le recruteur cherche vraiment. Si je découvre le sujet, je lis cette partie d'abord.
+
 Le poste vise à rendre justes et rapides l'identité, les postes et le support de tous les salariés. Les exercices mêlent donc du code (Python, SQL pour osquery, Terraform), du débogage, et des études de cas où la difficulté est l'ordre des étapes, le retour arrière et la coordination avec la sécurité et la RH. L'entreprise `acme.example`, l'équipe `team-core` et les personnes `ada` et `grace` sont fictives ; tous les chiffres sont des exemples.
 
 ## Comment utiliser ces exercices
@@ -25,6 +27,24 @@ En entretien en direct, le recruteur regarde surtout **comment** je cherche, pas
 Les exemples sont volontairement petits pour tenir dans un entretien. Le Python vise la version 3.12 ; les noms d'API, de tables osquery et de ressources Terraform sont à vérifier dans la documentation de la version utilisée.
 
 ## Exercice 1. Automatiser arrivées et départs depuis le SIRH
+
+### En clair
+
+**La situation.** Quand quelqu'un arrive dans l'entreprise ou la quitte, la RH le saisit dans son logiciel. Aujourd'hui, quelqu'un de l'IT doit ensuite créer ou fermer le compte à la main, et il lui arrive d'oublier. J'écris le petit programme qui le fait tout seul, dès que la RH a saisi l'information.
+
+**Les mots à connaître.**
+
+- **SIRH** : le logiciel de la RH, où sont saisies les embauches et les départs.
+- **Fournisseur d'identité** : le service qui gère le compte de chaque salarié et sa connexion à toutes les applications (Okta, Entra ID, Google).
+- **Webhook** : un message que le SIRH envoie tout seul à mon programme quand quelque chose se passe, comme une notification : « grace part le 30 novembre ».
+- **SCIM** : la façon standard de dire au fournisseur d'identité, par programme, « crée ce compte » ou « désactive ce compte ».
+- **Signature** : un code calculé avec une clé secrète que seuls le SIRH et moi connaissons. Il prouve que le message vient bien du SIRH, et pas d'un inconnu.
+- **Idempotent** : si je reçois deux fois le même message, le résultat est le même qu'une seule fois. Je ne crée pas deux comptes.
+
+!!! noob "As noob"
+    C'est l'accueil d'un immeuble qui gère les badges. La RH appelle : « ada commence lundi », « grace part vendredi soir ». L'accueil vérifie que l'appel vient bien de la RH, prépare le badge d'ada la veille, désactive celui de grace à l'heure de son départ (sans le détruire, au cas où il faudrait revenir en arrière), et ne fait pas deux badges si la RH rappelle. **Le bon compte, au bon moment, une seule fois, et seulement sur un ordre vérifié.**
+
+**Ce que le recruteur regarde.** Pas seulement que le compte soit créé : surtout ce qui se passe quand le message est faux, quand il arrive deux fois, ou quand il annonce un départ dans trois semaines.
 
 ### Énoncé
 
@@ -81,7 +101,13 @@ def hris_event(event: dict) -> dict:
     return {"ok": True}
 ```
 
-Ce qui se passe concrètement : n'importe qui sur internet peut envoyer un faux départ et supprimer le compte du directeur financier ; un événement renvoyé crée une erreur ou un doublon ; le départ de grace, prévu le 30 novembre, coupe ses accès dès sa saisie le 4 ; la suppression efface l'historique et casse le partage de ses fichiers ; un appel qui échoue renvoie quand même `ok`, donc le SIRH ne réessaie jamais et personne ne le sait.
+Ce qui se passe concrètement avec cette version :
+
+- **Pas de vérification de l'expéditeur** : n'importe qui sur internet peut envoyer un faux départ et supprimer le compte du directeur financier.
+- **Pas de mémoire** : quand le SIRH renvoie le même événement, le programme crée une erreur ou un deuxième compte.
+- **Pas de date** : le départ de grace, prévu le 30 novembre, coupe ses accès dès que la RH le saisit, le 4.
+- **Suppression** : l'historique de grace est effacé, et les fichiers qu'elle partageait ne sont plus accessibles à personne.
+- **Toujours « ok »** : si l'appel au fournisseur d'identité échoue, le programme répond quand même que tout va bien. Le SIRH ne renvoie donc jamais l'événement, et personne ne s'en rend compte.
 
 #### La version recommandée
 
@@ -95,7 +121,7 @@ La couche web, quelques lignes autour de `handle_event`, traduit le résultat en
 |---|---|---|
 | `rejected` | 401 | un faux appel ne doit rien déclencher, et je reçois une alerte |
 | `duplicate`, `applied` | 200 | le SIRH arrête de renvoyer |
-| `deferred` | 202 | départ futur, ou arrivée créée inactive en avance : l'événement est gardé dans une file, et un job toutes les 15 minutes rejoue les événements arrivés à échéance (le départ désactive, l'arrivée active la veille au soir) |
+| `deferred` | 202 | l'événement est pour plus tard (un départ dans trois semaines, ou une arrivée dont le compte est créé désactivé en avance). Je le garde de côté, et un petit programme lancé toutes les 15 minutes regarde si l'heure est venue : il désactive le compte à l'heure du départ, et active celui de l'arrivée la veille au soir |
 | exception (SCIM en erreur, délai dépassé) | 500 | le SIRH renvoie plus tard ; comme le traitement est <span class="term" data-term="idempotency">idempotent</span>, le rejeu ne crée rien en double |
 
 Le client SCIM réel, avec un délai maximal et une erreur explicite :
@@ -142,6 +168,24 @@ Le client SCIM réel, avec un délai maximal et une erreur explicite :
 
 ## Exercice 2. Déboguer une connexion SAML qui échoue
 
+### En clair
+
+**La situation.** Lundi matin, plus personne n'arrive à se connecter à une application de l'entreprise, alors que toutes les autres marchent. Je dois trouver la cause avec méthode, puis réparer. Le recruteur me donne ensuite deux autres versions de la panne.
+
+**Les mots à connaître.**
+
+- **SSO** : une seule connexion pour toutes les applications de l'entreprise.
+- **SAML** : la façon dont le fournisseur d'identité dit à une application « cette personne est bien ada, je le garantis ».
+- **Assertion SAML** : ce message de garantie. C'est un petit document XML qui passe par le navigateur, avec le nom de la personne, l'application visée et une période de validité.
+- **Certificat de signature** : le tampon officiel du fournisseur d'identité. L'application en garde une copie pour vérifier que le message n'est pas un faux.
+- **NameID** : le champ de l'assertion qui dit qui est la personne, souvent son adresse mail.
+- **Décalage d'horloge** : un serveur dont l'heure est fausse de quelques minutes.
+
+!!! noob "As noob"
+    L'assertion SAML est un laissez-passer tamponné, et l'application est le vigile. Le vigile vérifie trois choses : le tampon, la date de validité, et le nom sur sa liste. Si le fournisseur d'identité a changé de tampon sans prévenir le vigile, tout le monde est refoulé. Si la montre du vigile retarde, il croit le laissez-passer pas encore valable. Si le nom a changé, une seule personne est refoulée. **Je lis le laissez-passer et je cherche lequel des contrôles échoue.**
+
+**Ce que le recruteur regarde.** Ma démarche : est-ce que je réduis le problème (qui est touché, depuis quand) avant de chercher, est-ce que je lis les faits au lieu de deviner.
+
 ### Énoncé
 
 Depuis lundi 9 h, plus personne ne se connecte à l'outil de notes de frais `expenses.acme.example` : la page affiche « SAML response invalid ». Toutes les autres applications du SSO marchent. Je dispose de la console du fournisseur d'identité, des journaux de l'application et du navigateur d'ada. Quand je dis où je regarde, le recruteur me donne ce que j'y lis.
@@ -187,7 +231,7 @@ from xml.etree import ElementTree
 root = ElementTree.fromstring(base64.b64decode(saml_response))
 ```
 
-Le module `xml.etree` de la bibliothèque standard n'est pas protégé contre les documents XML malveillants (expansion d'entités qui sature la mémoire) : la documentation Python recommande `defusedxml` pour une donnée non fiable.
+La valeur vient du navigateur, donc n'importe qui peut la fabriquer. Or le module `xml.etree` de Python n'est pas protégé contre les fichiers XML piégés : un fichier de quelques lignes peut contenir un mot défini comme dix fois un autre mot, lui-même défini comme dix fois un autre, et ainsi de suite. À la lecture, il grossit jusqu'à remplir la mémoire et faire planter le script. La documentation Python recommande `defusedxml`, qui refuse ces fichiers.
 
 ``` { .python .ex-good title="Recommandé · saml_inspect.py" }
 --8<-- "workplace-engineer/02-saml-inspect/fr/saml_inspect.py"
@@ -206,7 +250,7 @@ La correction : publier le nouveau certificat dans l'application (ou lui faire r
 
 #### Variante A : une connexion sur deux échoue
 
-Le journal dit `Assertion is not yet valid`, sur un seul des deux serveurs de l'application. `NotBefore` vaut 09:04:58, et le serveur fautif pense qu'il est 09:02:11 : son horloge retarde de près de trois minutes, c'est un <span class="term" data-term="clock-skew">décalage d'horloge</span>. Le répartiteur de charge envoie une connexion sur deux vers ce serveur.
+Le journal dit `Assertion is not yet valid` (« le message n'est pas encore valable »), sur un seul des deux serveurs de l'application. Le champ `NotBefore` de l'assertion dit « valable à partir de 09:04:58 ». Mais le serveur fautif pense qu'il est 09:02:11 : son horloge retarde de près de trois minutes, c'est un <span class="term" data-term="clock-skew">décalage d'horloge</span>. Pour lui, le message vient du futur, donc il le refuse. Comme le répartiteur de charge envoie les connexions à tour de rôle, une connexion sur deux tombe sur ce serveur et échoue.
 
 ``` { .bash .ex-ref title="Référence · vérifier la synchronisation de l'horloge (Linux avec chrony)" }
 # Exemple : écart avec la source de temps et état de la synchronisation
@@ -243,6 +287,23 @@ Le journal dit `User not found`. `NameID` vaut `Ada.Lovelace@acme.example` alors
 
 ## Exercice 3. Trouver les postes non conformes avec osquery
 
+### En clair
+
+**La situation.** Un auditeur veut la preuve que tous les ordinateurs de l'entreprise sont protégés : disque chiffré, système à jour. La sécurité veut aussi savoir combien ont une vieille version de Chrome. Au lieu de vérifier 420 ordinateurs un par un, je les interroge tous d'un coup avec des requêtes SQL.
+
+**Les mots à connaître.**
+
+- **osquery** : un petit programme installé sur chaque ordinateur, qui permet de l'interroger comme une base de données : `SELECT version FROM os_version`.
+- **Fleet** : la console qui envoie la même requête à tous les ordinateurs et rassemble les réponses.
+- **Chiffrement du disque** : si l'ordinateur est volé, son contenu reste illisible sans le mot de passe (FileVault sur Mac).
+- **Règle de conformité** (*policy* dans Fleet) : une requête qui répond, pour chaque poste, « conforme » ou « non conforme ».
+- **Poste muet** : un ordinateur qui n'a pas répondu depuis plusieurs jours, parce qu'il est éteint, perdu, ou sorti de la gestion.
+
+!!! noob "As noob"
+    C'est un questionnaire envoyé en même temps à 420 personnes : « le disque est-il chiffré ? quelle version de Chrome est installée ? ». Deux pièges : une question mal écrite donne de fausses réponses, et oublier ceux qui n'ont pas répondu donne un rapport trop beau. **Une bonne preuve compte les oui, les non et les silences.**
+
+**Ce que le recruteur regarde.** Les pièges : comparer des versions comme du texte, écrire la règle à l'envers, et oublier les postes qui ne répondent plus.
+
 ### Énoncé
 
 Un auditeur demande la preuve que tous les Mac de `acme.example` ont leur disque chiffré et une version de macOS à jour. Le même jour, la sécurité demande combien de postes ont encore une version vulnérable de Google Chrome, inférieure à 131 [version d'exemple]. Le parc compte 420 Mac, avec <span class="term" data-term="osquery">osquery</span> déployé par Fleet. La configuration de Fleet est déjà gérée dans Git.
@@ -277,7 +338,7 @@ Le <span class="term" data-term="disk-encryption">chiffrement du disque</span> s
 --8<-- "workplace-engineer/03-osquery-compliance/fr/chrome_bad.sql"
 ```
 
-En comparaison de textes, `'99.0' < '131.0'` est faux, parce que `9` vient après `1` : les postes les plus en retard disparaissent du résultat, exactement ceux que je cherche. Je compare le numéro de version majeure comme un nombre.
+osquery stocke la version comme un texte. Or deux textes se comparent caractère par caractère, comme dans un dictionnaire : `'99.0'` est rangé après `'131.0'`, parce que son premier caractère, `9`, vient après `1`. Donc `'99.0' < '131.0'` est faux, et un poste avec Chrome 99, le plus en retard de tous, n'apparaît pas dans le résultat. C'est exactement le poste que je cherche. La correction : je prends le premier nombre de la version (`99`) et je le compare comme un nombre.
 
 ``` { .sql .ex-good title="Recommandé · chrome_good.sql" }
 --8<-- "workplace-engineer/03-osquery-compliance/fr/chrome_good.sql"
@@ -291,13 +352,13 @@ En comparaison de textes, `'99.0' < '131.0'` est faux, parce que `9` vient aprè
 
 #### Les règles de conformité dans Fleet
 
-Dans Fleet, une règle (*policy*) **passe si la requête renvoie au moins une ligne**. J'écris donc chaque règle comme « je renvoie une ligne quand le poste est conforme ». La configuration vit dans Git, comme le reste.
+Dans Fleet, une règle (*policy*) suit une convention simple : **si la requête renvoie au moins une ligne, le poste est conforme ; si elle ne renvoie rien, il ne l'est pas**. J'écris donc chaque requête pour qu'elle renvoie une ligne quand tout va bien. La configuration vit dans Git, comme le reste.
 
 ``` { .yaml .ex-good title="Recommandé · policies.yml (structure GitOps de Fleet, à vérifier)" }
 --8<-- "workplace-engineer/03-osquery-compliance/fr/policies.yml"
 ```
 
-La règle Chrome est écrite « aucune version vulnérable », pas « Chrome est à jour » : un poste sans Chrome est conforme, alors qu'une requête `SELECT 1 FROM apps WHERE ... >= 131` le marquerait non conforme.
+Pourquoi la règle Chrome demande « aucune version vulnérable » et pas « Chrome est à jour » ? Prenons un poste où Chrome n'est pas installé. Il ne risque rien, donc il est conforme. Mais une requête « Chrome est-il en version 131 ou plus ? » ne trouve aucun Chrome, ne renvoie aucune ligne, et Fleet marque le poste non conforme à tort.
 
 #### Ce que je réponds à l'auditeur
 
@@ -324,6 +385,24 @@ Chiffres d'exemple. Les quatre postes muets comptent autant que les non conforme
 **À relire** : [EDR et osquery](../../knowledge/workplace.md#edr-et-osquery), [Chiffrement du disque](../../knowledge/workplace.md#chiffrement-du-disque), [Conformité et preuves](../../knowledge/workplace.md#conformite-et-preuves), [Confiance de l'appareil et accès conditionnel](../../knowledge/workplace.md#confiance-de-lappareil-et-acces-conditionnel)
 
 ## Exercice 4. Concevoir l'arrivée zero-touch d'une recrue à distance
+
+### En clair
+
+**La situation.** ada, nouvelle salariée, habite à 600 km et ne passera pas au bureau avant un mois. J'organise son arrivée pour qu'à 9 h le premier jour, son ordinateur soit prêt et ses accès ouverts, sans que personne de l'IT ne touche l'ordinateur. Le point le plus délicat : lui donner son tout premier accès sans qu'un pirate puisse le récupérer.
+
+**Les mots à connaître.**
+
+- **Zero-touch** : l'ordinateur part du revendeur directement chez la personne, encore emballé, et se configure tout seul au premier allumage.
+- **MDM** : l'outil qui gère les ordinateurs de l'entreprise à distance (réglages, applications, chiffrement).
+- **Apple Business Manager** : le registre d'Apple qui dit « l'ordinateur numéro de série X appartient à acme.example, il doit être confié à son MDM ».
+- **MFA** : la deuxième preuve demandée à la connexion, en plus du mot de passe.
+- **Passkey** : une connexion sans mot de passe, liée à l'appareil et déverrouillée par l'empreinte ou le visage. Un faux site ne peut pas la voler.
+- **Code d'accès temporaire** : un code qui ne sert qu'une fois et expire au bout d'une heure, juste le temps d'inscrire la passkey.
+
+!!! noob "As noob"
+    C'est remettre les clés d'un appartement à quelqu'un qu'on ne voit pas. Tout est prêt à l'avance, mais je n'envoie pas les clés dans une enveloppe que n'importe qui peut ouvrir. Je vérifie l'identité de la personne en visio, puis je lui donne un code qui ne marche qu'une fois, pour qu'elle crée sa propre clé. **Tout est prêt la veille, sauf le premier secret, donné au dernier moment à la bonne personne.**
+
+**Ce que le recruteur regarde.** Que je déroule toute la chaîne dans l'ordre, que je traite le premier secret sérieusement, et que je prévois ce qui peut rater (colis en retard, RH en retard).
 
 ### Énoncé
 
@@ -428,6 +507,23 @@ Les fournisseurs d'identité proposent ce type de code (le *Temporary Access Pas
 **À relire** : [Enrôlement zero-touch](../../knowledge/workplace.md#enrolement-zero-touch), [Arrivée et départ comme un produit](../../knowledge/workplace.md#arrivee-et-depart-comme-un-produit), [MFA résistante au phishing](../../knowledge/workplace.md#mfa-resistante-au-phishing), [Ingénierie sociale](../../knowledge/cybersecurite.md#ingenierie-sociale), [Onboarding (DevX)](../../knowledge/devx.md#onboarding)
 
 ## Exercice 5. Planifier une montée de version majeure de macOS
+
+### En clair
+
+**La situation.** Apple sort une nouvelle grande version de macOS. La sécurité veut que les 420 Mac l'aient avant la fin de l'année, mais les équipes ont peur que leurs outils cessent de marcher. Je propose un plan qui met tout le monde à jour, petit à petit, sans tout casser d'un coup.
+
+**Les mots à connaître.**
+
+- **Version majeure** : un gros changement du système, comme le passage de macOS 15 à macOS 26, par opposition à un petit correctif.
+- **Différer** : bloquer la mise à jour quelques semaines dans le MDM, pour que personne ne l'installe avant les vérifications.
+- **Anneaux** : des groupes de plus en plus grands qui reçoivent la mise à jour l'un après l'autre : l'IT, puis des volontaires, puis la moitié du parc, puis tout le monde.
+- **Critère d'arrêt** : une règle écrite à l'avance, par exemple « plus de 4 tickets liés à la mise à jour, j'arrête ».
+- **Gestion déclarative** : le MDM envoie au Mac la version cible et une date limite ; le Mac prévient la personne, puis s'installe tout seul à la date dite.
+
+!!! noob "As noob"
+    C'est goûter un plat avant de le servir à 400 invités : le cuisinier goûte, puis quelques amis, puis une table, puis toute la salle. Si le plat est raté, seule une petite partie l'a mangé. Limite de l'image : ici, on ne peut pas reprendre l'assiette, car une version de macOS installée ne se désinstalle pas. **Mon retour arrière, c'est de m'arrêter avant le groupe suivant.**
+
+**Ce que le recruteur regarde.** Que j'écrive les critères d'arrêt avant de commencer, et que je sache dire quel est mon retour arrière alors qu'on ne peut pas revenir à l'ancienne version.
 
 ### Énoncé
 
@@ -544,6 +640,24 @@ Numéro de version d'exemple. La date tombe un soir de semaine, jamais avant un 
 
 ## Exercice 6. Répondre à un compte compromis
 
+### En clair
+
+**La situation.** En pleine nuit, une alerte dit que le compte de grace, comptable, est utilisé depuis l'autre bout du monde. Une règle vient d'être créée dans sa boîte mail pour envoyer ses factures à une adresse extérieure : quelqu'un prépare une fraude. Je suis d'astreinte. Je dois d'abord bloquer l'attaquant, puis garder les preuves, puis comprendre ce qu'il a fait.
+
+**Les mots à connaître.**
+
+- **Compte compromis** : un compte dont quelqu'un d'autre a pris le contrôle.
+- **Voyage impossible** : deux connexions trop éloignées pour le temps écoulé, comme Lyon puis un autre continent 40 minutes plus tard.
+- **Fatigue de MFA** : l'attaquant, qui a déjà le mot de passe, envoie des dizaines de demandes de validation sur le téléphone de la victime, jusqu'à ce qu'elle appuie sur « accepter » par lassitude ou par erreur.
+- **Session** : le fait d'être déjà connecté. Changer le mot de passe ne déconnecte pas quelqu'un qui est déjà connecté.
+- **Consentement OAuth** : une autorisation donnée à une application pour lire la boîte mail, sans avoir besoin du mot de passe.
+- **Contenir** : couper l'accès de l'attaquant tout de suite, avant même d'enquêter.
+
+!!! noob "As noob"
+    Un cambrioleur a fait un double de mes clés. Changer la serrure de la porte d'entrée (le mot de passe) ne suffit pas s'il est déjà dans la maison (une session ouverte), s'il a laissé une fenêtre ouverte (une application autorisée), ou s'il a demandé à la poste de lui renvoyer mon courrier (la règle de transfert). **Je ferme toutes les entrées d'abord, je regarde ce qui a été volé ensuite.**
+
+**Ce que le recruteur regarde.** L'ordre : contenir, puis garder les preuves, puis enquêter. Et le piège classique : croire qu'un changement de mot de passe suffit.
+
 ### Énoncé
 
 Mardi, 2 h 10. L'alerte du fournisseur d'identité signale une connexion au compte de grace, responsable comptable, depuis un autre continent, 40 minutes après sa dernière connexion depuis Lyon. Le journal montre vingt notifications MFA refusées entre 1 h 55 et 2 h 02, puis une acceptée. À 2 h 18, une règle de la boîte mail de grace transfère vers une adresse extérieure tous les messages qui contiennent « facture ». Je suis d'astreinte. Quand je consulte un journal, le recruteur me dit ce qu'il montre.
@@ -567,7 +681,13 @@ Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus
 
 #### Lire les signaux
 
-Trois signaux concordent : un <span class="term" data-term="impossible-travel">voyage impossible</span>, une <span class="term" data-term="mfa-fatigue">fatigue de MFA</span> (grace a fini par accepter pour faire cesser les notifications, ou par erreur), et une règle de transfert qui prépare une fraude au virement. Je ne cherche pas à être sûr avant d'agir : suspendre un compte sain coûte une heure de travail à grace, laisser un compte volé ouvert peut coûter un virement.
+Trois signaux vont dans le même sens :
+
+- un <span class="term" data-term="impossible-travel">voyage impossible</span> : Lyon, puis un autre continent 40 minutes plus tard ;
+- une <span class="term" data-term="mfa-fatigue">fatigue de MFA</span> : vingt demandes refusées, puis une acceptée, parce que grace voulait que son téléphone arrête de sonner, ou par erreur ;
+- une règle de transfert des factures : l'attaquant prépare une fraude, par exemple un faux changement de coordonnées bancaires d'un fournisseur.
+
+Je n'attends pas d'être sûr pour agir. Si je me trompe et que je suspends un compte sain, grace perd une heure de travail. Si j'attends et que le compte est vraiment volé, l'entreprise peut perdre un virement.
 
 #### La première heure
 
@@ -637,6 +757,23 @@ DELETE https://acme.okta.com/api/v1/users/00u5grace/sessions?oauthTokens=true
 
 ## Exercice 7. Choisir quoi automatiser à partir d'un export de tickets
 
+### En clair
+
+**La situation.** L'équipe IT dit qu'elle est débordée. J'ai la liste de toutes les demandes d'aide du trimestre. J'écris un petit script qui montre où part le temps, puis je choisis les trois choses à automatiser en premier, et je dis combien d'heures cela fera gagner.
+
+**Les mots à connaître.**
+
+- **Ticket** : une demande d'aide enregistrée, comme « je n'ai pas accès à l'outil de BI ».
+- **Export CSV** : un fichier texte où chaque ligne est un ticket, avec des colonnes séparées par des virgules.
+- **Médiane** : la valeur du milieu quand on range les durées dans l'ordre. Elle est plus fiable que la moyenne quand quelques tickets ont pris des heures.
+- **Ticket rouvert** : un ticket fermé, puis rouvert parce que le problème n'était pas vraiment réglé.
+- **Geste répétitif** : une tâche toujours faite de la même façon, donc qu'un programme peut faire à ma place.
+
+!!! noob "As noob"
+    C'est ranger un garage : je ne commence pas par les objets les plus nombreux (les vis), mais par ceux qui prennent le plus de place (le vélo, les cartons). Ici, la place, c'est le temps passé par l'équipe. **Je classe par heures passées, pas par nombre de tickets.**
+
+**Ce que le recruteur regarde.** Que je ne choisisse pas la catégorie la plus fréquente par réflexe, et que je chiffre le gain avec des hypothèses écrites.
+
 ### Énoncé
 
 L'équipe IT de `acme.example` (4 personnes, 380 salariés) se dit débordée. J'ai l'export CSV des tickets du dernier trimestre : identifiant, date, catégorie, minutes de traitement, ticket rouvert ou non.
@@ -695,7 +832,7 @@ Chiffres d'exemple. Trois lectures :
 
 1. **Accès à une application** pèse le plus : 410 tickets à 20 minutes. Le geste est répétitif, donc automatisable : groupes calculés depuis le SIRH pour les accès évidents, formulaire avec validation du propriétaire pour les autres.
 2. **Arrivée d'un salarié** n'a que 36 tickets, mais deux heures chacun et un quart de réouvertures : chaque arrivée mal préparée coûte aussi la première journée de la personne. C'est le meilleur rapport, même avec peu de volume.
-3. **Wi-Fi et réseau** n'est pas un geste répétitif : 18 % de réouvertures signalent plutôt un problème au sens d'ITIL, une cause unique à trouver, pas une automatisation.
+3. **Wi-Fi et réseau** n'est pas un geste répétitif : 18 % des tickets sont rouverts, donc la réponse donnée ne règle pas vraiment le souci. Cela fait penser à une même cause cachée derrière tous ces tickets, comme une borne Wi-Fi défaillante. Ce que la méthode ITIL appelle un « problème » : je cherche cette cause et je la répare une fois, au lieu d'automatiser une réponse qui ne marche pas.
 
 Le <span class="term" data-term="pareto-principle">principe de Pareto</span> se vérifie souvent : les deux ou trois premières catégories font la moitié du temps.
 
@@ -726,6 +863,23 @@ Avec un trimestre de 13 semaines, les trois automatisations rendent environ 194 
 **À relire** : [Files de tickets, portail en libre-service et base de connaissances](../../knowledge/workplace.md#files-de-tickets-portail-en-libre-service-et-base-de-connaissances), [ITIL 4 : incident, demande, problème, changement](../../knowledge/workplace.md#itil-4-incident-demande-probleme-changement), [Retour sur investissement](../../knowledge/culture-entreprise.md#retour-sur-investissement)
 
 ## Exercice 8. Concevoir le départ côté SaaS, avec transfert des données
+
+### En clair
+
+**La situation.** grace quitte l'entreprise. Elle utilise une vingtaine d'applications, et certaines ne sont pas reliées au système central de comptes. Je prévois comment fermer tous ses accès à l'heure de son départ, sans perdre les fichiers et les outils dont l'équipe a encore besoin.
+
+**Les mots à connaître.**
+
+- **SaaS** : une application louée en ligne et utilisée dans le navigateur, comme un outil de sondage ou de BI.
+- **SSO et SCIM** : avec le SSO, l'application passe par la connexion unique de l'entreprise, donc couper le compte central coupe l'accès. Avec SCIM en plus, le compte dans l'application est aussi désactivé automatiquement. Sans SSO, la personne a un mot de passe à part, que la coupure centrale ne touche pas.
+- **Seule administratrice** : la seule personne qui a le droit de gérer l'outil (ajouter des gens, payer, exporter les données).
+- **Conservation légale** : une obligation, souvent liée à un litige, de ne rien supprimer.
+- **Shadow IT** : un outil acheté par une équipe sans passer par l'IT, souvent découvert dans les dépenses.
+
+!!! noob "As noob"
+    C'est le départ d'une collègue qui a les clés de plusieurs placards. Avant de lui reprendre son trousseau, je récupère les clés des placards dont elle est la seule à avoir un exemplaire. Sinon, le placard reste fermé pour tout le monde. **Je transfère d'abord, je désactive ensuite.**
+
+**Ce que le recruteur regarde.** Que je pense aux applications hors SSO, et au cas où la personne qui part est la seule à pouvoir administrer un outil.
 
 ### Énoncé
 
@@ -801,6 +955,24 @@ Exemple de plan produit pour grace :
 
 ## Exercice 9. Gérer les groupes du fournisseur d'identité en Terraform
 
+### En clair
+
+**La situation.** Les groupes d'accès (quelle équipe a accès à quelle application) sont créés à la main dans la console d'Okta. Personne ne sait qui a décidé quoi, et un groupe a déjà été supprimé par erreur. Je propose de décrire ces groupes dans des fichiers de code, relus par un collègue avant chaque changement, comme le code d'une application.
+
+**Les mots à connaître.**
+
+- **Groupe** : un ensemble de personnes, ici une équipe. Donner une application à un groupe la donne à tous ses membres.
+- **Terraform** : un outil qui lit un fichier décrivant ce qui doit exister (« le groupe team-core, avec l'application bi ») et fait les changements pour que la réalité corresponde.
+- **Plan** : la liste de ce que Terraform va créer, modifier ou détruire, affichée avant d'agir.
+- **Merge request et CI** : la proposition de changement, relue par un collègue, et les vérifications automatiques lancées dessus.
+- **Import** : dire à Terraform « ce groupe existe déjà, il faut le reprendre tel quel » au lieu de le recréer.
+- **Dérive** : un changement fait à la main dans la console, que le code ne connaît pas.
+
+!!! noob "As noob"
+    C'est le plan de table d'un mariage, écrit sur papier, au lieu de déplacer les chaises au hasard. Chacun voit qui est assis où, et toute modification passe par le plan. Avant de changer, je vois la liste exacte de ce qui va bouger, et une règle refuse qu'on retire une table entière. **Les accès sont écrits et relus, et une suppression ne passe jamais en silence.**
+
+**Ce que le recruteur regarde.** Que je ne liste pas les personnes à la main, que je bloque les suppressions accidentelles, et que je reprenne l'existant sans couper les accès.
+
 ### Énoncé
 
 Les groupes et les affectations d'applications d'Okta sont créés à la main dans la console : personne ne sait pourquoi `team-core` a accès à l'outil de BI, et un administrateur a supprimé un groupe par erreur le mois dernier. Je propose de passer les groupes des équipes et leurs applications en Terraform, avec une revue qui empêche une suppression accidentelle. Pour commencer, deux équipes : `team-core` utilise l'outil de notes de frais (`expenses`) et l'outil de BI (`bi`) ; `team-data` utilise les mêmes, plus l'entrepôt de données (`warehouse`).
@@ -843,7 +1015,7 @@ Ce qui se passe : la liste ne suit pas les départs ni les changements d'équipe
 --8<-- "workplace-engineer/09-terraform-groups/fr/teams.tf"
 ```
 
-Les blocs `data "okta_app_saml"` qui retrouvent les applications par leur nom sont omis ici (fichier `apps.tf` de l'exercice exécutable). `terraform validate` vérifie les noms de ressources et d'arguments contre le schéma du fournisseur Okta 4.20.0, sans compte Okta ; leur comportement reste à vérifier dans la documentation du fournisseur.
+Pour rester court, je n'affiche pas ici les blocs qui retrouvent chaque application par son nom (`data "okta_app_saml"`) : ils sont dans le fichier `apps.tf` de l'exercice exécutable. La commande `terraform validate` vérifie que les noms utilisés existent bien dans le module Okta 4.20.0, sans avoir besoin d'un vrai compte Okta. Elle ne prouve pas que le résultat fait ce que je veux : ce point reste à vérifier dans la documentation.
 
 #### La revue dans la CI
 
@@ -853,13 +1025,13 @@ Chaque merge request lance un <span class="term" data-term="terraform-plan">plan
 --8<-- "workplace-engineer/09-terraform-groups/fr/.gitlab-ci.yml"
 ```
 
-Le contrôle tourne dans son propre job, avec une image Python : l'image `hashicorp/terraform` ne contient pas Python, donc `python3 check_plan.py` y échouerait. Son point d'entrée est la commande `terraform`, d'où `entrypoint: [""]`, pour que GitLab puisse lancer les lignes du script dans un shell. Versions d'images d'exemple.
+Deux détails techniques du fichier, pour qui veut le reproduire. Le contrôle tourne dans une étape à part, avec une image Python, parce que l'image `hashicorp/terraform` ne contient pas Python. Et cette image lance `terraform` dès son démarrage : la ligne `entrypoint: [""]` désactive ce comportement, pour que GitLab puisse exécuter les commandes du script une par une. Les numéros de version des images sont des exemples.
 
 ``` { .python .ex-good title="Recommandé · check_plan.py" }
 --8<-- "workplace-engineer/09-terraform-groups/fr/check_plan.py"
 ```
 
-Un renommage de clé dans `local.teams` apparaît dans le plan comme une destruction suivie d'une création : c'est exactement ce que le contrôle doit attraper, puisque la destruction retire l'accès de toute l'équipe le temps de l'application. Pour renommer, j'utilise un bloc `moved`.
+Un piège moins visible : si je renomme une équipe dans le fichier (par exemple `team-core` en `team-platform`), Terraform ne comprend pas que c'est la même. Il prévoit de détruire l'ancien groupe puis d'en créer un nouveau. Entre les deux, toute l'équipe perd ses accès. Le contrôle bloque donc aussi ce cas. Pour renommer sans rien détruire, j'ajoute un bloc `moved`, qui dit à Terraform « c'est le même groupe, sous un nouveau nom ».
 
 #### Reprendre l'existant et surveiller la dérive
 
@@ -882,6 +1054,24 @@ Un renommage de clé dans `local.teams` apparaît dans le plan comme une destruc
 **À relire** : [La configuration dans Git](../../knowledge/workplace.md#la-configuration-dans-git), [Groupes, rôles et revues d'accès](../../knowledge/workplace.md#groupes-roles-et-revues-dacces), [Gestionnaires de secrets](../../knowledge/securite.md#gestionnaires-de-secrets-pour-les-machines-et-pour-les-humains), [Modéliser les droits : RBAC](../../knowledge/securite.md#modeliser-les-droits-rbac-abac-rebac)
 
 ## Exercice 10. Durcir un tenant Google Workspace hérité
+
+### En clair
+
+**La situation.** J'arrive dans une entreprise de 400 personnes dont les mails, les fichiers et les agendas sont chez Google Workspace. Le compte de l'entreprise a été configuré vite il y a six ans, avec beaucoup de réglages trop ouverts. Je propose un plan de trois mois pour le sécuriser, sans bloquer le travail des équipes.
+
+**Les mots à connaître.**
+
+- **Tenant** : l'espace de l'entreprise chez Google, avec tous ses comptes et ses réglages.
+- **Super-administrateur** : un compte qui peut tout faire. Plus il y en a, plus il suffit d'en voler un seul.
+- **Validation en deux étapes** : le nom de la MFA chez Google.
+- **UO** (unité organisationnelle) : un dossier de comptes qui reçoivent les mêmes réglages.
+- **SPF, DKIM et DMARC** : trois réglages du domaine qui empêchent un inconnu d'envoyer un mail en se faisant passer pour `@acme.example`. SPF liste les serveurs autorisés à envoyer, DKIM signe chaque mail, et DMARC dit quoi faire d'un mail qui échoue (rien, le mettre en indésirables, ou le rejeter) et envoie des rapports.
+- **Vault** : l'outil de Google qui garde les mails le temps exigé par la loi.
+
+!!! noob "As noob"
+    C'est reprendre une maison où ont vécu beaucoup de colocataires. Je fais d'abord le tour pour compter les doubles de clés en circulation, puis je change les serrures les plus importantes, et je ne réorganise les pièces qu'à la fin. Je préviens les habitants avant chaque changement. **Je mesure d'abord, je ferme d'abord ce qui est le plus risqué et le moins gênant, et je ne coupe rien sans prévenir.**
+
+**Ce que le recruteur regarde.** L'ordre des étapes et sa justification, et le fait que je ne casse pas l'envoi des mails légitimes (la paie, par exemple) en durcissant DMARC.
 
 ### Énoncé
 

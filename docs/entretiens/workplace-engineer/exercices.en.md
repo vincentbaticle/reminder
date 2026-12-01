@@ -9,6 +9,8 @@
 
 This page gathers practical exercises with detailed worked answers. It complements [Workplace Engineer interview: the questions](questions.md). There is no single right answer: what I have here are **concrete reference answers** (scripts, queries, configurations, plans and timelines) and an oral phrasing.
 
+Each exercise starts with an **In plain words** part: the situation told simply, the words to know before reading the statement, an everyday picture, and what the interviewer is really looking for. If the topic is new to me, I read that part first.
+
 The role aims at making identity, devices and support correct and fast for every employee. The exercises therefore mix code (Python, SQL for osquery, Terraform), debugging, and case studies where the hard part is the order of the steps, the rollback and the coordination with security and HR. The company `acme.example`, the team `team-core` and the people `ada` and `grace` are fictitious; all numbers are examples.
 
 ## How to use these exercises
@@ -25,6 +27,24 @@ In a live interview, the interviewer mostly watches **how** I search, not only w
 The examples are deliberately small to fit in an interview. The Python targets version 3.12; API names, osquery tables and Terraform resources are to check in the documentation of the version in use.
 
 ## Exercise 1. Automating joiners and leavers from the HRIS
+
+### In plain words
+
+**The situation.** When someone joins or leaves the company, HR enters it in its software. Today, someone in IT then has to create or close the account by hand, and sometimes forgets. I write the small program that does it on its own, as soon as HR has entered the information.
+
+**Words to know.**
+
+- **HRIS**: the HR software, where hires and departures are entered.
+- **Identity provider**: the service that manages every employee's account and their login to all applications (Okta, Entra ID, Google).
+- **Webhook**: a message the HRIS sends to my program on its own when something happens, like a notification: "grace leaves on 30 November".
+- **SCIM**: the standard way to tell the identity provider, from a program, "create this account" or "deactivate this account".
+- **Signature**: a code computed with a secret key that only the HRIS and I know. It proves the message really comes from the HRIS, not from a stranger.
+- **Idempotent**: if I receive the same message twice, the result is the same as once. I do not create two accounts.
+
+!!! noob "As noob"
+    Think of a building's front desk that handles badges. HR calls: "ada starts on Monday", "grace leaves on Friday evening". The front desk checks the call really comes from HR, prepares ada's badge the evening before, deactivates grace's badge at the time she leaves (without destroying it, in case it has to be undone), and does not make two badges if HR calls again. **The right account, at the right time, only once, and only on a verified order.**
+
+**What the interviewer looks at.** Not only that the account gets created: mostly what happens when the message is fake, arrives twice, or announces a departure three weeks ahead.
 
 ### Statement
 
@@ -81,7 +101,13 @@ def hris_event(event: dict) -> dict:
     return {"ok": True}
 ```
 
-What concretely happens: anyone on the internet can send a fake departure and delete the CFO's account; a resent event creates an error or a duplicate; grace's departure, planned for 30 November, cuts her access as soon as it is entered on the 4th; deletion erases the history and breaks the sharing of her files; a failed call still returns `ok`, so the HRIS never retries and nobody knows.
+What concretely happens with this version:
+
+- **No check of the sender**: anyone on the internet can send a fake departure and delete the CFO's account.
+- **No memory**: when the HRIS resends the same event, the program raises an error or creates a second account.
+- **No date**: grace's departure, planned for 30 November, cuts her access as soon as HR enters it, on the 4th.
+- **Deletion**: grace's history is erased, and the files she shared are no longer reachable by anyone.
+- **Always "ok"**: if the call to the identity provider fails, the program still answers that all is well. So the HRIS never resends the event, and nobody notices.
 
 #### The recommended version
 
@@ -95,7 +121,7 @@ The web layer, a few lines around `handle_event`, turns the outcome into an HTTP
 |---|---|---|
 | `rejected` | 401 | a fake call must trigger nothing, and I get an alert |
 | `duplicate`, `applied` | 200 | the HRIS stops resending |
-| `deferred` | 202 | a future departure, or a joiner created inactive ahead of time: the event is kept in a queue, and a job every 15 minutes replays the events that have come due (the departure deactivates, the joiner is activated the evening before) |
+| `deferred` | 202 | the event is for later (a departure in three weeks, or a joiner whose account is created deactivated ahead of time). I keep it aside, and a small program run every 15 minutes checks whether the time has come: it deactivates the account at the departure time, and activates the joiner's account the evening before |
 | exception (SCIM error, timeout) | 500 | the HRIS resends later; since the handler is <span class="term" data-term="idempotency">idempotent</span>, the replay creates no duplicate |
 
 The real SCIM client, with a timeout and an explicit error:
@@ -142,6 +168,24 @@ The real SCIM client, with a timeout and an explicit error:
 
 ## Exercise 2. Debugging a failing SAML login
 
+### In plain words
+
+**The situation.** On Monday morning, nobody can log in to one of the company's applications any more, while all the others work. I must find the cause methodically, then fix it. The interviewer then gives me two other versions of the outage.
+
+**Words to know.**
+
+- **SSO**: a single login for all the company's applications.
+- **SAML**: the way the identity provider tells an application "this person really is ada, I vouch for it".
+- **SAML assertion**: that message of guarantee. It is a small XML document that goes through the browser, with the person's name, the target application and a validity period.
+- **Signing certificate**: the identity provider's official stamp. The application keeps a copy to check the message is not a fake.
+- **NameID**: the field of the assertion that says who the person is, often their email address.
+- **Clock skew**: a server whose time is wrong by a few minutes.
+
+!!! noob "As noob"
+    The SAML assertion is a stamped pass, and the application is the security guard. The guard checks three things: the stamp, the validity date, and the name on the list. If the identity provider changed its stamp without telling the guard, everyone is turned away. If the guard's watch is slow, the pass looks not yet valid. If the name changed, only one person is turned away. **I read the pass and look for which check fails.**
+
+**What the interviewer looks at.** My method: do I narrow the problem down (who is affected, since when) before searching, and do I read the facts instead of guessing.
+
 ### Statement
 
 Since Monday 9 a.m., nobody can log in to the expense tool `expenses.acme.example`: the page shows "SAML response invalid". All the other SSO applications work. I have the identity provider's console, the application's logs and ada's browser. When I say where I look, the interviewer tells me what I read there.
@@ -187,7 +231,7 @@ from xml.etree import ElementTree
 root = ElementTree.fromstring(base64.b64decode(saml_response))
 ```
 
-The standard library's `xml.etree` module is not protected against malicious XML documents (entity expansion that fills the memory): the Python documentation recommends `defusedxml` for untrusted data.
+The value comes from the browser, so anyone can forge it. And Python's `xml.etree` module is not protected against booby-trapped XML files: a file of a few lines can define a word as ten times another word, itself defined as ten times another, and so on. When read, it grows until it fills the memory and crashes the script. The Python documentation recommends `defusedxml`, which refuses such files.
 
 ``` { .python .ex-good title="Recommended · saml_inspect.py" }
 --8<-- "workplace-engineer/02-saml-inspect/en/saml_inspect.py"
@@ -206,7 +250,7 @@ The fix: publish the new certificate in the application (or make it reread the m
 
 #### Variant A: every other login fails
 
-The log says `Assertion is not yet valid`, on only one of the application's two servers. `NotBefore` is 09:04:58, and the faulty server thinks it is 09:02:11: its clock is almost three minutes behind, this is <span class="term" data-term="clock-skew">clock skew</span>. The load balancer sends every other login to that server.
+The log says `Assertion is not yet valid`, on only one of the application's two servers. The assertion's `NotBefore` field says "valid from 09:04:58". But the faulty server thinks it is 09:02:11: its clock is almost three minutes behind, this is <span class="term" data-term="clock-skew">clock skew</span>. To that server, the message comes from the future, so it refuses it. Since the load balancer sends logins to each server in turn, every other login lands on that server and fails.
 
 ``` { .bash .ex-ref title="Reference · checking clock synchronization (Linux with chrony)" }
 # Example: gap with the time source and synchronization status
@@ -243,6 +287,23 @@ The log says `User not found`. `NameID` is `Ada.Lovelace@acme.example` while the
 
 ## Exercise 3. Finding non-compliant devices with osquery
 
+### In plain words
+
+**The situation.** An auditor wants proof that every computer in the company is protected: disk encrypted, system up to date. Security also wants to know how many still have an old version of Chrome. Instead of checking 420 computers one by one, I query them all at once with SQL queries.
+
+**Words to know.**
+
+- **osquery**: a small program installed on each computer, which lets me query it like a database: `SELECT version FROM os_version`.
+- **Fleet**: the console that sends the same query to every computer and gathers the answers.
+- **Disk encryption**: if the computer is stolen, its content stays unreadable without the password (FileVault on a Mac).
+- **Compliance rule** (*policy* in Fleet): a query that answers, for each device, "compliant" or "not compliant".
+- **Silent device**: a computer that has not answered for several days, because it is switched off, lost, or no longer managed.
+
+!!! noob "As noob"
+    It is a survey sent at the same time to 420 people: "is the disk encrypted? which Chrome version is installed?". Two traps: a badly written question gives wrong answers, and forgetting those who did not answer gives a report that looks too good. **Good proof counts the yeses, the noes and the silences.**
+
+**What the interviewer looks at.** The traps: comparing versions as text, writing the rule the wrong way round, and forgetting the devices that no longer answer.
+
 ### Statement
 
 An auditor asks for proof that every Mac at `acme.example` has an encrypted disk and an up-to-date macOS version. The same day, security asks how many devices still run a vulnerable version of Google Chrome, below 131 [example version]. The fleet has 420 Macs, with <span class="term" data-term="osquery">osquery</span> deployed through Fleet. The Fleet configuration is already managed in Git.
@@ -277,7 +338,7 @@ The interviewer's answers are in parentheses: the worked answer relies on them.
 --8<-- "workplace-engineer/03-osquery-compliance/en/chrome_bad.sql"
 ```
 
-As strings, `'99.0' < '131.0'` is false, because `9` comes after `1`: the most outdated devices vanish from the result, exactly the ones I am looking for. I compare the major version number as a number.
+osquery stores the version as text. And two texts are compared character by character, like in a dictionary: `'99.0'` comes after `'131.0'`, because its first character, `9`, comes after `1`. So `'99.0' < '131.0'` is false, and a device with Chrome 99, the most outdated of all, does not show up in the result. That is exactly the device I am looking for. The fix: I take the first number of the version (`99`) and compare it as a number.
 
 ``` { .sql .ex-good title="Recommended · chrome_good.sql" }
 --8<-- "workplace-engineer/03-osquery-compliance/en/chrome_good.sql"
@@ -291,13 +352,13 @@ As strings, `'99.0' < '131.0'` is false, because `9` comes after `1`: the most o
 
 #### Compliance policies in Fleet
 
-In Fleet, a policy **passes if the query returns at least one row**. So I write each policy as "I return a row when the device is compliant". The configuration lives in Git, like the rest.
+In Fleet, a policy follows a simple convention: **if the query returns at least one row, the device is compliant; if it returns nothing, it is not**. So I write each query to return a row when all is well. The configuration lives in Git, like the rest.
 
 ``` { .yaml .ex-good title="Recommended · policies.yml (Fleet GitOps structure, to check)" }
 --8<-- "workplace-engineer/03-osquery-compliance/en/policies.yml"
 ```
 
-The Chrome policy is written as "no vulnerable version", not "Chrome is up to date": a device without Chrome is compliant, whereas a query `SELECT 1 FROM apps WHERE ... >= 131` would mark it non-compliant.
+Why does the Chrome policy ask "no vulnerable version" and not "Chrome is up to date"? Take a device where Chrome is not installed. It is at no risk, so it is compliant. But a query "is Chrome on version 131 or later?" finds no Chrome, returns no row, and Fleet wrongly marks the device non-compliant.
 
 #### What I answer the auditor
 
@@ -324,6 +385,24 @@ Example figures. The four silent devices count as much as the non-compliant ones
 **Read next**: [EDR and osquery](../../knowledge/workplace.md#edr-and-osquery), [Disk encryption](../../knowledge/workplace.md#disk-encryption), [Compliance and evidence](../../knowledge/workplace.md#compliance-and-evidence), [Device trust and conditional access](../../knowledge/workplace.md#device-trust-and-conditional-access)
 
 ## Exercise 4. Designing zero-touch onboarding for a remote hire
+
+### In plain words
+
+**The situation.** ada, a new employee, lives 600 km away and will not come to the office for a month. I organize her arrival so that at 9 am on day one her computer is ready and her access is open, without anyone in IT touching the computer. The trickiest part: giving her very first access without an attacker being able to grab it.
+
+**Words to know.**
+
+- **Zero-touch**: the computer goes from the reseller straight to the person, still in its box, and configures itself when first switched on.
+- **MDM**: the tool that manages the company's computers remotely (settings, applications, encryption).
+- **Apple Business Manager**: Apple's register that says "the computer with serial number X belongs to acme.example and must be handed to its MDM".
+- **MFA**: the second proof asked at login, on top of the password.
+- **Passkey**: a login without a password, tied to the device and unlocked by fingerprint or face. A fake site cannot steal it.
+- **Temporary access code**: a code that works only once and expires after one hour, just long enough to register the passkey.
+
+!!! noob "As noob"
+    It is handing over the keys of a flat to someone I cannot see. Everything is ready in advance, but I do not send the keys in an envelope anyone could open. I check the person's identity on a video call, then give them a code that works only once, so they create their own key. **Everything is ready the day before, except the first secret, given at the last moment to the right person.**
+
+**What the interviewer looks at.** That I walk through the whole chain in order, that I take the first secret seriously, and that I plan for what can go wrong (late parcel, late HR entry).
 
 ### Statement
 
@@ -428,6 +507,23 @@ Identity providers offer this kind of code (Entra ID's *Temporary Access Pass*, 
 **Read next**: [Zero-touch enrollment](../../knowledge/workplace.md#zero-touch-enrollment), [Joining and leaving as a product](../../knowledge/workplace.md#joining-and-leaving-as-a-product), [Phishing-resistant MFA](../../knowledge/workplace.md#phishing-resistant-mfa), [Social engineering](../../knowledge/cybersecurite.md#social-engineering), [Onboarding (DevX)](../../knowledge/devx.md#onboarding)
 
 ## Exercise 5. Planning a major macOS upgrade
+
+### In plain words
+
+**The situation.** Apple releases a new major version of macOS. Security wants all 420 Macs on it before the end of the year, but teams are afraid their tools will stop working. I propose a plan that upgrades everyone, step by step, without breaking everything at once.
+
+**Words to know.**
+
+- **Major version**: a big change of the system, like going from macOS 15 to macOS 26, as opposed to a small fix.
+- **Defer**: block the update for a few weeks in the MDM, so nobody installs it before the checks.
+- **Rings**: bigger and bigger groups that get the update one after the other: IT, then volunteers, then half the fleet, then everyone.
+- **Stop criterion**: a rule written in advance, for example "more than 4 tickets about the update, I stop".
+- **Declarative management**: the MDM sends the Mac the target version and a deadline; the Mac warns the person, then installs on its own at that date.
+
+!!! noob "As noob"
+    It is tasting a dish before serving it to 400 guests: the cook tastes, then a few friends, then one table, then the whole room. If the dish is bad, only a small part has eaten it. Limit of the picture: here I cannot take the plate back, since an installed macOS version cannot be uninstalled. **My rollback is to stop before the next group.**
+
+**What the interviewer looks at.** That I write the stop criteria before starting, and that I can say what my rollback is when going back to the old version is impossible.
 
 ### Statement
 
@@ -544,6 +640,24 @@ Example version number. The date falls on a weekday evening, never before a week
 
 ## Exercise 6. Responding to a compromised account
 
+### In plain words
+
+**The situation.** In the middle of the night, an alert says that the account of grace, an accountant, is being used from the other side of the world. A rule has just been created in her mailbox to send her invoices to an outside address: someone is preparing a fraud. I am on call. First I block the attacker, then I keep the evidence, then I find out what they did.
+
+**Words to know.**
+
+- **Compromised account**: an account someone else has taken control of.
+- **Impossible travel**: two logins too far apart for the time between them, like Lyon then another continent 40 minutes later.
+- **MFA fatigue**: the attacker, who already has the password, sends dozens of approval requests to the victim's phone, until she taps "approve" out of weariness or by mistake.
+- **Session**: being already logged in. Changing the password does not log out someone who is already logged in.
+- **OAuth consent**: a permission given to an application to read the mailbox, without needing the password.
+- **Contain**: cut the attacker's access right away, before even investigating.
+
+!!! noob "As noob"
+    A burglar made a copy of my keys. Changing the lock of the front door (the password) is not enough if they are already inside (an open session), if they left a window open (an authorized application), or if they asked the post office to forward my mail to them (the forwarding rule). **I close every way in first, then I look at what was stolen.**
+
+**What the interviewer looks at.** The order: contain, then keep the evidence, then investigate. And the classic trap: believing a password change is enough.
+
 ### Statement
 
 Tuesday, 2:10 a.m. The identity provider's alert reports a login to grace's account, an accountant, from another continent, 40 minutes after her last login from Lyon. The log shows twenty refused MFA notifications between 1:55 and 2:02, then one accepted. At 2:18, a rule in grace's mailbox forwards to an outside address every message containing "invoice". I am on call. When I look at a log, the interviewer tells me what it shows.
@@ -567,7 +681,13 @@ The interviewer's answers are in parentheses: the worked answer relies on them.
 
 #### Reading the signals
 
-Three signals agree: <span class="term" data-term="impossible-travel">impossible travel</span>, <span class="term" data-term="mfa-fatigue">MFA fatigue</span> (grace ended up accepting to make the notifications stop, or by mistake), and a forwarding rule that prepares a payment fraud. I do not try to be sure before acting: suspending a healthy account costs grace an hour of work, leaving a stolen account open can cost a wire transfer.
+Three signals point the same way:
+
+- <span class="term" data-term="impossible-travel">impossible travel</span>: Lyon, then another continent 40 minutes later;
+- <span class="term" data-term="mfa-fatigue">MFA fatigue</span>: twenty requests denied, then one approved, because grace wanted her phone to stop buzzing, or by mistake;
+- a rule forwarding the invoices: the attacker is preparing a fraud, for example a fake change of a supplier's bank details.
+
+I do not wait to be sure before acting. If I am wrong and suspend a healthy account, grace loses an hour of work. If I wait and the account really is stolen, the company can lose a wire transfer.
 
 #### The first hour
 
@@ -637,6 +757,23 @@ DELETE https://acme.okta.com/api/v1/users/00u5grace/sessions?oauthTokens=true
 
 ## Exercise 7. Choosing what to automate from a ticket export
 
+### In plain words
+
+**The situation.** The IT team says it is overwhelmed. I have the list of every help request of the quarter. I write a small script that shows where the time goes, then I pick the three things to automate first, and I say how many hours they will save.
+
+**Words to know.**
+
+- **Ticket**: a recorded help request, like "I have no access to the BI tool".
+- **CSV export**: a text file where each line is a ticket, with columns separated by commas.
+- **Median**: the middle value when the durations are sorted. It is more reliable than the average when a few tickets took hours.
+- **Reopened ticket**: a ticket closed, then reopened because the problem was not really solved.
+- **Repetitive task**: a task always done the same way, so a program can do it for me.
+
+!!! noob "As noob"
+    It is tidying a garage: I do not start with the most numerous items (the screws), but with those taking the most room (the bike, the boxes). Here, the room is the team's time. **I rank by hours spent, not by number of tickets.**
+
+**What the interviewer looks at.** That I do not pick the most frequent category out of habit, and that I put a figure on the gain with written assumptions.
+
 ### Statement
 
 The IT team at `acme.example` (4 people, 380 employees) says it is overwhelmed. I have the CSV export of last quarter's tickets: identifier, date, category, handling minutes, reopened or not.
@@ -695,7 +832,7 @@ Example figures. Three readings:
 
 1. **Application access** weighs the most: 410 tickets at 20 minutes. The gesture is repetitive, so automatable: groups computed from the HRIS for obvious access, a form with the owner's approval for the rest.
 2. **Employee onboarding** has only 36 tickets, but two hours each and a quarter reopened: every badly prepared onboarding also costs the person's first day. It is the best ratio, even with little volume.
-3. **Wi-Fi and network** is not a repetitive gesture: 18% reopened rather signals a problem in the ITIL sense, a single cause to find, not an automation.
+3. **Wi-Fi and network** is not a repetitive task: 18% of tickets are reopened, so the answer given does not really fix the issue. It points to one hidden cause behind all these tickets, like a faulty Wi-Fi access point. ITIL calls that a "problem": I look for that cause and fix it once, instead of automating an answer that does not work.
 
 The <span class="term" data-term="pareto-principle">Pareto principle</span> often holds: the first two or three categories make up half the time.
 
@@ -726,6 +863,23 @@ Over a 13-week quarter, the three automations give back about 194 hours per quar
 **Read next**: [Ticket queues, self-service portal and knowledge base](../../knowledge/workplace.md#ticket-queues-self-service-portal-and-knowledge-base), [ITIL 4: incident, request, problem, change](../../knowledge/workplace.md#itil-4-incident-request-problem-change), [Return on investment](../../knowledge/culture-entreprise.md#return-on-investment)
 
 ## Exercise 8. Designing SaaS offboarding with data transfer
+
+### In plain words
+
+**The situation.** grace is leaving the company. She uses about twenty applications, and some are not connected to the central account system. I plan how to close all her access at the time she leaves, without losing the files and tools the team still needs.
+
+**Words to know.**
+
+- **SaaS**: an application rented online and used in the browser, like a survey or BI tool.
+- **SSO and SCIM**: with SSO, the application goes through the company's single login, so cutting the central account cuts access. With SCIM on top, the account in the application is also deactivated automatically. Without SSO, the person has a separate password that the central cut does not touch.
+- **Sole administrator**: the only person allowed to manage the tool (add people, pay, export the data).
+- **Legal hold**: an obligation, often tied to a lawsuit, to delete nothing.
+- **Shadow IT**: a tool bought by a team without going through IT, often discovered in the expenses.
+
+!!! noob "As noob"
+    It is a colleague leaving who holds the keys of several cupboards. Before taking her key ring back, I collect the keys of the cupboards she is the only one to have a copy of. Otherwise the cupboard stays locked for everyone. **I transfer first, then I deactivate.**
+
+**What the interviewer looks at.** That I think of the applications outside SSO, and of the case where the leaver is the only one who can administer a tool.
 
 ### Statement
 
@@ -801,6 +955,24 @@ Example plan produced for grace:
 
 ## Exercise 9. Managing identity provider groups in Terraform
 
+### In plain words
+
+**The situation.** Access groups (which team has access to which application) are created by hand in the Okta console. Nobody knows who decided what, and a group has already been deleted by mistake. I propose to describe these groups in code files, reviewed by a colleague before each change, like an application's code.
+
+**Words to know.**
+
+- **Group**: a set of people, here a team. Giving an application to a group gives it to all its members.
+- **Terraform**: a tool that reads a file describing what must exist ("the team-core group, with the bi application") and makes the changes so that reality matches.
+- **Plan**: the list of what Terraform will create, change or destroy, shown before acting.
+- **Merge request and CI**: the change proposal, reviewed by a colleague, and the automatic checks run on it.
+- **Import**: telling Terraform "this group already exists, take it over as it is" instead of creating it again.
+- **Drift**: a change made by hand in the console, which the code does not know about.
+
+!!! noob "As noob"
+    It is a wedding seating plan written on paper, instead of moving chairs around at random. Everyone sees who sits where, and any change goes through the plan. Before changing, I see the exact list of what will move, and a rule refuses removing a whole table. **Access is written down and reviewed, and a deletion never goes through silently.**
+
+**What the interviewer looks at.** That I do not list people by hand, that I block accidental deletions, and that I take over what exists without cutting access.
+
 ### Statement
 
 Okta groups and application assignments are created by hand in the console: nobody knows why `team-core` has access to the BI tool, and an administrator deleted a group by mistake last month. I propose moving team groups and their applications to Terraform, with a review that prevents an accidental deletion. To start, two teams: `team-core` uses the expense tool (`expenses`) and the BI tool (`bi`); `team-data` uses the same, plus the data warehouse (`warehouse`).
@@ -843,7 +1015,7 @@ What happens: the list does not follow departures or team changes, and each new 
 --8<-- "workplace-engineer/09-terraform-groups/en/teams.tf"
 ```
 
-The `data "okta_app_saml"` blocks that find the applications by name are left out here (file `apps.tf` of the runnable exercise). `terraform validate` checks the resource and argument names against the schema of the Okta provider 4.20.0, with no Okta account; their behaviour is still to check in the provider documentation.
+To keep it short, I do not show here the blocks that find each application by its name (`data "okta_app_saml"`): they are in the `apps.tf` file of the runnable exercise. The `terraform validate` command checks that the names used really exist in the Okta provider 4.20.0, without needing a real Okta account. It does not prove the result does what I want: that is still to check in the documentation.
 
 #### The review in the CI
 
@@ -853,13 +1025,13 @@ Every merge request runs a <span class="term" data-term="terraform-plan">plan</s
 --8<-- "workplace-engineer/09-terraform-groups/en/.gitlab-ci.yml"
 ```
 
-The check runs in its own job, with a Python image: the `hashicorp/terraform` image does not contain Python, so `python3 check_plan.py` would fail there. Its entrypoint is the `terraform` command, hence `entrypoint: [""]`, so that GitLab can run the script lines in a shell. Example image versions.
+Two technical details of the file, for anyone who wants to reproduce it. The check runs in a separate step, with a Python image, because the `hashicorp/terraform` image does not contain Python. And that image starts `terraform` as soon as it launches: the line `entrypoint: [""]` turns this off, so GitLab can run the script's commands one by one. The image version numbers are examples.
 
 ``` { .python .ex-good title="Recommended · check_plan.py" }
 --8<-- "workplace-engineer/09-terraform-groups/en/check_plan.py"
 ```
 
-Renaming a key in `local.teams` shows in the plan as a destruction followed by a creation: that is exactly what the check must catch, since the destruction removes the whole team's access while the change is applied. To rename, I use a `moved` block.
+A less visible trap: if I rename a team in the file (for example `team-core` to `team-platform`), Terraform does not understand it is the same one. It plans to destroy the old group and then create a new one. In between, the whole team loses its access. So the check blocks this case too. To rename without destroying anything, I add a `moved` block, which tells Terraform "this is the same group, under a new name".
 
 #### Taking over the existing setup and watching drift
 
@@ -882,6 +1054,24 @@ Renaming a key in `local.teams` shows in the plan as a destruction followed by a
 **Read next**: [Configuration in Git](../../knowledge/workplace.md#configuration-in-git), [Groups, roles and access reviews](../../knowledge/workplace.md#groups-roles-and-access-reviews), [Secret managers](../../knowledge/securite.md#secret-managers-for-machines-and-for-humans), [Modeling permissions: RBAC](../../knowledge/securite.md#modeling-permissions-rbac-abac-rebac)
 
 ## Exercise 10. Hardening an inherited Google Workspace tenant
+
+### In plain words
+
+**The situation.** I join a 400-person company whose mail, files and calendars are on Google Workspace. The company account was set up quickly six years ago, with many settings far too open. I propose a three-month plan to secure it, without blocking the teams' work.
+
+**Words to know.**
+
+- **Tenant**: the company's space at Google, with all its accounts and settings.
+- **Super administrator**: an account that can do everything. The more there are, the easier it is to steal just one.
+- **2-Step Verification**: Google's name for MFA.
+- **OU** (organizational unit): a folder of accounts that get the same settings.
+- **SPF, DKIM and DMARC**: three domain settings that stop a stranger from sending mail pretending to be `@acme.example`. SPF lists the servers allowed to send, DKIM signs each message, and DMARC says what to do with a message that fails (nothing, send it to spam, or reject it) and sends reports.
+- **Vault**: Google's tool that keeps mail for as long as the law requires.
+
+!!! noob "As noob"
+    It is taking over a house where many flatmates have lived. I first walk around to count the copies of keys in circulation, then I change the most important locks, and I only rearrange the rooms at the end. I warn the residents before each change. **I measure first, I close first what is most risky and least disruptive, and I cut nothing without warning.**
+
+**What the interviewer looks at.** The order of the steps and why, and that I do not break legitimate mail (payroll, for example) while tightening DMARC.
 
 ### Statement
 

@@ -9,6 +9,8 @@
 
 This page gathers practical exercises with detailed worked answers. It complements [the questions page](questions.md): where the questions ask for reasoning, the exercises ask for a result on the whiteboard. There is no single right answer; what I look for is **concrete reference answers**: diagrams, estimates, written decisions, resilience code and how to say it out loud.
 
+Each exercise starts with an **In plain words** part: the situation told simply, the words to know before reading the statement, an everyday picture, and what the interviewer is really looking for. If the topic is new to me, I read that part first.
+
 The target role is someone who designs systems spread across several teams and defends their trade-offs. The exercises are therefore mostly whiteboard design exercises, with some code where the architecture is decided in the details (saga, resilient client, dependency rules). Each exercise points, through a **Read next** line, to the Knowledge sections that explain the notions it needs.
 
 ## How to use this page
@@ -27,6 +29,24 @@ In total, I aim for 45 minutes. If the interviewer takes me into a detail, I fol
 ---
 
 ## Exercise 1. Design a URL shortener
+
+### In plain words
+
+**The situation.** I design a service that turns a very long web address into a short link, easy to share in a message. When someone clicks the short link, the service sends them to the real address and counts the click. A link is opened far more often than it is created: the redirect is what must be fast and never go down.
+
+**Words to know.**
+
+- **Redirect**: the server's answer that tells the browser "the page is elsewhere, at this address" (codes `301` or `302`).
+- **Order of magnitude**: a rounded calculation, done in my head, to know whether I am talking about 40 or 40,000 requests per second.
+- **p99**: the response time under which 99 requests out of 100 fall. "p99 under 50 ms" means at most one request in a hundred takes longer than 50 ms.
+- **Base62**: writing a number with 62 symbols (digits, lowercase, uppercase). With 7 symbols, I get about 3,500 billion possible codes.
+- **Cache**: an in-memory copy of frequent answers, much faster to read than the database (Redis here).
+- **Read replica**: a copy of the database that serves reads. It receives changes with a small delay.
+
+!!! noob "As noob"
+    Think of a theatre cloakroom. I hand in a long coat and get a small ticket; later, anyone holding the ticket gets the coat back. If ticket numbers follow each other, a curious person can ask for tickets 41, 42, 43 and see every coat: hence codes drawn at random. Limit of the picture: here the same ticket is shown hundreds of times, so the counter must above all be fast at handing back, not at taking in. **Creating is rare, opening is constant: I design for reads.**
+
+**What the interviewer looks at.** That I set the numbers before drawing, that I explain the choice of short code and of `302`, and that I refuse needless complexity (microservices, sharding) until the numbers call for it.
 
 ### Problem
 
@@ -103,7 +123,12 @@ GET /aZ3k9Qx
 Location: https://example.com/a/very/long/path
 ```
 
-The <span class="term" data-term="http-redirect">redirect</span> status code is a real trade-off (RFC 9110, 2022): `301` (permanent) is cached by browsers, so less load but invisible clicks and a destination that cannot change; `302` (temporary) sends every click through the service, so accurate statistics. Since the product wants to count clicks, I would pick `302`.
+The <span class="term" data-term="http-redirect">redirect</span> status code is a real trade-off (RFC 9110, 2022). Two codes are possible:
+
+- `301` (permanent redirect): the browser remembers it. On the next click, it goes straight to the destination without going through the service again. So less load, but these clicks are not counted, and the destination cannot change anymore.
+- `302` (temporary redirect): the browser goes through the service on every click. So every click is counted, and the statistics are accurate.
+
+Since the product wants to count clicks, I would pick `302`.
 
 #### 4. The data model
 
@@ -152,7 +177,7 @@ The chosen version: random codes and a uniqueness constraint.
 - **<span class="term" data-term="stateless">Stateless</span> instances** behind a load balancer: add more as load grows.
 - **<span class="term" data-term="cache-aside">Cache-aside</span> cache** in front of the database: recent and popular links concentrate most clicks (assumption to check on real data). 10 million hot links x 500 bytes is 5 GB, a single Redis instance is enough. No complex invalidation: a link almost never changes, a deletion removes the key.
 - **Short negative cache** for unknown codes, otherwise a bot trying random codes hits the database directly.
-- **<span class="term" data-term="read-replica">Read replicas</span>** for cache misses. The creator who opens their link right after creating it reads the primary (or the cache filled on write), otherwise they could get a `404` because of replication lag.
+- **<span class="term" data-term="read-replica">Read replicas</span>** for cache misses (the requested code is not in the cache). One trap: a replica receives new data with a small delay. If the creator opens their link right after creating it and the read lands on a replica that is not up to date yet, they get a `404`. So this case reads the primary (or the cache, filled on write).
 - **Clicks off the critical path**: the redirect publishes an event to a queue, a consumer aggregates the counters. If the queue is slow, the redirect is not.
 - **<span class="term" data-term="sharding">Sharding</span>** by code hash only if one database is no longer enough for writes or size, which the estimates do not show.
 
@@ -184,6 +209,24 @@ flowchart LR
 ---
 
 ## Exercise 2. Write an ADR: which database for a product catalog?
+
+### In plain words
+
+**The situation.** Two teams argue about which database should store the product catalog: PostgreSQL, already run in the company, or a more flexible "document" database. I must settle it in writing, in a short document that states the decision, what it costs and when to revisit it. Then I show the table that follows from it.
+
+**Words to know.**
+
+- **ADR** (Architecture Decision Record): a short page that keeps an architecture decision: the context, the choice, the rejected options, the consequences.
+- **Document database**: a database that stores each product as a whole JSON document, with no columns fixed in advance (MongoDB for example).
+- **JSONB**: a PostgreSQL column type that stores JSON in a regular table and can search inside it, for example "products whose `color` is `red`".
+- **Criteria grid**: a table that scores each option on weighted criteria, chosen before scoring.
+- **JSON Schema**: a file that describes the expected shape of a JSON (required fields, allowed values), to reject a badly filled product.
+- **Transaction**: a group of changes that all succeed or all fail, like changing the product, its price and its stock at once.
+
+!!! noob "As noob"
+    Think of choosing storage for a shop. A shelf with labelled slots (the columns) for what every product has in common, plus one free box per product (the JSONB) for what varies, rather than a second piece of furniture nobody knows how to maintain. The ADR is the note stuck on the furniture: why this storage, and from when it will need to change. **A written decision with its price and its revisit condition, not a preference.**
+
+**What the interviewer looks at.** That the criteria and their weights are set before scoring, that running cost counts, and that the ADR says what I give up and when I reopen the decision.
 
 ### Problem
 
@@ -269,7 +312,7 @@ Each category's schema is a JSON Schema versioned in the repository and checked 
 --8<-- "software-architect/02-product-catalog/en/red_m_tshirts.sql"
 ```
 
-The <span class="term" data-term="gin-index">GIN index</span> with `jsonb_path_ops` serves the `@>` containment operator, more compact than the default option but limited to that use (PostgreSQL documentation, to check for the version in use). JSONB exists since PostgreSQL 9.4 (2014).
+The <span class="term" data-term="gin-index">GIN index</span> is an index made for searching inside JSON. With the `jsonb_path_ops` option, it serves the `@>` containment operator, which answers "does this JSON contain these key-value pairs?". It is more compact than the default option, but only serves that operator (PostgreSQL documentation, to check for the version in use). JSONB exists since PostgreSQL 9.4 (2014).
 
 The <span class="term" data-term="json-schema">JSON Schema</span> named in the ADR: a JSON document that describes the expected shape of another JSON document (required fields, types, allowed values), here in its 2020-12 version. The one for the `tshirt` category, checked by the application before the `INSERT`:
 
@@ -295,6 +338,24 @@ The attributes `{"color": "red", "size": "XXL"}` are rejected before they reach 
 ---
 
 ## Exercise 3. Draw the C4 views of a booking platform
+
+### In plain words
+
+**The situation.** A platform lets people book a slot with a hairdresser or a coach, pay online and receive a confirmation. I draw it on the whiteboard at two zoom levels: an overview for management, the technical building blocks for the teams. Then I explain how two customers can never get the same slot.
+
+**Words to know.**
+
+- **C4 model**: a way to draw software at four zoom levels, from the widest (context) to the finest (code), like a country map then a city plan.
+- **Context view**: the system drawn as a single box, surrounded by its users and the external systems it depends on.
+- **Container** (in the C4 sense): anything that runs or stores data separately: a web application, an API, a database. Nothing to do with Docker.
+- **Webhook**: an HTTP call an external service sends me when an event happens, for example "payment 42 succeeded".
+- **Message broker**: a mailbox between services. One service drops a message in it, another handles it later.
+- **Exclusion constraint**: a PostgreSQL rule that rejects two bookings whose times overlap for the same provider.
+
+!!! noob "As noob"
+    The context view is the country map, the container view the city plan: each audience gets the right scale, and a map without a legend or street names is useless. For slots, think of the front desk's single appointment book: two customers can call at the same time, but one book decides, and that book is the database. **One view per audience, arrows that say what and how, and the database as the only referee of slots.**
+
+**What the interviewer looks at.** Readable diagrams (every box has a role, every arrow a verb and a protocol), external dependencies spotted as risks, and a real guarantee against double booking.
 
 ### Problem
 
@@ -450,6 +511,24 @@ The <span class="term" data-term="exclusion-constraint">exclusion constraint</sp
 
 ## Exercise 4. Split an e-commerce monolith into bounded contexts
 
+### In plain words
+
+**The situation.** An online shop is one big application, with one database of 20 tables. Four teams work on it, and one team's change blocks or breaks the others' work. I propose how to split it into autonomous parts, I show who depends on whom, and I say which part to take out first.
+
+**Words to know.**
+
+- **Monolith**: a single application, deployed as one block. A small change forces a redeploy of everything.
+- **Bounded context**: a part of the business where each word has one meaning. "Product" does not mean the same in the catalog (photos, description) and in shipping (weight, dimensions).
+- **Event Storming**: a workshop where business and tech people stick the business events on a wall, on sticky notes, in time order ("order placed", "parcel shipped").
+- **Context map**: the diagram that shows which context depends on which, and how they talk.
+- **Anti-corruption layer**: a translator between my model and an external system's model, so its words do not spread into my code.
+- **Strangler fig**: replacing the old system piece by piece, the new one taking over little by little, instead of rewriting everything at once.
+
+!!! noob "As noob"
+    Think of a big kitchen where four brigades share the same worktop and the same fridge: each gets in the others' way. I do not build four restaurants at once. I first mark areas on the floor, I check everyone respects them, then I move out the brigade that is easiest to isolate. **Boundaries that follow the business and the teams, checked in the code before they become separate services.**
+
+**What the interviewer looks at.** That the split answers a named problem, that boundaries come from the business and not from the tables, and that the extraction order is justified by risk and coupling.
+
 ### Problem
 
 `shop-monolith` is a single application with a shared database of 20 tables: `customers`, `addresses`, `products`, `categories`, `product_images`, `prices`, `promotions`, `stock_levels`, `warehouses`, `carts`, `cart_items`, `orders`, `order_lines`, `payments`, `refunds`, `invoices`, `shipments`, `carriers`, `reviews`, `newsletter_subscriptions`. Four teams work on it and block each other on every release. I have to propose, in 45 minutes at the whiteboard, a split, a map of the relationships and the extraction order.
@@ -513,7 +592,14 @@ flowchart LR
     PSP -- "U/D, anti-corruption layer" --> PAY
 ```
 
-Relationships to name: **customer-supplier** (downstream states its needs, upstream plans for them), **conformist** (downstream accepts the upstream model as is), **<span class="term" data-term="anti-corruption-layer">anti-corruption layer</span>** (a translation protects our model from an external model), **published language** (events in a versioned format). I would not use a **shared kernel** (a model common to two contexts): it is the shared database under another name.
+Relationships to name:
+
+- **customer-supplier**: downstream states its needs, upstream plans for them.
+- **conformist**: downstream accepts the upstream model as is.
+- **<span class="term" data-term="anti-corruption-layer">anti-corruption layer</span>**: a translation protects our model from an external model.
+- **published language**: events in a versioned format.
+
+I would not use a **shared kernel** (a model common to two contexts): it is the shared database under another name.
 
 #### 4. What to extract first, and why
 
@@ -547,6 +633,24 @@ I would start with Shipping: few incoming dependencies, a natural event trigger 
 ---
 
 ## Exercise 5. Order saga: payment, stock, shipping and compensations
+
+### In plain words
+
+**The situation.** An order goes through three services: one reserves the stock, one charges the customer, the last one creates the shipment. Each has its own database, so I cannot commit everything at once. I write the program that chains the steps, cleanly undoes what was done when a step fails, and resumes where it stopped after a crash.
+
+**Words to know.**
+
+- **Saga**: a series of small transactions, one per service, instead of one big transaction that is impossible across several databases.
+- **Compensation**: the business action that undoes a successful step: refund a payment, release reserved stock.
+- **Orchestrator**: the central program that tells each service what to do, in which order, and remembers where each order stands.
+- **Idempotency key**: an identifier attached to each request (`o-42:charge_payment`). If the same request comes back, the service answers "already done" instead of charging twice.
+- **Outbox**: a table where I write the event to publish, in the same transaction as the state change. A relay publishes it afterwards.
+- **State machine**: the list of possible states of an order and the allowed moves between them.
+
+!!! noob "As noob"
+    Think of organising a trip: I book the hotel (cancellable), then I pay for the flight, then the rental car. If the flight payment is declined, I do not erase the past: I cancel the hotel. And if the line drops during a payment and I do not know whether it went through, I call back with the same booking reference, so I do not pay twice. **Steps I know how to undo, in the right order, and that I can replay without duplicates.**
+
+**What the interviewer looks at.** The order of the steps (the hardest to undo last), the difference between a refusal and a timeout, the idempotency of each call, and the case of a crash at the worst moment.
 
 ### Problem
 
@@ -594,7 +698,10 @@ The <span class="term" data-term="state-machine">possible states</span> and allo
 --8<-- "software-architect/05-order-saga/en/saga.py"
 ```
 
-Two kinds of error, two treatments: `StepRejected` (card declined, out of stock) is a definitive answer, so the saga compensates. A timeout does not say whether the step happened: the exception propagates, the saved state stays the previous one, and a recovery job runs `run` again later with the same key.
+Two kinds of error, two treatments:
+
+- `StepRejected` (card declined, out of stock) is a definitive answer: the service said no. So the saga compensates.
+- A timeout does not say whether the step happened: the charge may have gone through, or not. So the saga does not compensate blindly: the exception propagates, the saved state stays the previous one, and a recovery job runs `run` again later with the same key.
 
 #### 4. The idempotent step, on the participant side
 
@@ -623,7 +730,7 @@ With the <span class="term" data-term="outbox-pattern">outbox pattern</span>, `s
 --8<-- "software-architect/05-order-saga/en/outbox.sql"
 ```
 
-A relay reads `outbox` and publishes. It may publish twice after a crash: delivery is <span class="term" data-term="at-least-once">at least once</span>, consumers deduplicate on `event_id`.
+A relay reads the `outbox` table and publishes each event to the broker. If it crashes after publishing but before marking the event as sent, it publishes it again on restart. Delivery is therefore <span class="term" data-term="at-least-once">at least once</span>: an event may arrive twice, never zero times. Consumers deduplicate on `event_id`: an `event_id` already seen is ignored.
 
 #### 6. The failure path as a sequence
 
@@ -684,6 +791,24 @@ Without an idempotency key, t4 would charge the customer twice.
 
 ## Exercise 6. Resilient client: timeout, retry with backoff and jitter, circuit breaker
 
+### In plain words
+
+**The situation.** Yesterday, the pricing service slowed down for ten minutes. The orders service waited for it with no limit, got stuck in turn, then the whole site went down. I write the HTTP client that stops one service's slowness from bringing the others down, with its tests.
+
+**Words to know.**
+
+- **Timeout**: the longest I accept to wait for an answer before giving up.
+- **Retry**: making a failed call again, in case the error was transient.
+- **Exponential backoff and jitter**: waiting longer and longer between attempts (100 ms, then 200 ms, then 400 ms), with some randomness so that all clients do not retry at the same instant.
+- **Circuit breaker**: after several failures, I stop calling the sick service for a while, then I make a trial call.
+- **Idempotent**: a call I can make again with no extra effect, like reading a price. Charging a card is not.
+- **Retry budget**: a cap on the share of requests allowed to be retried, for example 10%.
+
+!!! noob "As noob"
+    Think of calling a customer service line. I do not stay on hold forever (timeout), I call back a bit later and not every second (backoff), and if the line has been saturated for an hour, I stop and try again later (circuit breaker). If the whole town calls back at the same second, the line never frees up: hence the randomness in the wait. **Fail fast and retry with restraint, so an outage stays local.**
+
+**What the interviewer looks at.** That I can explain why the outage spread, that I only retry safe calls, and that I see the multiplying effect of retries stacked over several layers.
+
 ### Problem
 
 `orders-service` calls `pricing-service` over HTTP on every order. Yesterday, `pricing-service` slowed down for ten minutes: all of `orders-service`'s threads waited, then `orders-service` went down in turn, then the whole site. **What I am asked for**, in 45 minutes, in Python:
@@ -740,7 +865,13 @@ The version that holds:
 --8<-- "software-architect/06-resilient-client/en/resilient_client.py"
 ```
 
-Choices to explain: `operation` receives the timeout and passes it to the HTTP client; only transient errors count for the breaker (a `400` is the caller's error, not an outage of the dependency); the clock, `sleep` and the random generator are injected for tests with no real waiting. "Full" jitter comes from Marc Brooker, "Exponential Backoff And Jitter", AWS Architecture Blog (2015).
+Choices to explain:
+
+- `operation` receives the timeout and passes it to the HTTP client.
+- Only transient errors count for the breaker. A `400` is the caller's error (a malformed request), not an outage of the dependency: it must not open the breaker.
+- The clock, `sleep` and the random generator are injected. The tests replace them with fakes, so they check the waits without really waiting.
+
+"Full" jitter comes from Marc Brooker, "Exponential Backoff And Jitter", AWS Architecture Blog (2015).
 
 #### 4. The circuit breaker states
 
@@ -768,12 +899,19 @@ When open, the client fails immediately without calling: `orders-service` can an
 
 #### 6. Retry storms
 
-A <span class="term" data-term="retry-storm">retry storm</span> is when retries meant to help a fragile dependency finish it off. Example: three layers (`gateway`, `orders-service`, `pricing-service`) each doing up to 3 retries, so 4 attempts. When the database behind `pricing-service` saturates, one user request becomes 4 x 4 x 4 = 64 requests on that database, exactly when it has the least headroom. And without jitter, all clients retry at the same instant, in waves.
+A <span class="term" data-term="retry-storm">retry storm</span> is when retries meant to help a fragile dependency finish it off. Example with three layers (`gateway`, `orders-service`, `pricing-service`) each doing up to 3 retries, so 4 attempts:
+
+1. The database behind `pricing-service` saturates and answers with errors.
+2. `pricing-service` tries the database 4 times.
+3. `orders-service` gets an error and calls `pricing-service` up to 4 times in total: 4 x 4 attempts on the database.
+4. `gateway` does the same with `orders-service`.
+
+One user request becomes 4 x 4 x 4 = 64 requests on that database, exactly when it has the least headroom. And without jitter, all clients retry at the same instant, in waves.
 
 The countermeasures combine:
 
 - **Retry at a single level** of the stack, the one that calls the dependency directly; the others fail fast.
-- **Retry budget**: Google, "Site Reliability Engineering" (2016), in the chapter on overload, suggests at most 3 attempts per request and a 10% retry ratio per client. When the dependency is sick, the budget runs out and load stays around 1.1 times normal traffic instead of 3 times.
+- **Retry budget**: Google, "Site Reliability Engineering" (2016), in the chapter on overload, suggests at most 3 attempts per request and a 10% retry ratio per client. In practice, a client retries no more than one request in ten. When the dependency is sick, this budget runs out quickly, and load stays around 1.1 times normal traffic instead of 3 times.
 - **Jitter** to spread retries over time.
 - **Honor `Retry-After`** and never retry a `429` or a `503` before the indicated delay.
 - **Propagate a deadline**: if the original request has 2 s in total, there is no point starting a retry at 1.9 s.
@@ -794,6 +932,24 @@ The countermeasures combine:
 ---
 
 ## Exercise 7. Capacity estimation: a notification service for 10 million users
+
+### In plain words
+
+**The situation.** An application with 10 million registered users sends notifications (push, email, in-app). I estimate on the whiteboard, in my head, how many messages per second, how much storage and how many servers are needed. Nobody expects the exact number: the interviewer checks whether my assumptions are clear and my calculation right.
+
+**Words to know.**
+
+- **Back-of-the-envelope calculation**: a quick calculation with round numbers, to get an order of magnitude.
+- **QPS**: queries per second.
+- **Peak**: the busiest moment, here the rush hour or a campaign sent to everyone at once.
+- **Little's law**: requests in flight = throughput × duration of each request. 100 calls per second lasting 0.1 s each make 10 calls in flight at any moment.
+- **Worker**: a program that takes messages from a queue and processes them.
+- **Retention period**: how long I keep the data before deleting or archiving it.
+
+!!! noob "As noob"
+    Think of planning the checkouts of a supermarket. I start from the number of customers per day, I spot the rush hour, then I work out how many checkouts to open. What really sizes the store is not an ordinary Saturday but the first day of the sales, when everyone arrives at 9 sharp; and spreading arrivals over an hour costs far less than multiplying the checkouts. **Written assumptions, round numbers, and a hunt for the case that sizes everything.**
+
+**What the interviewer looks at.** Assumptions stated before calculating, the campaign spotted as the real peak, and the decisions the numbers push back to product (campaign duration, retention).
 
 ### Problem
 
@@ -905,6 +1061,24 @@ The capacity of one instance (200 concurrent calls, 250 usable requests per seco
 
 ## Exercise 8. Architecture review: find the single points of failure
 
+### In plain words
+
+**The situation.** A team shows me the diagram of its order-taking path before a trade show that will triple traffic. I look for everything that, by failing alone, stops orders. I calculate the real availability of the whole, then I propose fixes, from the most cost-effective to the least.
+
+**Words to know.**
+
+- **Single point of failure** (SPOF): an element with no copy, whose failure alone stops everything.
+- **Availability**: the share of time a service works. 99.9% leaves about 8.8 hours of downtime per year.
+- **In series, in parallel**: in series, A and B are both needed for it to work; in parallel, A or B is enough.
+- **Zone and region**: a zone is a data center; a region groups several zones close to each other.
+- **Failover**: the backup copy automatically takes the place of the failed element.
+- **Blast radius**: everything a failure drags down with it.
+
+!!! noob "As noob"
+    Think of an old string of lights wired in series: one blown bulb and the whole string goes dark, even if each bulb is very reliable. The more bulbs in the chain, the more often it goes dark. Doubling a bulb with another one wired in parallel fixes the problem for that one, as long as both do not blow for the same reason. **The availability of a chain is always lower than that of its weakest link.**
+
+**What the interviewer looks at.** A methodical search following the path of an order, a correct calculation with its assumption (independent failures), and a plan ranked by cost and benefit rather than a wish list.
+
 ### Problem
 
 Here is the current order-taking architecture. The team asks for a review before a trade show that should triple traffic. In 30 minutes, I have to find the weak points, compute the current availability and propose a plan, ranked by cost / benefit. The availabilities shown are examples.
@@ -1001,7 +1175,7 @@ RabbitMQ is not in the product: the notification is asynchronous. It only enters
 Fixes that do not change this number but are essential:
 
 - **Timeouts and a <span class="term" data-term="circuit-breaker">circuit breaker</span>** on each synchronous call (Michael Nygard, "Release It!", 2007, 2nd edition 2018): without them, a slow `billing` blocks all the threads of `orders`, and the failure spreads instead of staying local. Very low cost, do it first.
-- **RabbitMQ as a 3-node cluster** over 3 zones with "<span class="term" data-term="quorum">quorum</span>" queues (replication by Raft consensus), and the outbox so that a message is never lost when the broker is unavailable. In practice, with 3 nodes, a message is confirmed to the publisher only once 2 of them (the majority) have written it: losing one node loses no confirmed message, and the queue stays available.
+- **RabbitMQ as a 3-node cluster** over 3 zones, with "<span class="term" data-term="quorum">quorum</span>" queues: each message is copied to several nodes, which agree with each other through the Raft consensus algorithm. In practice, with 3 nodes, a message is confirmed to the publisher only once 2 of them (the majority) have written it. So losing one node loses no confirmed message, and the queue stays available. I add the outbox so that a message is never lost when the broker is unavailable.
 - **One database per service**, eventually: each service owns its tables, the others go through its API or its events.
 - **Copy backups to another region** and **test a restore** every quarter: a backup never restored is not a backup.
 
@@ -1024,6 +1198,24 @@ The trade show is close: I would do ranks 1, 2 and 5 and the timeouts (a few day
 ---
 
 ## Exercise 9. Rename a column with zero downtime
+
+### In plain words
+
+**The situation.** A team wants to rename the `mail` column to `email` in a 40-million-row table, without ever stopping the service. The trap: during a release, the old and the new version of the application run at the same time. I explain why a direct rename breaks, then I give a plan in several steps, each one reversible.
+
+**Words to know.**
+
+- **Rolling deployment**: the application instances move to the new version one by one, so for a while both versions run together.
+- **Expand / contract**: first add the new next to the old (expand), migrate, then remove the old (contract).
+- **Backfill**: copying the existing data into the new column, in small batches.
+- **Lock**: a reservation the database puts on a table during a change; other queries wait until it is released.
+- **Replication lag**: the time a copy of the database takes to receive the latest changes.
+- **Rollback**: going back to the previous version of the application when something goes wrong.
+
+!!! noob "As noob"
+    Think of renaming a street without losing mail. I first put the new sign next to the old one, the postal workers learn both names, I update existing addresses little by little, and I take the old sign down only when nobody uses it anymore. Tearing the old sign down at once means lost mail that same day. **Add, migrate, then remove: each step stays compatible with the previous one.**
+
+**What the interviewer looks at.** That I see the real problem (two versions at the same time, not how long the `RENAME` takes), that every step has its rollback, and that I think about locks and the table's other readers.
 
 ### Problem
 
@@ -1075,7 +1267,13 @@ Step 1, add the column:
 --8<-- "software-architect/09-rename-column/en/01_expand.sql"
 ```
 
-Without a default value, the addition does not rewrite the table: it is a metadata change. But `ALTER TABLE` still takes an exclusive lock: if a long transaction holds the table, the `ALTER` waits, and all the following queries wait behind it. `lock_timeout` makes the migration fail after 3 seconds instead of blocking production. We run it again later.
+Without a default value, the addition does not rewrite the table: the database only changes its description of the table (its metadata), which is instant. But `ALTER TABLE` still takes an exclusive lock, and that is the trap:
+
+1. A long transaction is running on the table.
+2. The `ALTER` waits for it to finish before taking its lock.
+3. All the following queries wait behind the `ALTER`. Production is blocked.
+
+`lock_timeout` makes the migration fail after 3 seconds instead of blocking production. We run it again later.
 
 Step 3, the <span class="term" data-term="backfill">backfill</span> in batches, started **only when 100 % of instances run v2** (otherwise a v1 instance writes `mail` without `email` after the batch went through):
 
@@ -1101,8 +1299,8 @@ Step 4, constraints without blocking:
 --8<-- "software-architect/09-rename-column/en/04_constraints.sql"
 ```
 
-- `CONCURRENTLY` builds the index without blocking writes. It cannot run inside a transaction, and if it fails it leaves an invalid index to drop.
-- `NOT VALID` then `VALIDATE` checks existing rows without blocking writes. Since PostgreSQL 12, `SET NOT NULL` reuses the validated constraint and avoids scanning the table again (to check in the documentation of the version in use).
+- `CONCURRENTLY` builds the index without blocking writes. Two constraints: it cannot run inside a transaction, and if it fails it leaves an invalid index, to drop before trying again.
+- `NOT VALID` then `VALIDATE` splits the work in two. `NOT VALID` adds the constraint right away, without checking the rows already there; `VALIDATE` then checks those existing rows without blocking writes. Since PostgreSQL 12, `SET NOT NULL` reuses the validated constraint and avoids scanning the table again (to check in the documentation of the version in use).
 
 Step 7, remove the old column, after an observation period (for example one full release):
 
@@ -1144,6 +1342,24 @@ Step 7, remove the old column, after an observation period (for example one full
 ---
 
 ## Exercise 10. STRIDE threat modeling of a file upload API
+
+### In plain words
+
+**The situation.** An API will let users upload documents that colleagues in the same organization can download. Before writing the code, I list what an attacker could do, the protections to set against it and the order in which to put them in place. Then I code the two most important protections.
+
+**Words to know.**
+
+- **Threat modeling**: looking methodically for what can go wrong, before building.
+- **STRIDE**: a list of six threat families to go through: spoofing, tampering, repudiation, information disclosure, denial of service, elevation of privilege.
+- **Trust boundary**: the place where data moves from an unsafe zone (the browser) to a safer one (my servers). That is where I check everything.
+- **Presigned URL**: a temporary link, signed by the server, that allows one precise action on storage, like "upload this file, for 5 minutes".
+- **BOLA**: reading someone else's object by simply changing its identifier in the URL, because the server does not check who it belongs to.
+- **Magic bytes**: the first bytes of a file, which tell its real type (`%PDF` for a PDF), whatever the declared name or type.
+
+!!! noob "As noob"
+    Think of a building's parcel room. Each parcel first goes through a quarantine room where it is checked, never straight into a neighbour's flat. Then only the recipient, once verified, can collect it, not anyone giving a random flat number. **I look for every place where the data changes hands, and I check at each one.**
+
+**What the interviewer looks at.** A data flow diagram first, concrete threats rather than a theoretical list, prioritization by likelihood and impact, and testable protections.
 
 ### Problem
 
@@ -1265,6 +1481,24 @@ Not all threats are equal. I would rank by likelihood × impact:
 ---
 
 ## Exercise 11. Write a fitness function that protects dependencies between layers
+
+### In plain words
+
+**The situation.** In a service organized in layers, the business core must depend neither on the database nor on the web framework. Yet in review, these forbidden imports keep coming back. I write an automated test that fails the CI as soon as such an import appears, then I explain how to introduce it in code that already has 37 of them.
+
+**Words to know.**
+
+- **Hexagonal architecture**: business logic in the center, technology (database, HTTP) around it, plugged in through standard sockets. The center does not know the technology.
+- **Fitness function**: an automated test that checks an architecture rule, the way a unit test checks a business rule.
+- **Port**: an interface declared by the business code, for example "I need to be able to save an order", without saying how.
+- **Adapter**: the technical code that implements a port, for example with SQLAlchemy.
+- **Dependency inversion**: technology depends on the business code, never the other way round.
+- **Freezing violations**: recording the violations already there so that only new ones are blocked.
+
+!!! noob "As noob"
+    Think of a wall socket. The appliance declares the socket it needs, and the power plant behind the wall does not matter. The fitness function is the electrician's inspection on every job: an appliance wired straight to the power plant, and the job is rejected. **The architecture rule becomes a test that breaks, not a sentence in a wiki.**
+
+**What the interviewer looks at.** A rule first written as a sentence, a test that really breaks, a realistic introduction into existing code, and a violation fixed through a port.
 
 ### Problem
 
@@ -1425,6 +1659,24 @@ The domain declares what it needs (`OrderRepository`), the infrastructure provid
 
 ## Exercise 12. Weigh a cost: go multi-region or not?
 
+### In plain words
+
+**The situation.** After a big outage at a cloud provider, management asks whether the service should be duplicated in a second region. I work out what an outage really costs, I compare it with the price of each option, and I present the recommendation on one page, without jargon.
+
+**Words to know.**
+
+- **Region**: a group of data centers in one geographic area. A region outage stops everything running in it.
+- **RTO**: the longest accepted time to get back in service after an outage.
+- **RPO**: the most data I accept to lose, counted in time, for example "the last hour".
+- **Warm standby**: a scaled-down copy of the service, running in another region and scaled up at failover.
+- **Active-active**: two regions serving customers at the same time.
+- **Expected annual loss**: cost of one outage × number of outages per year, to compare with a yearly cost.
+
+!!! noob "As noob"
+    Think of deciding whether to insure a house. If the yearly premium costs ten times the average expected damage, I do not take it, unless a single disaster could ruin me: then I reason on the worst case. And fire insurance does not cover water damage, just as a second region does not protect against a bad deployment. **I compare the price of the protection with the real cost of the risk, saying what it covers and what it does not.**
+
+**What the interviewer looks at.** The right questions before calculating (against what, which RTO and which RPO), a simple and honest costing, and a note a non-technical committee can read and approve.
+
 ### Problem
 
 After a cloud provider's highly publicized regional outage, the executive committee asks: "Should we make `orders-service` multi-region?". Today the service runs in one region, over three zones, with a measured availability of 99.95 %. **All amounts are examples.**
@@ -1486,7 +1738,7 @@ The break-even point is simple to compute: warm standby costs €140k per year, 
 
 It is the most requested option and the hardest, because it is a distributed systems problem:
 
-- **The <span class="term" data-term="cap-theorem">CAP</span> theorem** (Eric Brewer, 2000, proven by Seth Gilbert and Nancy Lynch, 2002): if the link between regions is cut, each region must choose between refusing writes (consistency) or accepting them and diverging (availability). The PACELC model (Daniel Abadi, 2012) adds: even without a cut, the system must choose between latency and consistency.
+- **The <span class="term" data-term="cap-theorem">CAP</span> theorem** (Eric Brewer, 2000, proven by Seth Gilbert and Nancy Lynch, 2002): if the link between regions is cut, each region no longer knows what the other is doing. It must choose: refuse writes to stay consistent, or accept them to stay available, even if the two regions then diverge. The PACELC model (Daniel Abadi, 2012) adds: even without a cut, the system must choose between latency and consistency, because waiting for the other region's confirmation takes time.
 - **Synchronous replication between regions** adds a network round trip to every write (about 10 to 20 ms between two neighboring European regions, 70 to 100 ms between Europe and the US east coast, orders of magnitude to measure). Asynchronous replication avoids that cost but loses the last writes on failover (non-zero RPO).
 - **Write conflicts**: if the same order is modified in both regions, "last write wins" silently loses one change. The usual solution is that a single region owns each entity (for example per customer), which requires reworking the data model.
 - **The failover itself**: avoid <span class="term" data-term="split-brain">split brain</span>, account for DNS TTL and clients that keep the old address, and check that the backup region will have capacity while all the provider's customers fail over at the same time. A failover never tested does not work on the day.

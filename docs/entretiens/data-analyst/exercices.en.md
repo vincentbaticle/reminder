@@ -9,6 +9,8 @@
 
 This page gathers exercises with detailed worked answers. It complements [Data Analyst interview: the questions](questions.md). There is no single right answer: what I have here are **concrete reference answers** (queries, scripts, documents, checklists) and an oral phrasing.
 
+Each exercise starts with an **In plain words** part: the situation told simply, the words to know before reading the statement, an everyday picture, and what the interviewer is really looking for. If the topic is new to me, I read that part first.
+
 The job is often tested through an exercise: a SQL query to write on a whiteboard or a shared screen, a file to analyse in Python, a data issue described in a few lines to investigate out loud, a document to write. The bank `my-bank`, its applications (`trade-store`, the trade database; `report-builder`, which builds the reports; `ctrl-hub`, the control tool), the people (ada the analyst, grace the IT lead, alan from middle office, katherine from compliance) and all numbers are made up.
 
 ## How to use these exercises
@@ -25,6 +27,24 @@ In an interview, the interviewer mostly watches **how** I reason, not only where
 Queries are in SQL (PostgreSQL), scripts in Python with pandas, documents in Markdown. The numbers are examples, to replace with those of the real case.
 
 ## Exercise 1. Reconciling the source and the report in SQL
+
+### In plain words
+
+**The situation.** The bank must report its contracts to the regulator every day. I have two lists: what the bank really traded, and what it reported. I write the SQL query that compares them and puts each trade in a box: missing, extra, different amount, different counterparty, or ok.
+
+**Words to know.**
+
+- **EMIR**: the European rule that requires banks to report their derivative contracts (swaps, futures) to a trade repository.
+- **Trade repository**: the body that receives the reports for the regulator. It answers `ACK` (accepted) or `NACK` (rejected).
+- **Notional**: the reference amount of the contract, for example 10,000,000 EUR for a swap.
+- **LEI**: a 20-character code that identifies a company worldwide, here the counterparty, that is the bank's client.
+- **Outer join** (`FULL OUTER JOIN`): a join that also keeps the rows present on one side only, with `NULL` in the other side's columns.
+- **Reconciliation**: comparing two sources row by row to find what is missing or different.
+
+!!! noob "As noob"
+    It is like checking my bank statement against my receipts. I look for purchases with no line on the statement, statement lines with no receipt, and amounts that do not match. If I only look at purchases present on both sides, I miss exactly the forgotten ones. **I compare in both directions, and I keep what exists on one side only.**
+
+**What the interviewer looks at.** That I check the key before joining, that I pick a join that does not lose the missing trades, and that I think about `NULL` values and rejected reports.
 
 ### Statement
 
@@ -74,11 +94,11 @@ The interviewer's answers are in parentheses: the worked answer relies on them.
 --8<-- "data-analyst/01-reconciliation/en/check_key.sql"
 ```
 
-If the query returns rows (a report in `NACK` then the same one in `ACK`), I keep only the latest accepted report of each trade before matching, otherwise a trade will count twice.
+If the query returns rows, one trade has several reports, for example one in `NACK`, then the same one sent again and in `ACK`. If I join as is, that trade will count twice. So, before matching, I keep only the latest accepted report of each trade.
 
 #### 2. What not to do
 
-Avoid: the inner join. It keeps only the trades present on both sides: the trades missing from the report, the most serious issue, never show up. It also counts `NACK` reports as reported.
+Avoid: the inner join (`JOIN`). It keeps only the trades present on both sides. So the trades missing from the report, the most serious issue, never show up. It also counts `NACK` reports as reported, although they do not exist for the regulator.
 
 ``` { .sql .ex-bad title="Avoid" }
 -- Avoid: inner join, NACKs counted as reported, strict comparison
@@ -88,7 +108,7 @@ JOIN reported_trades r ON r.trade_id = s.trade_id
 WHERE s.notional <> r.notional OR s.counterparty_lei <> r.counterparty_lei;
 ```
 
-This `<>` has a second flaw: if one of the two LEIs is `NULL`, the comparison returns `NULL`, and the row disappears from the result although it is a break.
+This `<>` has a second flaw. If one of the two LEIs is `NULL` (empty), the comparison answers neither true nor false: it answers `NULL`. And `WHERE` keeps only the rows where the condition is true. So the row disappears from the result, although it really is a break.
 
 #### 3. The full reconciliation
 
@@ -96,7 +116,7 @@ This `<>` has a second flaw: if one of the two LEIs is `NULL`, the comparison re
 --8<-- "data-analyst/01-reconciliation/en/reconciliation_2026_06_02.sql"
 ```
 
-The date filters sit in both CTEs, before the join: a `WHERE s.trade_date = ...` after the join would drop the "extra" rows, whose `s.trade_date` is `NULL`.
+The date filters sit in both CTEs (the named subqueries at the top of the query), so they apply before the join. Why: an "extra" row exists only on the reports side, so all its source-side columns, `s.trade_date` included, are `NULL`. A `WHERE s.trade_date = ...` placed after the join would reject it, and the extra rows would disappear from the result.
 
 ``` { .text .ex-illus title="Illustration · result" }
 status            trades
@@ -112,7 +132,7 @@ extra                  3
 | Status | What I do next |
 |---|---|
 | missing (40) | I look at the split by `product_code` and by source system: if all 40 come from the same product, it is probably sourcing; I also check how many are in `NACK` |
-| notional break (52) | I compute the ratio `reported_notional / source_notional`: a constant ratio (0.001) points to a unit error, varied ratios to a currency conversion error |
+| notional break (52) | I compute the ratio `reported_notional / source_notional`. If it is the same everywhere (for example 0.001, that is 1,000 times too small), it is a unit error. If it varies from row to row, it is rather a currency conversion error |
 | LEI break (21) | I compare with the client record: parent company instead of the subsidiary, or a lapsed LEI replaced |
 | extra (3) | I check whether the trade was cancelled in `trade-store` without a cancellation message to the repository |
 
@@ -130,6 +150,23 @@ extra                  3
 **Read next**: [Reconciling two sources](../../knowledge/donnees-decision.md#reconciling-two-sources), [Finding what is missing](../../knowledge/sql.md#finding-what-is-missing-left-join-is-null), [NULL is not compared with =](../../knowledge/sql.md#null-is-not-compared-with)
 
 ## Exercise 2. Keeping the latest version of each trade and finding duplicates
+
+### In plain words
+
+**The situation.** A contract has a life: it is concluded, sometimes modified, then it ends. The table keeps one row per event, so several rows per trade. I must get the current state of each trade (its latest row), then find the UTI identifiers that several trades wrongly share.
+
+**Words to know.**
+
+- **Version**: the number of the row in a trade's history: 1 when it is concluded, 2 at the first modification, and so on.
+- **NEWT, MODI, TERM**: the event types: new trade, modification, end of the contract.
+- **UTI**: the unique identifier of a reported trade. Two different trades must never have the same one.
+- **Window function**: a calculation over a group of rows that does not merge them. For example, `ROW_NUMBER()` numbers each trade's rows, from the most recent (rank 1) to the oldest.
+- **Live book**: the trades still alive today, so not terminated.
+
+!!! noob "As noob"
+    Think of a cabinet of rental files, each with several amendments. To know the contract in force, I take the latest amendment of each file, not "every amendment number 2 in the cabinet". And two different files filed under the same reference is a filing error. **I number within each file, I keep the latest, and I count files, not sheets.**
+
+**What the interviewer looks at.** That I number versions trade by trade, that I announce the expected row count before running, and that I count distinct trades, not rows.
 
 ### Statement
 
@@ -157,7 +194,7 @@ The interviewer's answers are in parentheses: the worked answer relies on them.
 
 #### 1. What not to do
 
-Avoid: `MAX(version)` then a join on the version alone. If two trades have a version 2, the join mixes their rows, and the result contains duplicates.
+Avoid: `MAX(version)` then a join on the version alone. The subquery returns version numbers without saying which trade they belong to. So the join keeps any row whose version equals one of those numbers, whatever its trade: the rows get mixed. On the extract, the maximums are 2, 2 and 1: every version 2 row comes out twice (duplicates), and version 1 of T-1001, although outdated, comes out too.
 
 ``` { .sql .ex-bad title="Avoid" }
 -- Avoid: joining on the version alone mixes the trades
@@ -186,7 +223,7 @@ uti            trades  trade_ids
 UTI-AAA-1002   2       T-1002, T-1003
 ```
 
-`COUNT(*)` would have counted the versions of T-1001 as duplicates: I count distinct trades, not rows.
+`COUNT(*)` counts rows. T-1001 has two rows (its two versions) with the same UTI, so `COUNT(*)` would have flagged a duplicate by mistake. I count distinct trades (`COUNT(DISTINCT trade_id)`), not rows.
 
 #### What an analyst adds
 
@@ -202,6 +239,23 @@ UTI-AAA-1002   2       T-1002, T-1003
 **Read next**: [Window functions](../../knowledge/sql.md#window-functions), [Finding duplicates](../../knowledge/sql.md#finding-duplicates), [COUNT(*) or COUNT(column)](../../knowledge/sql.md#count-or-countcolumn), [The identifiers that get reports rejected](../../knowledge/reporting-reglementaire.md#the-identifiers-that-get-reports-rejected)
 
 ## Exercise 3. Writing a data quality check in Python
+
+### In plain words
+
+**The situation.** Every day, the repository rejects about twenty badly filled reports. I am given the day's file, and I write a Python script that spots, before submission, every row that breaks a rule, with the name of the rule. I also write a test that proves the script works.
+
+**Words to know.**
+
+- **pandas**: the Python library that loads a table (a CSV, for example) and computes on whole columns.
+- **Explicit type** (`dtype`): I tell pandas the type of each column, so that an ID like `00123` stays text and keeps its zeros.
+- **NaN and NaT**: what pandas puts in an empty or unreadable cell, `NaN` for a number, `NaT` for a date. Every comparison with them is false.
+- **Vectorised**: a rule applied to a whole column at once, instead of a row-by-row loop.
+- **MOD 97 check digits**: the last two digits of the LEI, computed from the first 18 characters. A typo almost always makes them wrong, as with an IBAN.
+
+!!! noob "As noob"
+    Think of a proofreader checking forms against a list of rules. If they stop at the first mistake, the author fixes it and comes back three times. If they do not see empty boxes, they let the worst forms through. **I note every mistake of every row, and an empty box counts as a mistake.**
+
+**What the interviewer looks at.** That empty values are caught, that a row can have several errors, that the LEI is checked by its check digits and not its length, and that a test proves it.
 
 ### Statement
 
@@ -228,7 +282,11 @@ The interviewer's answers are in parentheses: the worked answer relies on them.
 
 #### 1. What not to do
 
-Avoid: a row-by-row loop with guessed types. IDs lose their leading zeros, an empty cell becomes `NaN` and slips past the rules, and the script stops at the first broken rule.
+Avoid: a row-by-row loop, letting pandas guess the types. Three problems:
+
+- pandas reads an ID like `00123` as a number, so it loses its leading zeros;
+- an empty cell becomes `NaN` and slips past the rules;
+- the script stops at the first broken rule of each row.
 
 ``` { .python .ex-bad title="Avoid" }
 import pandas as pd
@@ -242,7 +300,7 @@ for _, row in df.iterrows():
         print(row["trade_id"], "negative notional")
 ```
 
-Here, an empty LEI becomes `nan`, of length 3, so it is flagged by luck; but an empty notional (`NaN < 0` is false) and a zero notional both pass.
+Here, an empty LEI becomes the text `nan`, 3 characters long: so it is flagged, but by luck. An empty notional passes, because `NaN < 0` is false. A zero notional passes too, because `0 < 0` is false, although the rule requires a strictly positive notional.
 
 #### 2. One check per rule, vectorised, testable
 
@@ -250,7 +308,7 @@ Here, an empty LEI becomes `nan`, of length 3, so it is flagged by luck; but an 
 --8<-- "data-analyst/03-quality-check/en/checks.py"
 ```
 
-Each rule is written as "the row is correct if...", then inverted with `~`. That is what catches empty values: `NaN > 0` is false, so `~(NaN > 0)` is true, and the empty notional is flagged. An unreadable date becomes `NaT` thanks to `errors="coerce"`, and the comparison is false, so it is flagged too.
+Each rule is written as "the row is correct if...", then inverted with `~`, the "not" of pandas. That is what catches empty values. With an empty notional: `NaN > 0` is false, so `~(NaN > 0)` is true, and the row is flagged. Same for an unreadable date: `errors="coerce"` turns it into `NaT` instead of crashing the script, every comparison with `NaT` is false, so the row is flagged too.
 
 #### 3. The test that proves the check works
 
@@ -273,6 +331,24 @@ Each rule is written as "the row is correct if...", then inverted with `~`. That
 **Read next**: [Analysing and automating with pandas](../../knowledge/donnees-decision.md#analysing-and-automating-with-pandas), [The identifiers that get reports rejected](../../knowledge/reporting-reglementaire.md#the-identifiers-that-get-reports-rejected), [Testing data quality](../../knowledge/donnees-decision.md#testing-data-quality)
 
 ## Exercise 4. Investigating a failing check
+
+### In plain words
+
+**The situation.** Monday morning, a check that compares the reported amount with the real amount turns red: 3,412 breaks instead of a handful. I tell out loud what I do: measure how serious it is, find where the error concentrates, follow one trade to find the faulty step, prove the cause, then organise the fix.
+
+**Words to know.**
+
+- **Qualify**: describe the issue in a few facts (what, how many, since when, already sent or not, still ongoing) to judge how serious it is.
+- **Narrow down**: look for what the issue concentrates on: a product, a date, a system.
+- **Processing chain**: the steps a trade goes through before it is reported: the `trade-store` database, enrichment (adding information), mapping (translation into the regulator's format), then the file sent.
+- **Mapping table**: the table that says, for each product code, how to translate its fields, for example "this amount is expressed in thousands".
+- **Ratio**: the reported amount divided by the source amount. A ratio of 0.001 means "1,000 times too small".
+- **5 whys**: I ask "why?" after each answer, until I reach a cause I can act on.
+
+!!! noob "As noob"
+    Think of a water leak in a building. First I measure (how much water, since when, is it still running?) and I warn the building manager. Then I look at which flats are wet, and I follow the pipe up to the leaking joint. I check: if it is that joint, every flat below it is wet, and no other. **Measure and warn first, search next, and prove the cause before fixing.**
+
+**What the interviewer looks at.** The order: warn before knowing the cause, narrow down before digging, and check the cause with a prediction backed by numbers.
 
 ### Statement
 
@@ -314,7 +390,12 @@ IRS-K         0.001000   3,409
 FXF-STD       0.998700       3
 ```
 
-Two findings: the breaks are almost all on one product code, with a constant ratio of 1/1,000 (a unit error, not a calculation error); the 3 `FXF-STD` rows have another signature (an FX rounding), I handle them separately. Here the inner join is deliberate: I am looking for breaks between rows present on both sides, missing rows are another check's job.
+Two findings:
+
+- Almost all breaks are on one product code, `IRS-K`, with a constant ratio of 1/1,000. A calculation error would give varied ratios; the same ratio everywhere points to a unit error.
+- The 3 `FXF-STD` rows have another signature: a ratio close to 1, typical of an FX rounding. I handle them separately.
+
+Here the inner join is deliberate: I am looking for breaks between rows present on both sides. Missing trades are another check's job.
 
 #### 3. Follow one row (20 minutes)
 
@@ -363,6 +444,24 @@ factor     the check had been red for 5 days and nobody read it: it does not ale
 **Read next**: [Investigating a data issue](../../knowledge/donnees-decision.md#investigating-a-data-issue-the-root-cause), [Assessing the impact of a data issue](../../knowledge/reporting-reglementaire.md#assessing-the-impact-of-a-data-issue), [Rejections, corrections and late reports](../../knowledge/reporting-reglementaire.md#rejections-corrections-and-late-reports)
 
 ## Exercise 5. Writing the business requirement for a remediation
+
+### In plain words
+
+**The situation.** I found the cause in exercise 4. The IT team must now fix it, but it has ten other requests waiting. I write the fix request so that they quickly understand the problem, its urgency, and how to check it is fixed.
+
+**Words to know.**
+
+- **Business requirement**: the document where I describe the problem and the expected outcome, without imposing the technical solution.
+- **Remediation**: fixing a data issue, at the source and on the data already sent.
+- **Acceptance criteria**: checkable sentences that say when the fix has succeeded, for example "a 25,000,000 EUR swap is reported as 25000000".
+- **Non-regression**: the proof that the fix breaks nothing else.
+- **Out of scope**: what the request does not cover, written down in black and white to avoid misunderstandings.
+- **Acceptance testing**: the check, by the business team, that the fix does what was asked.
+
+!!! noob "As noob"
+    It is reporting a leak to the building manager. "It leaks, fix it fast" ends up at the bottom of the pile. "Leak on the 3rd floor since June 2, 50 litres a day, here is the photo; I want a dry ceiling, and a detector that warns next time" gets handled straight away. **A proven problem, an expected outcome and a cost of delay, not an imposed solution.**
+
+**What the interviewer looks at.** The need written as an outcome, the proof of the cause, testable acceptance criteria and a justified deadline.
 
 ### Statement
 
@@ -446,6 +545,23 @@ Point 2 before June 30.
 
 ## Exercise 6. Designing and acceptance testing a new check
 
+### In plain words
+
+**The situation.** After the issue of exercise 4, my manager wants a check that would have caught it on day one, without flooding the team with false alerts. I describe the check, write its query, say how I test it and on what condition I switch it on.
+
+**Words to know.**
+
+- **Check**: an automatic verification that runs every day and flags the rows that break a rule.
+- **Tolerance**: the gap accepted without an alert, here one cent.
+- **False positive**: an alert on a row that is actually correct.
+- **Boundary value**: a case right on the edge of the rule, like a gap of exactly one cent, then of two cents.
+- **Shadow run**: the check runs on real data without alerting or blocking, to see what it would have done.
+
+!!! noob "As noob"
+    Think of a smoke detector. Too sensitive, it goes off at every piece of toast and everyone ends up ignoring it; not sensitive enough, it misses the fire. I test it with real smoke and with toast, then I leave it in silent mode for a few days to count its false alarms, before plugging it in for good. **I prove it sees the real problem and stays quiet the rest of the time, before switching it on.**
+
+**What the interviewer looks at.** The spec sheet before the query, test cases at the edges of the tolerance, and a switch-on criterion written before the shadow run.
+
 ### Statement
 
 After exercise 4, the manager asks for a new check that would have caught the issue on day one, without flooding the team with alerts. I must design it (spec sheet), say how I acceptance test it, and how I decide to switch it on.
@@ -520,6 +636,23 @@ The `ratio` column is in the output because it steers the investigation straight
 
 ## Exercise 7. Prioritising a backlog of data issues and tracking the action plan
 
+### In plain words
+
+**The situation.** I join a team with 8 open data issues, and a committee must decide on Friday what IT fixes this month. I rank them into three priority levels, I prepare the committee page with an action plan, and I say how I follow that plan to the end.
+
+**Words to know.**
+
+- **MiFIR, SFTR, MMSR**: other regulatory reports: MiFIR for transactions in financial instruments, SFTR for securities lending and repos, MMSR for money market operations.
+- **Backlog of issues**: every known issue not yet fixed.
+- **The six qualification questions**: what, how many, since when, already sent, still ongoing, which field (as in exercise 4).
+- **Committee**: the meeting where IT, middle office and compliance decide together what to fix and who does it.
+- **Action plan**: one line per action, with an owner, a date and a closing condition.
+
+!!! noob "As noob"
+    Think of triage in an emergency room. Doctors do not first treat the fullest waiting room, but the most serious patient: an open fracture comes before twenty small cuts. **I rank by severity and by the risk that it gets worse, not by row count.**
+
+**What the interviewer looks at.** That I do not rank by volume, that each action has an owner and a date, and that I close only after seeing the effect.
+
 ### Statement
 
 I join the team. The backlog holds 8 open issues, and the monthly committee with IT, middle office and compliance is on Friday. Today is Monday, June 8, 2026, the committee meets on Friday, June 12.
@@ -568,7 +701,10 @@ priority 3, planned
   A-4  truncated label: optional field, low impact
 ```
 
-Volume does not decide: A-1 (8,000 rows a day) comes after A-2 (12 rows), because a missing trade is a missed obligation, and after A-5 (140 rows), because an inverted direction distorts how the risk is read.
+Volume does not decide. A-1 hits 8,000 rows a day, and yet it comes after:
+
+- A-2 (12 rows), because a missing trade is a missed obligation: the regulator does not see it at all;
+- A-5 (140 rows), because an inverted direction distorts how the risk is read: the regulator thinks the bank buys when it sells.
 
 #### 2. What I present at the committee
 

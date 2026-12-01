@@ -9,6 +9,8 @@
 
 Ces exercices pratiques ont des corrigés détaillés. Ils complètent la page [Entretien Staff Engineer : les questions](questions.md). Il n'existe pas une réponse unique : ce sont des **réponses de référence concrètes**, avec du code, des décisions d'architecture, des critères de choix et une formulation orale.
 
+Chaque exercice commence par une partie **En clair** : la situation racontée simplement, les mots à connaître avant de lire l'énoncé, une image de la vie courante, et ce que le recruteur cherche vraiment. Si je découvre le sujet, je lis cette partie d'abord.
+
 Le poste demande surtout de faire progresser plusieurs équipes : architecture, qualité, outillage, fiabilité, mesure et influence transverse. Les exercices couvrent donc du code, mais aussi des arbitrages et des études de cas. Chaque exercice finit par une ligne **À relire** vers les sections de Knowledge qui expliquent les notions utilisées.
 
 ## Comment utiliser ce document
@@ -27,6 +29,23 @@ Les exemples de code sont volontairement petits pour être réalisables en entre
 ---
 
 ## Exercice 1. Revue de code : fiabilité, sécurité et maintenabilité
+
+### En clair
+
+**La situation.** L'intervieweur me montre une petite fonction PHP qui va chercher un utilisateur en base. Elle marche, mais elle a des défauts graves. Je dois les trouver, du plus grave au moins grave, écrire une version corrigée et dire comment je la teste.
+
+**Les mots à connaître.**
+
+- **Injection SQL** : une valeur envoyée par l'utilisateur est collée telle quelle dans une requête SQL, et elle change la requête. Avec `1 OR 1=1` à la place d'un numéro, la condition est toujours vraie et la requête vise toute la table.
+- **Requête préparée** : la requête part vers la base avec une case vide (`:id`), et la valeur part à part. La base ne la lit jamais comme du SQL.
+- **Contrat** : ce que la fonction promet : ce qu'elle accepte en entrée, ce qu'elle renvoie, ce qu'elle fait en cas d'erreur.
+- **Typage strict** (`strict_types`) : un réglage PHP qui refuse une chaîne là où un entier est attendu, au lieu de la convertir en silence.
+- **Règle d'analyse automatique** : un outil qui lit le code de chaque MR et bloque un motif dangereux, comme une requête construite avec `.` et une variable.
+
+!!! noob "As noob"
+    La requête SQL est une phrase que j'envoie à la base : « donne-moi l'utilisateur numéro 42 ». Coller la valeur dans la phrase, c'est laisser le visiteur finir ma phrase : il peut écrire « 42, ou n'importe qui ». La requête préparée, c'est un formulaire avec une case réservée : ce qui est écrit dans la case reste une valeur, jamais une instruction. **La valeur va dans la case, jamais dans la phrase.**
+
+**Ce que le recruteur regarde.** Que je classe les problèmes par gravité, que ma correction tienne vraiment (typage strict compris), et surtout que je pense au-delà de la fonction : chercher le même défaut ailleurs et empêcher qu'il revienne.
 
 ### Énoncé
 
@@ -85,15 +104,13 @@ Cette version suppose que le contrat retenu est : identifiant positif,
 de données. Une autre convention peut être acceptable si elle est
 cohérente dans l'application.
 
-La ligne `declare(strict_types=1);` est indispensable : sans elle, le
-type `int $id` ne protège pas complètement. Depuis PHP 8, une chaîne
-comme `"1 OR 1=1"` est déjà refusée, mais PHP accepte encore `" 1"` ou
-`"1.0"`, et convertit `"1.5"` en `1` (avec un simple avertissement de
-dépréciation) au lieu de la refuser. Avec elle, toute chaîne déclenche
-une `TypeError`. Ce mode s'applique aux
-appels écrits dans le fichier qui le déclare : il doit donc aussi figurer
-dans les fichiers qui appellent `getUser`. Le plus simple est d'en faire
-une règle du projet, vérifiée automatiquement.
+La ligne `declare(strict_types=1);` est indispensable. Sans elle, le type `int $id` ne protège pas complètement, parce que PHP convertit certaines chaînes en entier au lieu de les refuser :
+
+- depuis PHP 8, une chaîne comme `"1 OR 1=1"` est déjà refusée ;
+- mais PHP accepte encore `" 1"` ou `"1.0"` ;
+- et il convertit `"1.5"` en `1`, avec un simple avertissement de dépréciation, au lieu de la refuser.
+
+Avec cette ligne, toute chaîne déclenche une `TypeError`. Un piège : ce mode ne vaut que pour les appels écrits dans le fichier qui le déclare. Si un autre fichier appelle `getUser` sans cette ligne, la conversion silencieuse revient. La ligne doit donc aussi figurer dans les fichiers qui appellent `getUser`. Le plus simple est d'en faire une règle du projet, vérifiée automatiquement.
 
 Version Python équivalente. Les annotations de type Python ne sont pas
 vérifiées à l'exécution : le contrôle `isinstance` joue le rôle de
@@ -150,6 +167,24 @@ fichier de test déclare lui aussi `strict_types`) :
 ---
 
 ## Exercice 2. Concevoir une stratégie de tests pour une API
+
+### En clair
+
+**La situation.** Une API crée des commandes : elle vérifie le panier, calcule le total, débite le stock et demande le paiement. Ses tests durent 40 minutes et échouent parfois sans raison, donc les équipes n'ont plus confiance en eux. Je dois proposer une meilleure façon de tester, avec un exemple de test et des chiffres pour prouver le progrès.
+
+**Les mots à connaître.**
+
+- **Test unitaire** : il teste une petite règle seule, sans base ni réseau, en quelques millisecondes. Exemple : deux articles à 10 € font un total de 20 €.
+- **Test d'intégration** : il teste mon code avec une vraie dépendance, comme une vraie base de données jetable.
+- **Test de parcours** (de bout en bout) : il rejoue un parcours complet, de la requête à la réponse, avec tous les composants. Utile, mais lent et fragile.
+- **Test instable** (*flaky*) : un test qui passe ou échoue sans que le code ait changé, par exemple parce qu'il dépend de l'heure ou d'une donnée partagée avec un autre test.
+- **Quarantaine** : un test instable est mis de côté. Il ne bloque plus la MR, et une personne est chargée de le réparer.
+- **Clé d'idempotence** : un identifiant que le client joint à sa requête, pour que l'API reconnaisse un renvoi et ne crée pas deux commandes.
+
+!!! noob "As noob"
+    Pour vérifier une voiture, je ne fais pas un tour de 100 km après chaque réglage. Je teste les freins sur un banc, le moteur sur un autre, et je garde un seul essai sur route pour vérifier que tout marche ensemble. Ici, c'est pareil : chaque vérification va à l'endroit le moins cher qui la prouve. **Beaucoup de petits tests rapides, quelques tests complets bien choisis.**
+
+**Ce que le recruteur regarde.** Que je commence par chiffrer le problème, que je range chaque risque au bon niveau de test, et que je traite les tests instables au lieu de les relancer ou de les supprimer.
 
 ### Énoncé
 
@@ -232,8 +267,7 @@ création complète en parcours.
 --8<-- "staff-engineer/02-order-total-unit-test/fr/OrderTotalTest.php"
 ```
 
-Les montants sont stockés en unités monétaires mineures (centimes ici)
-pour éviter les erreurs d'arrondi liées aux flottants.
+Les montants sont stockés en unités monétaires mineures, ici en centimes : 19,99 € devient l'entier `1999`. La raison : un nombre à virgule (un *flottant*) n'est pas exact en machine. Par exemple, `0.1 + 0.2` donne `0.30000000000000004`. Additionnés sur beaucoup de lignes, ces petits écarts finissent par donner un total faux d'un centime. Avec des entiers, le calcul est exact.
 
 #### 5. Réduire la fragilité
 
@@ -288,6 +322,23 @@ ligne exécutée ne garantit pas une assertion pertinente.
 
 ## Exercice 3. Concevoir une CI utile plutôt qu'une CI interminable
 
+### En clair
+
+**La situation.** À chaque MR, le pipeline GitLab qui vérifie le code dure 25 minutes, et les développeurs attendent avant de fusionner. Je dois le rendre plus rapide, étape par étape, sans retirer aucun des contrôles que l'équipe sécurité veut garder.
+
+**Les mots à connaître.**
+
+- **CI** (intégration continue) : les vérifications lancées automatiquement à chaque modification du code (compilation, tests, analyse).
+- **Pipeline, stage, job** : le pipeline est l'ensemble des vérifications. Un job est une vérification. Un stage est une étape qui regroupe des jobs ; les étapes passent l'une après l'autre.
+- **Cache** : une copie gardée d'un téléchargement, comme les dépendances, pour ne pas les retélécharger à chaque job.
+- **Lockfile** : le fichier qui fixe la version exacte de chaque dépendance (`composer.lock`). S'il ne change pas, les dépendances non plus.
+- **Temps de feedback** : le temps entre mon envoi du code et la réponse « c'est bon » ou « c'est cassé ».
+
+!!! noob "As noob"
+    C'est une chaîne de contrôle dans une usine. Aujourd'hui, chaque poste attend que tous les postes de l'étape d'avant aient fini, chaque ouvrier retourne chercher ses outils au magasin, et on recontrôle même les pièces qui n'ont pas changé. Je ne supprime aucun contrôle : chaque poste démarre dès que sa pièce est prête, les outils restent sur place, et je ne recontrôle que ce qui a changé. **Mêmes contrôles, moins d'attente.**
+
+**Ce que le recruteur regarde.** Que je mesure avant de changer, que mes gains ne coûtent aucune confiance, et que je refuse les faux gains, comme rendre les tests non bloquants.
+
 ### Énoncé
 
 Le pipeline GitLab dure 25 minutes. Les développeurs attendent souvent
@@ -335,10 +386,7 @@ Exemple conceptuel de `.gitlab-ci.yml` :
 --8<-- "staff-engineer/03-fast-ci-pipeline/fr/.gitlab-ci.yml"
 ```
 
-Les jobs d'un même <span class="term" data-term="ci-stage">stage</span> peuvent s'exécuter en parallèle si les runners
-et les dépendances le permettent. Mais avec des `stages` seuls, un stage
-attend que **tout** le stage précédent soit fini. Quatre réglages GitLab
-font gagner du temps sans retirer aucun contrôle :
+Les jobs d'un même <span class="term" data-term="ci-stage">stage</span> peuvent tourner en parallèle, si les runners (les machines qui exécutent les jobs) et les dépendances le permettent. Le problème vient de l'ordre entre les stages : avec des `stages` seuls, un stage attend que **tout** le stage précédent soit fini. Donc un job rapide attend le job le plus lent de l'étape d'avant, même s'il n'a pas besoin de son résultat. Quatre réglages GitLab font gagner du temps sans retirer aucun contrôle :
 
 - `needs` : le job démarre dès que `lint` est fini, sans attendre les
   autres jobs du stage précédent ;
@@ -403,6 +451,24 @@ correspondre au dépôt réel.
 
 ## Exercice 4. API de création : idempotence et double soumission
 
+### En clair
+
+**La situation.** L'appli mobile envoie « crée ma commande ». La réponse tarde, alors l'appli renvoie la même demande. Parfois, le serveur avait déjà créé la première commande : le client en a deux. Je dois concevoir l'API et le code pour qu'un renvoi ne crée jamais de doublon, même quand les deux demandes arrivent en même temps.
+
+**Les mots à connaître.**
+
+- **Timeout** : le délai d'attente est dépassé et le client abandonne. Il ne sait pas si le serveur a fait le travail ou non.
+- **Idempotent** : faire la même demande deux fois donne le même résultat qu'une seule fois.
+- **Clé d'idempotence** : un identifiant unique que l'appli crée pour une commande et renvoie à chaque essai (en-tête `Idempotency-Key`). Le serveur s'en sert pour reconnaître un renvoi.
+- **Contrainte d'unicité** : une règle de la base qui refuse deux lignes avec la même valeur, par exemple le même couple client et clé.
+- **Course** (*race condition*) : deux traitements simultanés lisent la même situation avant que l'un ne la modifie, et font tous les deux la même chose.
+- **Empreinte** : un résumé calculé à partir du contenu de la requête. Deux contenus identiques donnent la même empreinte.
+
+!!! noob "As noob"
+    C'est un vestiaire avec des tickets numérotés. Le client dépose son manteau avec le ticket 42. S'il revient avec le même ticket, on ne prend pas un deuxième manteau : on lui dit « c'est déjà fait ». Et si deux personnes tendent le ticket 42 au même instant, il n'existe qu'un crochet 42, donc un seul dépôt passe. Limite : ce vestiaire ne protège que ma base, pas le paiement chez le prestataire externe, qu'il faut traiter à part. **C'est la base de données, avec sa règle d'unicité, qui tranche, pas une vérification faite juste avant.**
+
+**Ce que le recruteur regarde.** Que j'explique pourquoi « vérifier puis créer » ne suffit pas quand deux requêtes arrivent ensemble, et que je pense aux cas limites : contenu différent, requête encore en cours, clés qui expirent, paiement externe.
+
 ### Énoncé
 
 Un client mobile peut réessayer une requête `POST /orders` après un
@@ -434,9 +500,7 @@ Un timeout ne signifie pas que le serveur n'a rien fait : il peut avoir
 créé la commande puis perdu la réponse. Le client doit pouvoir réessayer
 sans déclencher une deuxième opération métier.
 
-Utiliser une **clé d'idempotence** fournie par le client, unique pour
-une intention de création, et enregistrer cette clé de manière atomique
-avec le résultat de l'opération.
+Utiliser une **clé d'idempotence** fournie par le client : l'appli génère un identifiant unique pour chaque commande qu'elle veut créer, et renvoie le même identifiant à chaque essai. Le serveur enregistre cette clé avec le résultat de l'opération, de manière atomique, c'est-à-dire tout ou rien : la création de la commande et l'enregistrement de son résultat sous la clé se font dans la même transaction. Donc un renvoi retrouve toujours la commande déjà créée, au lieu d'en créer une deuxième.
 
 #### Contrat API proposé
 
@@ -543,12 +607,12 @@ handleCreateOrder(customerId, key, request):
     return saved response
 ```
 
-La concurrence repose sur la <span class="term" data-term="unique-constraint">contrainte d'unicité</span> en base : on tente
-d'abord l'insertion, et c'est son échec qui révèle qu'une requête avec
-la même clé existe déjà. Un simple « chercher puis insérer » subirait
-une <span class="term" data-term="race-condition">course</span> entre deux requêtes concurrentes. L'état `processing` est
-enregistré avant la création de la commande, pour qu'une deuxième
-requête le voie et reçoive `409` avec `Retry-After`.
+Quand deux requêtes arrivent au même moment, c'est la <span class="term" data-term="unique-constraint">contrainte d'unicité</span> de la base qui les départage. L'ordre des opérations fait toute la différence :
+
+- **« Chercher puis insérer »** : les deux requêtes cherchent la clé en même temps, aucune ne la trouve, et chacune crée une commande. C'est une <span class="term" data-term="race-condition">course</span>.
+- **« Insérer d'abord »** : les deux requêtes tentent d'insérer la clé. La base n'en accepte qu'une. L'autre reçoit une erreur, et c'est cette erreur qui lui apprend qu'une requête avec la même clé existe déjà.
+
+L'état `processing` est enregistré avant la création de la commande. Donc si une deuxième requête arrive pendant que la première travaille encore, elle voit cet état et reçoit `409` avec `Retry-After`, qui lui indique dans combien de secondes revenir.
 
 Même logique en Python avec `sqlite3` (la table et la fonction
 `create_order` sont à adapter au projet) :
@@ -559,11 +623,12 @@ Même logique en Python avec `sqlite3` (la table et la fonction
 
 #### Point d'architecture important
 
-Si le paiement est un service externe, une transaction SQL ne peut pas
-rendre atomiques à elle seule la base locale et le paiement. Il faut
-définir un workflow robuste : identifiant de paiement <span class="term" data-term="idempotency">idempotent</span>, états
-explicites, reprise sur erreur et éventuellement pattern <span class="term" data-term="outbox-pattern">outbox</span>/<span class="term" data-term="saga-pattern">saga</span>
-selon le contexte.
+Le paiement passe par un prestataire externe. Or une transaction SQL ne protège que ma propre base : elle ne peut pas annuler un paiement déjà envoyé au prestataire. Si la commande est enregistrée mais que le paiement échoue, ou l'inverse, les deux ne sont plus d'accord. Il faut donc un déroulé robuste, prévu pour ces cas :
+
+- un identifiant de paiement <span class="term" data-term="idempotency">idempotent</span>, pour que le prestataire ne débite pas deux fois si je renvoie la demande ;
+- des états explicites, par exemple « paiement demandé », « payé », « échoué » ;
+- une reprise sur erreur ;
+- selon le contexte, le pattern <span class="term" data-term="outbox-pattern">outbox</span> (la commande et le message « demander le paiement » sont enregistrés ensemble, puis le message est envoyé) ou <span class="term" data-term="saga-pattern">saga</span> (une suite d'étapes, chacune avec son action d'annulation).
 
 #### Tests indispensables
 
@@ -599,6 +664,23 @@ selon le contexte.
 ---
 
 ## Exercice 5. Étude de cas : l'équipe QA est décrite comme un goulot d'étranglement
+
+### En clair
+
+**La situation.** La direction pense que l'équipe qui teste chaque ticket avant la mise en production ralentit les livraisons, et veut la supprimer. Personne n'a de chiffres. En Staff Engineer, je ne défends pas l'équipe par principe et je ne suis pas la direction les yeux fermés : je vérifie avec des données, je propose un essai limité et je mesure.
+
+**Les mots à connaître.**
+
+- **Goulot d'étranglement** : l'étape la plus lente d'une chaîne, celle qui fixe la vitesse de tout le reste.
+- **Lead time** : le temps entre le début d'un changement et sa mise en production.
+- **Temps en file** : le temps où un ticket attend que quelqu'un s'en occupe, sans que personne ne travaille dessus.
+- **Défaut échappé** : un bug qui n'a pas été trouvé avant la production, et que les utilisateurs rencontrent.
+- **Shift-left** (déplacer à gauche) : tester plus tôt, dès l'écriture du code, plutôt qu'à la fin.
+
+!!! noob "As noob"
+    Dans une boulangerie, les clients se plaignent de la queue et le patron veut se passer du caissier. Avant, je chronomètre : peut-être que la queue vient du four trop lent, pas de la caisse. Et si je supprime la caisse, il faut bien que quelqu'un encaisse. **Je mesure où l'on attend vraiment avant de supprimer une étape, et je redistribue son travail au lieu de le faire disparaître.**
+
+**Ce que le recruteur regarde.** Que je traite l'affirmation comme une hypothèse à vérifier, que je demande des chiffres précis, et que mon essai surveille aussi la qualité, pas seulement la vitesse.
 
 ### Énoncé
 
@@ -662,9 +744,7 @@ fiabilité. Les responsabilités et les mécanismes de contrôle doivent
     données d'usage.
 -   Différences par équipe, type de changement et niveau de risque.
 
-Ne pas confondre corrélation et causalité. Une hausse du délai en
-présence d'une étape QA ne prouve pas à elle seule que cette étape est
-la cause principale.
+Ne pas confondre corrélation et causalité : deux choses qui arrivent ensemble ne prouvent pas que l'une cause l'autre. Une hausse du délai en présence d'une étape QA ne prouve pas à elle seule que cette étape est la cause principale. Par exemple, les tickets les plus risqués passent plus souvent par la QA, et ils sont aussi plus longs à développer : le délai vient alors du risque, pas de la QA.
 
 #### 4. Proposer une expérimentation réversible
 
@@ -720,6 +800,23 @@ qui valide à une QA qui outille.
 ---
 
 ## Exercice 6. DORA : choisir les métriques sans créer de mauvais comportements
+
+### En clair
+
+**La situation.** Un manager veut classer les équipes par nombre de déploiements et par couverture de tests, et présenter ce classement à la direction. Je dois expliquer pourquoi c'est risqué, puis proposer un meilleur tableau de bord.
+
+**Les mots à connaître.**
+
+- **Métriques DORA** : quatre mesures de la livraison logicielle, issues d'un programme de recherche : délai de livraison, fréquence des déploiements, taux d'échec des changements, temps de rétablissement après un déploiement raté.
+- **Couverture de code** : la part des lignes de code exécutées par les tests. Elle dit qu'une ligne a tourné, pas qu'un test a vérifié son résultat.
+- **Loi de Goodhart** : quand une mesure devient un objectif, les gens optimisent la mesure au lieu du vrai but.
+- **Change failure rate** (taux d'échec des changements) : la part des déploiements qui cassent quelque chose en production et demandent une intervention immédiate.
+- **Dénominateur** : le nombre par lequel je divise. Ici, le nombre total de déploiements.
+
+!!! noob "As noob"
+    Si je note des élèves au nombre de pages écrites, j'obtiens des copies plus longues, pas meilleures. Classer les équipes à la couverture, c'est pareil : des tests qui exécutent du code sans rien vérifier apparaissent, et le chiffre monte. **Une mesure sert à apprendre ; dès qu'elle sert à classer, elle cesse de dire la vérité.**
+
+**Ce que le recruteur regarde.** Que je nomme le risque (la loi de Goodhart) avec un exemple concret, et que je propose une alternative utilisable : définitions communes, chaque équipe face à ses propres courbes, quatre métriques affichées ensemble.
 
 ### Énoncé
 
@@ -834,6 +931,24 @@ Compléter ces métriques par :
 
 ## Exercice 7. Incident de production : que fait le Staff Engineer ?
 
+### En clair
+
+**La situation.** Juste après un déploiement, le taux d'erreur de l'API passe de 0,1 % à 15 % (chiffres de l'exercice). Une quinzaine de personnes discutent dans le même canal : certaines cherchent le commit fautif, d'autres préparent un correctif à la hâte. On me demande de prendre la situation en main : je dis quoi faire, dans quel ordre, puis après l'incident.
+
+**Les mots à connaître.**
+
+- **Incident commander** : la personne qui dirige l'incident. Elle décide et coordonne, mais ne débogue pas elle-même.
+- **Mitigation** : une action qui réduit l'impact tout de suite, sans forcément corriger la cause. Exemple : revenir à la version précédente.
+- **Rollback** (retour arrière) : redéployer la version d'avant.
+- **Feature flag** : un interrupteur de configuration qui allume ou éteint une fonctionnalité sans redéployer.
+- **Runbook** : la fiche de procédure écrite à l'avance pour un type de panne.
+- **Revue sans recherche de coupable** (*blameless*) : l'analyse d'après incident cherche ce qui, dans le système, a permis l'erreur, pas qui l'a faite.
+
+!!! noob "As noob"
+    C'est un feu dans une cuisine de restaurant. D'abord je coupe le gaz et je fais sortir les gens, ensuite je cherche pourquoi ça a pris. Si tout le monde crie des idées en même temps, personne n'éteint rien : il faut une personne qui donne les ordres. **D'abord arrêter les dégâts, avec un seul chef, puis comprendre, puis éviter que ça recommence.**
+
+**Ce que le recruteur regarde.** Que je remette de l'ordre (rôles, communication), que je choisisse une action réversible en vérifiant qu'elle est vraiment possible (la migration), et que l'après-incident améliore le système sans désigner de coupable.
+
 ### Énoncé
 
 Après un déploiement, le taux d'erreur de l'API augmente fortement. Les
@@ -921,6 +1036,23 @@ Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus
 
 ## Exercice 8. Faire adopter un standard sans autorité hiérarchique
 
+### En clair
+
+**La situation.** Je veux que toutes les équipes passent les mêmes contrôles automatiques avant de fusionner du code. Deux équipes refusent : l'une a peur d'aller moins vite, l'autre dit que son cas est différent. Je ne manage personne : je dois convaincre, pas imposer.
+
+**Les mots à connaître.**
+
+- **Quality gate** : une barrière automatique sur la MR. Si un contrôle échoue (build, tests, sécurité), la fusion est bloquée.
+- **Merge request** (MR) : la demande de fusionner une modification de code dans la branche principale, relue avant d'être acceptée.
+- **Faux positif** : une alerte qui signale un problème qui n'en est pas un. Trop de faux positifs, et les équipes ignorent l'outil.
+- **Mode informatif** : le contrôle s'affiche mais ne bloque pas encore, le temps de vérifier qu'il est fiable.
+- **Exception datée** : une dérogation accordée à une équipe, visible de tous et avec une date de fin.
+
+!!! noob "As noob"
+    C'est comme proposer une nouvelle règle de circulation dans un quartier où je ne suis pas maire. Si j'arrive avec des amendes, les gens contournent. Si je fais d'abord l'essai dans une rue volontaire, que je montre qu'il y a moins d'accidents et que j'enlève les panneaux inutiles, les autres rues demandent à suivre. **Je convaincs avec un essai réussi et des règles justifiées, pas avec une obligation.**
+
+**Ce que le recruteur regarde.** Que j'écoute les objections comme des informations, que je sépare un socle commun minimal des règles propres à chaque équipe, et que je prévoie qui fait évoluer les règles.
+
 ### Énoncé
 
 Je propose un <span class="term" data-term="quality-gate">quality gate</span> commun sur les <span class="term" data-term="merge-request">merge requests</span>. Deux équipes
@@ -1004,6 +1136,23 @@ restent acceptables.
 
 ## Exercice 9. Performance SQL : diagnostiquer avant d'optimiser
 
+### En clair
+
+**La situation.** Une page qui liste les commandes d'un client met 2 à 3 secondes pour les gros clients qui remontent loin dans leur historique. Je dois trouver pourquoi avant de corriger, proposer un index et une meilleure pagination, et prouver le gain.
+
+**Les mots à connaître.**
+
+- **Index** : une table des matières que la base tient à jour pour retrouver vite des lignes, sans lire toute la table.
+- **Index composite** : un index sur plusieurs colonnes à la fois, dans un ordre précis, par exemple client puis date.
+- **Plan d'exécution** (`EXPLAIN`) : ce que la base prévoit de faire pour répondre : quel index elle utilise, combien de lignes elle lit, si elle trie.
+- **Pagination par `OFFSET`** : « saute les n premières lignes, puis donne les 50 suivantes ». La base lit quand même les lignes sautées.
+- **Pagination par clé** (*keyset*) : « donne les 50 lignes qui viennent après la dernière que j'ai vue ».
+
+!!! noob "As noob"
+    Pour arriver à la page 2 000 d'un annuaire, `OFFSET` revient à tourner les pages une par une depuis le début. La pagination par clé, c'est un marque-page : je repars directement de là où je m'étais arrêté. Limite : avec un marque-page, je ne peux plus sauter directement à la page 2 000, seulement à la suivante. **Je mesure d'abord, puis je laisse la base aller droit au bon endroit au lieu de compter.**
+
+**Ce que le recruteur regarde.** Que je commence par mesurer et lire le plan d'exécution au lieu d'ajouter un index au hasard, et que je connaisse le coût d'un index (des écritures plus lentes) et la limite de la pagination par clé.
+
 ### Énoncé
 
 Une page qui liste les commandes est lente. La requête ressemble à ceci :
@@ -1058,10 +1207,7 @@ Sous MySQL, `EXPLAIN` le montre : avant, la colonne `Extra` affiche
 `Using filesort` (la base trie elle-même les lignes) ; après, cette
 mention disparaît.
 
-En InnoDB (MySQL), un index secondaire contient toujours la clé
-primaire `id`. Avec un index `(customer_id, created_at, status)`, toutes
-les colonnes demandées sont dans l'index : la base n'a même plus besoin
-de lire la table. On appelle ça un <span class="term" data-term="covering-index">index couvrant</span>.
+On peut aller un pas plus loin. D'habitude, la base trouve la ligne dans l'index, puis va lire la table pour récupérer les autres colonnes. En InnoDB (le moteur de stockage de MySQL), un index secondaire contient toujours la clé primaire `id`. Donc avec un index `(customer_id, created_at, status)`, toutes les colonnes demandées sont déjà dans l'index : la base n'a même plus besoin de lire la table. On appelle ça un <span class="term" data-term="covering-index">index couvrant</span>.
 
 Il faut vérifier le plan après création et mesurer l'effet. Un index
 supplémentaire ralentit les écritures et consomme de l'espace : il ne
@@ -1089,19 +1235,14 @@ Ce que coûte un `OFFSET` profond, comparé à la pagination par clé
 --8<-- "staff-engineer/09-sql-keyset-pagination/fr/keyset_page.sql"
 ```
 
-La première requête lit 100 050 entrées d'index et en jette 100 000 :
-plus la page est loin, plus elle est lente. La seconde repart de la
-dernière ligne vue (sa date et son `id`, renvoyés au client comme
-curseur) : avec un index `(customer_id, created_at, id)`, la base saute
-directement au bon endroit et lit 50 entrées, quelle que soit la page.
-L'`id` départage deux commandes créées à la même seconde. Limite : on ne
-peut plus sauter directement à la page 2 000, seulement à la suivante.
-J'écris la condition sous sa forme développée,
-`created_at < ? OR (created_at = ? AND id < ?)`. La forme courte
-`(created_at, id) < (?, ?)` renvoie les mêmes lignes, mais sous
-MySQL 8.4, `EXPLAIN` montre que la base ne s'en sert pas pour réduire la
-plage lue dans l'index : elle relit les 100 050 entrées du client, comme
-l'`OFFSET`, et le gain disparaît.
+La différence, point par point :
+
+- **Avec `OFFSET`**, la première requête lit 100 050 entrées d'index et en jette 100 000. Plus la page est loin, plus elle est lente.
+- **Avec la pagination par clé**, la seconde repart de la dernière ligne vue : sa date et son `id`, renvoyés au client comme curseur. Avec un index `(customer_id, created_at, id)`, la base saute directement au bon endroit et lit 50 entrées, quelle que soit la page.
+- **Pourquoi l'`id`** : deux commandes peuvent être créées à la même seconde. L'`id` les départage, pour qu'aucune ne soit sautée ni répétée d'une page à l'autre.
+- **Limite** : on ne peut plus sauter directement à la page 2 000, seulement à la suivante.
+
+Un détail d'écriture compte. J'écris la condition sous sa forme développée, `created_at < ? OR (created_at = ? AND id < ?)`. La forme courte `(created_at, id) < (?, ?)` renvoie les mêmes lignes, mais sous MySQL 8.4, `EXPLAIN` montre que la base ne s'en sert pas pour réduire la plage lue dans l'index : elle relit les 100 050 entrées du client, comme l'`OFFSET`, et le gain disparaît.
 
 #### Réponse orale possible
 
@@ -1121,6 +1262,24 @@ l'`OFFSET`, et le gain disparaît.
 ---
 
 ## Exercice 10. Sécurité : traiter une dépendance vulnérable
+
+### En clair
+
+**La situation.** Un outil de sécurité signale une faille dans une bibliothèque que l'application utilise indirectement. La correction existe, mais elle demande une grosse mise à jour qui peut casser le code. Je dois évaluer le vrai risque, choisir un plan proportionné, et faire en sorte que les prochaines alertes soient mieux traitées.
+
+**Les mots à connaître.**
+
+- **Dépendance transitive** : une bibliothèque que je n'ai pas choisie moi-même, mais qu'une de mes bibliothèques utilise.
+- **Mise à jour majeure** : un changement de version (de 2.x à 3.x) qui peut changer la façon d'utiliser la bibliothèque, donc casser mon code.
+- **CVSS** : une note de 0 à 10 qui dit à quel point une faille est grave si quelqu'un l'exploite.
+- **EPSS** : une probabilité que la faille soit réellement exploitée dans les 30 prochains jours.
+- **Atteignabilité** : mon code appelle-t-il vraiment la partie vulnérable de la bibliothèque ?
+- **Mitigation** : une protection temporaire qui réduit le risque en attendant la vraie correction.
+
+!!! noob "As noob"
+    Un constructeur rappelle un modèle de voiture pour un défaut de frein. Avant de tout démonter, je vérifie : ma voiture a-t-elle cette pièce, est-ce que je roule dans les conditions où le défaut apparaît, et des accidents ont-ils déjà eu lieu ? Si oui, j'agis vite ; sinon, je planifie, et j'écris ma décision avec une date de révision. **La gravité, la probabilité et l'exposition réelle fixent l'urgence, pas l'alerte seule.**
+
+**Ce que le recruteur regarde.** Que je ne suive pas l'outil aveuglément, sans pour autant ignorer l'alerte parce que la correction coûte cher, et que toute exception soit écrite, justifiée et datée.
 
 ### Énoncé
 
@@ -1177,10 +1336,7 @@ l'exposition réelle.
 -   Si une mise à jour majeure est nécessaire : isoler le changement,
     ajouter les tests de compatibilité, planifier une migration courte
     et attribuer un responsable.
--   Si le risque est faible ou non applicable : écrire l'exception dans
-    la configuration du scanner, avec les preuves, le propriétaire et une
-    date d'expiration, pour que l'alerte revienne d'elle-même, plutôt que
-    fermer silencieusement l'alerte.
+-   Si le risque est faible ou non applicable : ne pas fermer l'alerte en silence. Écrire l'exception dans la configuration du scanner, avec les preuves, le propriétaire et une date d'expiration. À cette date, l'alerte revient d'elle-même, et quelqu'un doit refaire le point.
 
 #### 3. Prévention transverse
 
@@ -1206,6 +1362,23 @@ l'exposition réelle.
 ---
 
 ## Exercice 11. Architecture : extraire un service ou garder un monolithe ?
+
+### En clair
+
+**La situation.** Une équipe veut sortir le calcul des tarifs de l'application principale pour en faire un service séparé, parce que ce code est compliqué et change souvent. Je dois dire ce que je vérifie avant de décider, ma position de départ, et les étapes jusqu'à une éventuelle extraction.
+
+**Les mots à connaître.**
+
+- **Monolithe** : une application d'un seul bloc, déployée en une fois, où les modules s'appellent directement dans le même programme.
+- **Microservice** : un petit service séparé, déployé seul, que les autres appellent par le réseau.
+- **Monolithe modulaire** : un monolithe dont les modules ont des frontières nettes : chacun n'expose qu'une porte d'entrée.
+- **import-linter** : un outil Python qui fait échouer la CI quand un module importe l'intérieur d'un autre au lieu de passer par sa porte d'entrée.
+- **Loi de Conway** : l'architecture d'un logiciel finit par ressembler à l'organisation des équipes qui le construisent.
+
+!!! noob "As noob"
+    Dans une maison, la cuisine est en désordre. Construire une deuxième maison pour y mettre la cuisine ne range rien, et il faut en plus traverser le jardin à chaque repas. D'abord je range la cuisine et je lui donne une porte claire ; je ne construis à côté que si elle a vraiment besoin de ses propres horaires et de sa propre équipe. **Je sépare d'abord dans le code ; je sépare par le réseau seulement si le gain est prouvé.**
+
+**Ce que le recruteur regarde.** Que je distingue un code mal rangé d'un vrai besoin de service séparé, que je pèse le coût du réseau et de l'exploitation, et que je propose une première étape vérifiée par la CI.
 
 ### Énoncé
 
@@ -1257,22 +1430,18 @@ quelques lignes dans `pyproject.toml` suffit :
 --8<-- "staff-engineer/11-modular-monolith-boundary/fr/pyproject.toml"
 ```
 
-`lint-imports` échoue alors si `app.orders` importe
-`app.pricing.internal`, et la seule porte d'entrée reste `app.pricing`.
-La ligne `allow_indirect_imports` compte : sans elle, un contrat
-`forbidden` interdit aussi les chemins indirects. Or `app.orders`
-importe `app.pricing`, qui importe lui-même `app.pricing.internal` : la
-porte d'entrée officielle casserait le contrat et la CI échouerait sur
-du code correct.
+`lint-imports` échoue alors si `app.orders` importe `app.pricing.internal`, et la seule porte d'entrée reste `app.pricing`.
+
+La ligne `allow_indirect_imports` compte. Sans elle, un contrat `forbidden` interdit aussi les chemins indirects, c'est-à-dire ceux qui passent par un module intermédiaire. Or le chemin normal est justement indirect :
+
+1. `app.orders` importe `app.pricing`, la porte d'entrée officielle ;
+2. `app.pricing` importe lui-même `app.pricing.internal`.
+
+Sans cette ligne, l'outil verrait un chemin de `app.orders` vers `app.pricing.internal`, et la CI échouerait sur du code correct.
 La version complète (couches, exceptions gelées, test de la règle) est
 dans [Architecture : Fitness functions](../../knowledge/architecture.md#fitness-functions).
 
-L'extraction devient plus pertinente si l'indépendance de déploiement,
-de mise à l'échelle, de propriété des données ou d'organisation apporte
-un bénéfice mesurable supérieur au coût distribué. La <span class="term" data-term="conway-law">loi de Conway</span>
-(Melvin Conway, 1968) le rappelle : l'architecture finit par ressembler à
-l'organisation. Extraire un service n'a de sens que si une équipe peut
-en être pleinement responsable.
+L'extraction devient plus pertinente si elle apporte un bénéfice mesurable, supérieur au coût d'un système distribué (des appels réseau qui peuvent échouer, des déploiements à coordonner, un service de plus à surveiller). Ce bénéfice peut venir de quatre côtés : déployer le calcul des tarifs seul, le faire grandir seul quand la charge monte, lui donner la propriété exclusive de ses données, ou le confier à une équipe à part. La <span class="term" data-term="conway-law">loi de Conway</span> (Melvin Conway, 1968) le rappelle : l'architecture finit par ressembler à l'organisation. Extraire un service n'a de sens que si une équipe peut en être pleinement responsable.
 
 #### Décision progressive
 
@@ -1302,6 +1471,23 @@ en être pleinement responsable.
 ---
 
 ## Exercice 12. Coaching technique : un développeur propose une solution fragile
+
+### En clair
+
+**La situation.** En relisant une MR, je vois qu'un développeur a remplacé deux petites fonctions d'export CSV presque identiques par une classe générique à six paramètres. Ça marche, mais c'est plus dur à lire que ce que ça remplace. Je dois écrire mon commentaire de revue, proposer une alternative en Python, et en parler au développeur sans le démotiver.
+
+**Les mots à connaître.**
+
+- **Abstraction** : un morceau de code général qui remplace plusieurs cas particuliers, comme une classe qui sait faire tous les exports.
+- **Duplication** : le même code, ou presque, écrit à deux endroits.
+- **Abstraction prématurée** : une abstraction écrite avant de savoir ce qui est vraiment commun, et qui prévoit des cas qui n'existent pas.
+- **Règle de trois** : j'accepte la duplication au deuxième cas, je factorise au troisième.
+- **Coût cognitif** : l'effort qu'il faut pour comprendre un code avant de pouvoir le modifier.
+
+!!! noob "As noob"
+    Avant d'acheter une boîte à outils à vingt compartiments, j'attends de savoir quels outils je range vraiment. Avec deux tournevis, deux crochets au mur suffisent. Au troisième outil, je vois ce qu'ils ont en commun et je choisis le bon rangement. **Un peu de répétition coûte moins cher qu'un rangement compliqué pensé trop tôt.**
+
+**Ce que le recruteur regarde.** Le ton autant que le fond : que je pose des questions au lieu de rendre un verdict, que j'appuie ma position sur un critère connu, et que je fasse progresser le développeur plutôt que d'imposer mon code.
 
 ### Énoncé
 
@@ -1422,6 +1608,23 @@ jour où un export en aura réellement besoin.
 ---
 
 ## Exercice 13. Question de synthèse : mes 90 premiers jours
+
+### En clair
+
+**La situation.** On me demande ce que je ferais pendant mes trois premiers mois comme Staff Engineer, dans une entreprise de huit équipes produit et une équipe plateforme. Je dois donner un plan mois par mois, avec ce que je livre à la fin de chacun.
+
+**Les mots à connaître.**
+
+- **Staff Engineer** : un ingénieur très expérimenté dont le rôle est de faire progresser plusieurs équipes, sans les manager.
+- **Irritant** : un problème qui gêne les équipes tous les jours, comme des tests qui échouent au hasard.
+- **Petite victoire visible** : une amélioration rapide et utile, qui montre que j'apporte quelque chose et me donne de la crédibilité.
+- **Référence** (*baseline*) : la mesure de départ, prise avant de changer quoi que ce soit, pour pouvoir comparer ensuite.
+- **Feuille de route** : la liste des chantiers prévus, dans l'ordre.
+
+!!! noob "As noob"
+    C'est un nouveau médecin qui arrive dans un service. Il n'opère pas le premier jour : il écoute, il examine, il fait relire son diagnostic par l'équipe. Ensuite il essaie un traitement sur quelques patients, et il ne le généralise que s'il marche. **Comprendre, puis essayer en petit, puis prouver avant de généraliser.**
+
+**Ce que le recruteur regarde.** Que je n'arrive pas avec une refonte toute faite, que je gagne la confiance des équipes, et que chaque mois ait un livrable concret et une mesure.
 
 ### Énoncé
 

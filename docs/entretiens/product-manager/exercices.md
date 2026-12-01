@@ -9,6 +9,8 @@
 
 Cette page rassemble des études de cas avec corrigés détaillés. Elle complète [Entretien Product Manager : les questions](questions.md). Il n'existe pas de réponse unique : je dispose ici de **réponses de référence concrètes** (tableaux de priorisation, requêtes, calculs, documents de cadrage) et d'une formulation orale.
 
+Chaque exercice commence par une partie **En clair** : la situation racontée simplement, les mots à connaître avant de lire l'énoncé, une image de la vie courante, et ce que le recruteur cherche vraiment. Si je découvre le sujet, je lis cette partie d'abord.
+
 Le métier de PM se teste surtout à l'oral : le recruteur donne un énoncé court et regarde comment je structure, ce que je demande, ce que je choisis et comment je mesure. Certains entretiens ajoutent un exercice écrit (un one-pager, un PR/FAQ) ou un exercice de données (une requête, un calcul d'A/B test). Les applications `recipe-app` (recettes de cuisine) et `bike-app` (location de vélos), les personnes (ada la PM, grace la designer, alan le tech lead, katherine la directrice commerciale) et tous les chiffres sont des exemples inventés.
 
 ## Comment utiliser ces exercices
@@ -25,6 +27,24 @@ En entretien, le recruteur regarde surtout **comment** je raisonne, pas seulemen
 Les requêtes sont en SQL (PostgreSQL), le calcul statistique en Python sans bibliothèque externe, les critères d'acceptation en Gherkin. Les chiffres sont des exemples, à remplacer par ceux du cas réel.
 
 ## Exercice 1. Concevoir une application pour aider les étudiants à cuisiner
+
+### En clair
+
+**La situation.** Le recruteur me demande d'imaginer une application qui aide les étudiants à cuisiner, en 25 minutes, à voix haute. Il n'attend pas des écrans. Il attend que je choisisse pour qui je construis, quel problème je règle en premier, et comment je saurai que ça marche.
+
+**Les mots à connaître.**
+
+- **Segment** : un groupe d'utilisateurs qui vivent la même situation et ont le même problème, comme « les étudiants de première année qui vivent seuls pour la première fois ».
+- **Besoin** (*job to be done*) : ce que la personne essaie d'accomplir dans une situation précise, dit avec ses mots : « le soir, je ne sais pas quoi faire avec ce qui reste dans mon frigo ».
+- **Périmètre** : ce que la première version contient, et surtout ce qu'elle ne contient pas.
+- **Prototype** : une fausse version de l'appli, souvent quelques écrans cliquables, pour tester l'idée avant de la construire.
+- **Métrique principale** : le chiffre qui dit si le produit réussit, ici la part des nouveaux inscrits qui cuisinent vraiment.
+- **Garde-fou** : un chiffre que je surveille pour vérifier que je ne casse rien ailleurs, comme la note donnée aux recettes.
+
+!!! noob "As noob"
+    C'est comme ouvrir un restaurant dans un quartier étudiant. Je ne commence pas par choisir la couleur des nappes : je décide pour qui je cuisine (des étudiants seuls, avec peu d'argent et une seule plaque), quel plat je sers d'abord, et comment je saurai qu'ils reviennent. **Pour qui, quel problème, quelle solution simple, quelle mesure : dans cet ordre.**
+
+**Ce que le recruteur regarde.** Que je pose des questions avant de répondre, que j'ose choisir un seul segment et une seule solution, et que je finisse par la mesure du succès et la limite de mon choix.
 
 ### Énoncé
 
@@ -148,6 +168,23 @@ Je choisis la **première solution** : elle répond au besoin quotidien, elle s'
 
 ## Exercice 2. Diagnostiquer une baisse d'utilisateurs actifs
 
+### En clair
+
+**La situation.** Lundi matin, le tableau de bord annonce 14 % d'utilisateurs actifs en moins dimanche. Je dois découvrir si la baisse est vraie, où elle se trouve et pourquoi, en écrivant des requêtes SQL sur la table des événements. Ensuite, je dis quoi faire et quoi annoncer.
+
+**Les mots à connaître.**
+
+- **Utilisateur actif** : une personne qui a fait l'action choisie dans la journée, ici ouvrir au moins une recette. Elle compte une fois, même si elle ouvre dix recettes.
+- **Événement** : une ligne enregistrée à chaque action, comme `recipe_opened` quand quelqu'un ouvre une recette.
+- **Segmenter** : découper le chiffre total par groupes (plateforme, version, pays) pour voir lequel a baissé.
+- **Entonnoir** : la suite d'étapes que franchit un utilisateur, comme ouvrir l'appli, se connecter, puis ouvrir une recette. Je cherche l'étape où les gens se perdent.
+- **Déploiement progressif** : une nouvelle version d'appli envoyée d'abord à une partie des téléphones, puis à tous.
+
+!!! noob "As noob"
+    C'est un médecin face à un patient qui a de la fièvre. Il vérifie d'abord que le thermomètre marche (la baisse est-elle réelle ?), puis si toute la famille est malade ou une seule personne (cause externe ou interne ?), puis quel organe est touché (quelle étape). Il ne prescrit qu'après. **Vérifier la mesure, découper, situer, et seulement ensuite expliquer.**
+
+**Ce que le recruteur regarde.** L'ordre de l'enquête, des requêtes justes (des personnes distinctes, comparées au même jour de la semaine), et le réflexe de prouver l'hypothèse avant d'agir.
+
 ### Énoncé
 
 Lundi 16 novembre, le tableau de bord de `recipe-app` affiche : utilisateurs actifs de dimanche en baisse de 14 %. Je dispose d'une table `events` (`user_id`, `event_name`, `event_time`, `platform`, `app_version`). `event_name` vaut notamment `app_opened`, `login_succeeded` et `recipe_opened` ; `platform` vaut `android`, `ios` ou `web`. Le recruteur me donne le résultat de chaque requête que j'écris.
@@ -211,7 +248,11 @@ ios             30 100            30 300        -0.7
 web              6 300             6 250        +0.8
 ```
 
-La baisse est réelle (les trois plateformes ont des données, le web et iOS sont stables) et concentrée sur Android. Comme Android pèse environ 55 % des actifs, ses -25 % expliquent à eux seuls les -14 % du total.
+Ce que je lis dans ce résultat :
+
+- **La baisse est réelle.** Les trois plateformes envoient bien des données, donc ce n'est pas une panne de la mesure. Le web et iOS sont stables.
+- **Elle vient d'Android.** Android a perdu 25 % de ses actifs habituels.
+- **Android suffit à tout expliquer.** Android pèse environ 55 % des actifs. Perdre 25 % sur 55 % du total, c'est perdre environ 14 % du total : exactement la baisse affichée.
 
 #### 3. Écarter les causes externes
 
@@ -233,11 +274,18 @@ La version 5.0 de l'appli Android est sortie jeudi, en déploiement progressif d
 | connexion réussie | 55 200 (92 %) | 41 300 (70 %) | 26 700 (92 %) | 14 600 (49 %) |
 | recette ouverte | 44 200 (80 %) | 33 000 (80 %) | 21 400 (80 %) | 11 600 (79 %) |
 
-La perte est entièrement à l'étape « connexion », et seulement sur la version 5.0. Une fois connectés, les utilisateurs ouvrent des recettes comme avant : ce n'est pas un rejet du produit, c'est un blocage technique.
+Je lis le tableau ligne par ligne. D'habitude, 92 % des gens qui ouvrent l'appli réussissent à se connecter. Avec la version 4.9, c'est toujours 92 %. Avec la version 5.0, ce n'est plus que 49 % : la moitié reste bloquée à la connexion. En revanche, ceux qui se connectent ouvrent des recettes comme avant (80 %). Donc la perte est entièrement à l'étape « connexion », et seulement sur la 5.0. Ce n'est pas un rejet du produit, c'est un blocage technique.
 
 #### 5. Hypothèse et vérification
 
-Hypothèse : la 5.0 déconnecte les utilisateurs à la mise à jour, et le lien de connexion envoyé par e-mail ouvre le navigateur au lieu de l'appli sur Android, parce que le fichier qui associe le domaine à l'appli (`assetlinks.json`) n'a pas été mis à jour avec la nouvelle clé de signature. Alan la vérifie en dix minutes sur un téléphone de test : le lien ouvre bien le navigateur.
+Mon hypothèse, étape par étape :
+
+1. Quand un utilisateur installe la 5.0, l'appli le déconnecte.
+2. Pour se reconnecter, il reçoit un lien par e-mail. Sur Android, ce lien doit ouvrir l'appli.
+3. Pour savoir qu'un lien de notre domaine doit ouvrir notre appli, Android lit un petit fichier publié sur notre site, `assetlinks.json`, qui associe le domaine à l'appli grâce à l'empreinte de sa clé de signature.
+4. La 5.0 est signée avec une nouvelle clé, mais ce fichier n'a pas été mis à jour. Android ne reconnaît donc plus l'appli, et le lien ouvre le navigateur. L'utilisateur reste bloqué hors de l'appli.
+
+Alan vérifie cette hypothèse en dix minutes sur un téléphone de test : le lien ouvre bien le navigateur.
 
 #### 6. Action et communication
 
@@ -256,7 +304,7 @@ Hypothèse : la 5.0 déconnecte les utilisateurs à la mise à jour, et le lien 
 | conclure sur la moyenne | une baisse forte d'un segment se dilue dans le total | segmenter avant de conclure |
 | s'arrêter à la première cause plausible | « c'est la météo », et le bug reste en production | chercher la preuve dans les segments |
 
-Le <span class="term" data-term="simpson-paradox">paradoxe de Simpson</span> rappelle aussi qu'un total peut baisser alors que chaque segment monte, quand la part des segments change : je regarde toujours les segments et leur poids.
+Le <span class="term" data-term="simpson-paradox">paradoxe de Simpson</span> rappelle aussi un piège : un total peut baisser alors que chaque segment monte, quand la part des segments change. Par exemple, si beaucoup de nouveaux inscrits, moins actifs que les anciens, arrivent d'un coup, le taux d'activité global baisse, même si les nouveaux et les anciens progressent chacun de leur côté. Je regarde donc toujours les segments et leur poids.
 
 #### Ce qu'un PM ajoute
 
@@ -272,6 +320,24 @@ Le <span class="term" data-term="simpson-paradox">paradoxe de Simpson</span> rap
 **À relire** : [Enquêter sur une baisse de métrique](../../knowledge/product-management.md#enqueter-sur-une-baisse-de-metrique), [Entonnoir et activation](../../knowledge/product-management.md#entonnoir-et-activation), [Déploiement progressif](../../knowledge/livraison.md#deploiement-progressif), [Décider avec les données](../../knowledge/donnees-decision.md#decider-avec-les-donnees)
 
 ## Exercice 3. Prioriser un backlog de huit éléments avec RICE
+
+### En clair
+
+**La situation.** L'équipe a huit demandes et pas le temps de tout faire ce trimestre. Je dois les classer avec une formule connue, RICE, puis montrer que je ne la suis pas aveuglément : une demande a une date imposée, d'autres ne servent pas l'objectif. Je termine par un plan qui tient dans le temps de travail de l'équipe.
+
+**Les mots à connaître.**
+
+- **Backlog** : la liste des demandes en attente pour une équipe produit.
+- **RICE** : une note calculée pour chaque demande : portée (combien de personnes touchées) × impact (combien ça les aide) × confiance (à quel point je suis sûr de ces chiffres) ÷ effort (combien de travail).
+- **Personne-mois** : le travail d'une personne pendant un mois. Cinq développeurs pendant trois mois font 15 personnes-mois.
+- **Coût du retard** : ce que je perds pour chaque semaine où une demande n'est pas faite, comme un partenaire qui arrête son service à une date précise.
+- **Fausse porte** : un bouton qui annonce une fonction pas encore construite, pour compter combien de gens cliquent dessus.
+- **Capacité** : le temps de travail dont l'équipe dispose sur la période.
+
+!!! noob "As noob"
+    RICE, c'est comme classer ses dépenses par « utilité pour le prix ». Ça aide, mais ça oublie que le loyer est dû le 1er du mois : une dépense datée passe avant, quel que soit son score. **Le score éclaire la décision, il ne la prend pas à ma place.**
+
+**Ce que le recruteur regarde.** Que je sache faire le calcul, puis que je le critique : des portées qui ne se comparent pas, la date imposée, et les paris incertains transformés en tests.
 
 ### Énoncé
 
@@ -302,7 +368,14 @@ Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus
 
 #### 1. Le calcul
 
-Le <span class="term" data-term="rice-score">score RICE</span> vaut portée × impact × confiance ÷ effort. Portée : personnes touchées par trimestre. Impact : 3 massif, 2 fort, 1 moyen, 0,5 faible, 0,25 minime. Effort : personnes-mois.
+Le <span class="term" data-term="rice-score">score RICE</span> vaut portée × impact × confiance ÷ effort. Chaque terme a son unité :
+
+- **Portée** : le nombre de personnes touchées par trimestre.
+- **Impact** : combien la demande aide chacune d'elles, sur une échelle fixe : 3 massif, 2 fort, 1 moyen, 0,5 faible, 0,25 minime.
+- **Confiance** : à quel point je suis sûr de ces estimations, en pourcentage.
+- **Effort** : le travail nécessaire, en personnes-mois.
+
+Plus le score est haut, plus la demande rapporte pour le travail qu'elle coûte.
 
 | Demande | Portée | Impact | Confiance | Effort | Score RICE |
 |---|---|---|---|---|---|
@@ -322,7 +395,7 @@ Chiffres d'exemple. Calcul de la première ligne : 25 000 × 1 × 0,8 ÷ 0,5 = 4
 - **Les portées ne mesurent pas la même population.** L'accueil « 3 goûts » ne touche que les 12 000 nouveaux inscrits du trimestre, et c'est exactement la population de l'objectif. Le mode sombre touche 60 000 personnes, mais aucune de façon utile pour l'objectif.
 - **Le mode sombre est troisième** parce qu'il est petit, large et sûr : RICE favorise ce profil. Il ne fait pas bouger le résultat visé.
 - **La demande du partenaire a une date** : sans le nouveau format avant le 1er mars, la livraison d'ingrédients s'arrête. Son <span class="term" data-term="cost-of-delay">coût du retard</span> est énorme, son score RICE ne le voit pas. Elle passe avant, hors classement.
-- **La confiance à 50 % appelle un test, pas un refus.** L'accueil « 3 goûts » et les recettes par IA sont des paris à fort impact possible : je teste l'accueil vite (une semaine d'effort), et je teste l'IA par une <span class="term" data-term="fake-door-test">fausse porte</span> avant six personnes-mois.
+- **La confiance à 50 % appelle un test, pas un refus.** L'accueil « 3 goûts » et les recettes par IA pourraient avoir un fort impact, mais personne n'en est sûr. Plutôt que de les rejeter, je vérifie vite. L'accueil coûte peu : je le teste rapidement (une semaine d'effort). L'IA coûte six personnes-mois : avant de la construire, je mesure l'envie avec une <span class="term" data-term="fake-door-test">fausse porte</span>, un bouton qui annonce la fonction et compte les clics.
 - **Les impacts sont des estimations d'une seule personne.** Je les fais noter par le trio séparément, et je regarde les écarts.
 
 #### 3. Le plan du trimestre
@@ -351,6 +424,24 @@ Pas ce trimestre, et je l'écris : mode sombre, mode hors ligne, import de recet
 **À relire** : [RICE](../../knowledge/product-management.md#rice), [WSJF et coût du retard](../../knowledge/product-management.md#wsjf-et-cout-du-retard), [Quelle méthode, et quand elle échoue](../../knowledge/product-management.md#quelle-methode-et-quand-elle-echoue), [Dire non](../../knowledge/product-management.md#dire-non), [Coût du retard](../../knowledge/culture-entreprise.md#cout-du-retard)
 
 ## Exercice 4. Définir les métriques de succès d'une fonction
+
+### En clair
+
+**La situation.** Une nouvelle fonction sort bientôt : un bouton qui ajoute les ingrédients d'une recette à une liste de courses. Avant le lancement, je dois dire comment on saura si c'est un succès : quels chiffres suivre, quels événements enregistrer, et quelle décision prendre selon le résultat.
+
+**Les mots à connaître.**
+
+- **Métrique de vanité** : un chiffre qui monte toujours et fait plaisir, mais qui ne dit pas si le produit aide, comme le nombre de listes créées.
+- **Adoption** : la part des gens qui utilisent la nouvelle fonction.
+- **Garde-fou** : un chiffre qui ne doit pas se dégrader, pour vérifier que la nouveauté ne casse rien ailleurs.
+- **Plan de marquage** : la liste des événements que l'appli doit enregistrer (nom, moment, informations jointes) pour pouvoir mesurer.
+- **Feature flag** : un interrupteur qui active une fonction pour une partie des utilisateurs seulement.
+- **Groupe témoin** : les utilisateurs qui n'ont pas la fonction, pour comparer avec ceux qui l'ont.
+
+!!! noob "As noob"
+    C'est comme juger un nouveau rayon dans un supermarché. Compter les gens qui le traversent ne suffit pas : je veux savoir s'ils achètent, et vérifier que le rayon ne fait pas baisser les ventes à côté. Je compare aussi avec un magasin sans ce rayon. **Mesurer le comportement voulu, surveiller les dégâts, et décider à l'avance ce que je ferai du résultat.**
+
+**Ce que le recruteur regarde.** Que je refuse la métrique de vanité, que je relie la fonction au résultat de l'équipe, et que j'écrive la décision avant de voir les chiffres.
 
 ### Énoncé
 
@@ -389,7 +480,7 @@ Bien : la part des utilisateurs qui créent une liste puis cuisinent la recette 
 
 #### 2. Le tableau des métriques
 
-J'utilise la démarche objectifs, signaux, métriques du cadre <span class="term" data-term="heart-framework">HEART</span>, en ne gardant que deux catégories : Adoption et Task success.
+J'utilise la démarche du cadre <span class="term" data-term="heart-framework">HEART</span> : je pars d'un objectif, je cherche le signal qui montre qu'il est atteint, puis le chiffre qui mesure ce signal (objectifs, signaux, métriques). HEART propose cinq catégories ; je n'en garde que les deux qui comptent pour cette fonction : Adoption (les gens utilisent-ils la liste ?) et Task success (la liste mène-t-elle à cuisiner ?).
 
 | Rôle | Métrique | Base | Cible à 8 semaines (exemple) |
 |---|---|---|---|
@@ -399,7 +490,7 @@ J'utilise la démarche objectifs, signaux, métriques du cadre <span class="term
 | garde-fou | durée médiane de la session de recette | 4 min 10 s | pas en baisse de plus de 10 % |
 | garde-fou | tickets du support sur les listes | 0 | moins de 20 par semaine |
 
-Pourquoi ce garde-fou : si le bouton de liste détourne les gens de la recette (ils ajoutent et partent), la session raccourcit et la cuisson baisse.
+Pourquoi ce garde-fou : le bouton de liste pourrait détourner les gens de la recette. Ils ajoutent les ingrédients à leur liste, puis quittent la recette sans la lire. Dans ce cas, la session de recette raccourcit, et ils cuisinent moins. La durée de session me signale ce problème.
 
 #### 3. Le plan de marquage
 
@@ -438,6 +529,24 @@ Si               adoption sous 5 % : la fonction est retirée, la leçon notée
 **À relire** : [HEART](../../knowledge/product-management.md#heart), [Métriques garde-fous](../../knowledge/product-management.md#metriques-garde-fous), [Résultats plutôt que livrables](../../knowledge/product-management.md#resultats-plutot-que-livrables), [Définition de terminé](../../knowledge/product-management.md#definition-de-termine), [Éviter le piège de Goodhart](../../knowledge/culture-entreprise.md#eviter-le-piege-de-goodhart)
 
 ## Exercice 5. Lire le résultat d'un A/B test
+
+### En clair
+
+**La situation.** L'appli a testé une nouvelle carte sur l'écran d'accueil pendant deux semaines : la moitié des utilisateurs la voyait, l'autre moitié non. L'outil affiche « +8 %, significatif » et le manager veut l'activer pour tout le monde. Je relis les chiffres et je dis si c'est vraiment une bonne idée.
+
+**Les mots à connaître.**
+
+- **A/B test** : une expérience où les utilisateurs sont tirés au sort en deux groupes, A sans le changement et B avec, pour mesurer l'effet du changement seul.
+- **Significatif** : l'écart observé est trop grand pour venir probablement du hasard. Cela ne dit ni qu'il est grand, ni qu'il va durer.
+- **Point** : l'écart entre deux pourcentages. Passer de 20 % à 22 %, c'est +2 points, soit +10 % en relatif.
+- **Intervalle de confiance** : la fourchette où se trouve probablement le vrai effet, par exemple « de +1,7 à +3,3 points ». S'il contient 0, l'effet n'est peut-être pas réel.
+- **Effet de nouveauté** : les habitués cliquent sur une nouveauté parce qu'elle est nouvelle, puis l'effet s'éteint.
+- **Déséquilibre d'échantillon** : les deux groupes n'ont pas la taille prévue, signe qu'un bug fausse le tirage au sort.
+
+!!! noob "As noob"
+    C'est une nouvelle vitrine dans une boutique : la première semaine, les passants s'arrêtent par curiosité, la deuxième beaucoup moins. La moyenne des deux semaines dit « ça marche ». Regarder semaine par semaine montre que l'effet fond. **Je lis l'effet dans le temps, avec sa fourchette, avant de crier victoire.**
+
+**Ce que le recruteur regarde.** Que je vérifie la répartition avant tout, que je lise l'effet semaine par semaine avec son intervalle, que je respecte le garde-fou, et que j'explique ma décision sans jargon.
 
 ### Énoncé
 
@@ -498,14 +607,17 @@ Sortie du script :
 | tendance | l'écart est divisé par plus de trois en une semaine, sur des habitués | signature probable d'un effet de nouveauté |
 | garde-fou | +0,3 point estimé, mais la borne haute (+0,6) dépasse le seuil (+0,5) | je ne peux pas exclure une dégradation au-delà du seuil |
 
-Le « +8 % significatif » de l'outil est vrai pour la moyenne, mais il cache l'essentiel : l'effet durable, celui de la deuxième semaine, n'est pas démontré, et le garde-fou n'est pas encore rassurant.
+Le « +8 % significatif » de l'outil est vrai pour la moyenne des deux semaines, mais il cache l'essentiel :
+
+- Ce qui compte, c'est l'effet qui dure, donc celui de la deuxième semaine. Il n'est pas démontré : son intervalle contient 0.
+- Le garde-fou n'est pas encore rassurant : la hausse des désactivations de notifications pourrait dépasser le seuil fixé.
 
 #### 4. Décider
 
 - Je ne généralise pas maintenant. Je prolonge le test de deux semaines, sans rien changer, comme prévu dans le cas « effet décroissant » s'il avait été écrit.
 - Si l'écart des semaines 3 et 4 se stabilise au-dessus de +0,5 point avec un intervalle qui exclut 0, et que le garde-fou passe, je généralise.
 - Je garde éventuellement un petit <span class="term" data-term="holdout-group">groupe témoin permanent</span> (5 %) pour mesurer l'effet sur trois mois.
-- Je n'examine pas les segments pour « trouver » celui où ça marche : à vingt segments testés, un sort par hasard.
+- Je n'examine pas les segments pour « trouver » celui où ça marche. Avec le seuil habituel de 5 %, chaque segment testé a environ une chance sur vingt de paraître « significatif » par pur hasard. Donc à vingt segments testés, un sort en moyenne par hasard, et je croirais à un effet qui n'existe pas.
 
 #### Ce qu'un PM ajoute
 
@@ -521,6 +633,24 @@ Le « +8 % significatif » de l'outil est vrai pour la moyenne, mais il cache l'
 **À relire** : [Expérimenter avec un A/B test](../../knowledge/product-management.md#experimenter-avec-un-ab-test), [A/B testing](../../knowledge/donnees-decision.md#ab-testing), [Métriques garde-fous](../../knowledge/product-management.md#metriques-garde-fous)
 
 ## Exercice 6. Estimer un marché et l'économie d'un abonnement
+
+### En clair
+
+**La situation.** L'appli est gratuite, et la direction pense à un abonnement à 4 € par mois. Sans ordinateur, j'estime combien il peut rapporter dans trois ans, et si un abonné rapporte plus qu'il ne coûte à attirer. Puis je recommande de construire, de tester ou de renoncer.
+
+**Les mots à connaître.**
+
+- **Estimation de Fermi** : trouver un ordre de grandeur en multipliant quelques chiffres simples et raisonnables, dits à voix haute.
+- **TAM, SAM, SOM** : trois tailles de marché qui s'emboîtent : tous ceux qui ont le besoin (TAM), ceux que mon produit peut servir (SAM), et la part que je peux vraiment gagner (SOM).
+- **Churn** : la part des abonnés qui arrêtent chaque mois. Avec 6 % par mois, un abonné reste en moyenne environ 17 mois.
+- **LTV** (valeur vie client) : la marge qu'un abonné rapporte pendant toute la durée de son abonnement.
+- **CAC** (coût d'acquisition) : ce que je dépense, en publicité par exemple, pour obtenir un nouvel abonné.
+- **Délai de retour** : le nombre de mois de marge nécessaires pour rembourser le coût d'acquisition.
+
+!!! noob "As noob"
+    C'est comme ouvrir une salle de sport. Je compte d'abord les gens du quartier qui pourraient venir, puis la part réaliste qui prendra un abonnement. Ensuite, je vérifie qu'un abonné rapporte plus, sur toute la durée où il reste, que ce qu'a coûté le prospectus qui l'a fait venir. Limite : chaque chiffre est une hypothèse, pas une mesure. **Une estimation vaut par ses hypothèses dites à voix haute, et la plus fragile se teste avant de construire.**
+
+**Ce que le recruteur regarde.** Un raisonnement vérifiable étape par étape, une fourchette plutôt qu'un chiffre unique, l'hypothèse la plus fragile nommée, et une recommandation de test.
 
 ### Énoncé
 
@@ -585,7 +715,13 @@ délai de retour                20 ÷ 2,80                             ≈ 7 moi
 (chiffres d'exemple)
 ```
 
-La <span class="term" data-term="customer-lifetime-value">valeur vie client</span> de 47 € pour un <span class="term" data-term="customer-acquisition-cost">coût d'acquisition</span> de 20 € donne un ratio de 2,3, sous la règle répandue de 3 [À prendre avec précaution : règle empirique d'investisseurs, sans étude publiée]. Conclusion : l'abonnement tient s'il est vendu surtout à nos utilisateurs actuels (coût d'acquisition proche de zéro) et pas par de la publicité payante, et si le churn baisse sous 5 %.
+Je lis ce calcul en trois temps :
+
+- Un abonné rapporte en moyenne 47 € de marge sur toute sa durée d'abonnement : c'est sa <span class="term" data-term="customer-lifetime-value">valeur vie client</span>.
+- L'attirer par la publicité coûterait 20 € : c'est le <span class="term" data-term="customer-acquisition-cost">coût d'acquisition</span>. Le rapport entre les deux vaut donc 2,3.
+- Une règle répandue demande un rapport d'au moins 3 [À prendre avec précaution : règle empirique d'investisseurs, sans étude publiée]. Je suis en dessous.
+
+Conclusion : l'abonnement tient s'il est vendu surtout à nos utilisateurs actuels (coût d'acquisition proche de zéro) et pas par de la publicité payante, et si le churn baisse sous 5 %.
 
 #### 4. Ce que je recommande
 
@@ -606,6 +742,23 @@ La <span class="term" data-term="customer-lifetime-value">valeur vie client</spa
 **À relire** : [TAM, SAM, SOM](../../knowledge/product-management.md#taille-de-marche-tam-sam-som), [Estimer un ordre de grandeur](../../knowledge/product-management.md#estimer-un-ordre-de-grandeur), [LTV et CAC](../../knowledge/product-management.md#valeur-dun-client-et-cout-dacquisition-ltv-et-cac), [Les bases du prix](../../knowledge/product-management.md#les-bases-du-prix)
 
 ## Exercice 7. Écrire un PR/FAQ pour une nouvelle offre
+
+### En clair
+
+**La situation.** La direction d'une appli de location de vélos doit décider si l'équipe explore un abonnement famille. En 30 minutes, j'écris le document qui l'aide à décider. Le recruteur juge le format choisi, la clarté du texte et la décision demandée.
+
+**Les mots à connaître.**
+
+- **PR/FAQ** : un document qui commence par le communiqué de presse du jour du lancement (*press release*), comme si le produit existait déjà, puis répond aux questions des clients et de l'équipe (FAQ).
+- **One-pager** : une seule page qui résume un problème, une proposition et la décision attendue.
+- **Discovery** : la période où l'équipe vérifie, par des entretiens et des tests, que l'idée répond à un vrai besoin, avant de la construire.
+- **FAQ interne** : la partie réservée à l'équipe et à la direction : ce qu'on sait, ce qu'on ne sait pas, les risques et le coût.
+- **Cannibalisation** : une nouvelle offre qui prend des clients à une offre existante qui rapportait plus, comme un couple qui passe de deux abonnements à un seul abonnement famille.
+
+!!! noob "As noob"
+    C'est comme écrire la quatrième de couverture d'un livre avant le livre. Si le résumé ne donne envie à personne, le livre ne le fera pas non plus. Et les questions de l'éditeur (« combien ça coûte ? », « quel risque ? ») sortent dès le départ. **J'écris d'abord le résultat vu par le client, puis je liste honnêtement ce qui reste à prouver.**
+
+**Ce que le recruteur regarde.** Un texte qui part du client, qui sépare ce qu'on sait de ce qu'on suppose, et qui demande une décision petite et précise.
 
 ### Énoncé
 
@@ -695,6 +848,24 @@ Décision d'ici le 15 janvier.
 
 ## Exercice 8. Arbitrer la feuille de route face à une date exigée
 
+### En clair
+
+**La situation.** En pleine réunion, la directrice commerciale exige une date de livraison pour signer un gros client. L'équipe est déjà occupée, et la fonction demande plus de temps qu'il n'en reste avant la date. Je réponds sans céder et sans refuser, en proposant un compromis que l'équipe peut tenir.
+
+**Les mots à connaître.**
+
+- **Feuille de route** (*roadmap*) : le plan de ce que l'équipe construit dans les prochains mois, et dans quel ordre.
+- **Date fixe, périmètre variable** : je garde la date, mais je réduis ce qui est livré à cette date à l'essentiel.
+- **MoSCoW** : un classement en quatre cases : Must (indispensable), Should (important), Could (si le temps le permet), Won't (pas cette fois).
+- **Tranche** : un morceau de la fonction qui marche seul et peut être livré, comme « rattacher un salarié et payer ses trajets ».
+- **Loi de Brooks** : ajouter des personnes à un projet en retard le retarde d'abord, parce qu'il faut les former et se coordonner.
+- **Confiance** : la probabilité, dite en pourcentage, que je tienne la date annoncée.
+
+!!! noob "As noob"
+    C'est un traiteur à qui l'on demande un buffet complet pour un mariage dans deux semaines, alors qu'il lui en faudrait quatre. Il ne dit ni « oui » ni « non » : il demande ce qui compte vraiment (que les invités mangent), livre le plat principal à la date, et les desserts élaborés plus tard. **Je garde la date, je réduis le contenu, et je dis clairement ce que ça coûte.**
+
+**Ce que le recruteur regarde.** Comment je gère la pression : les questions sur le vrai besoin, les options comparées, une date avec sa confiance et sa condition, et ce qui glisse en échange.
+
 ### Énoncé
 
 Katherine, directrice commerciale de `bike-app`, annonce en réunion : « Un grand client (fictif) signe si on a les **comptes entreprise** le 1er mars : l'entreprise paie les trajets de ses salariés. Il me faut la date aujourd'hui. » L'équipe est engagée sur la fiabilité du déverrouillage jusqu'à fin janvier, et alan estime les comptes entreprise à 10 à 14 semaines. Nous sommes le 1er décembre.
@@ -714,7 +885,10 @@ Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus
 
 #### À éviter, puis recommandé
 
-À éviter : céder la date sous la pression, ou la refuser sans alternative. Dans le premier cas, la date devient une promesse ferme que l'équipe ne peut pas tenir ; dans le second, la vente passe par la direction.
+À éviter : céder la date sous la pression, ou la refuser sans proposer autre chose.
+
+- Si je cède, la date devient une promesse ferme que l'équipe ne peut pas tenir.
+- Si je refuse sèchement, katherine passe par-dessus moi : elle va voir la direction pour obtenir sa date, et la décision se prend sans moi.
 
 ``` { .text .ex-bad title="À éviter" }
 « D'accord, on livre le 1er mars. » (et l'équipe découvre l'engagement le lendemain)
@@ -780,6 +954,24 @@ gantt
 
 ## Exercice 9. Découper une epic en stories avec critères Gherkin
 
+### En clair
+
+**La situation.** L'équipe doit construire un planificateur de repas, estimé à trois mois ou plus. Je le découpe en petites stories qui peuvent sortir une par une, j'écris les critères d'acceptation de la première en Gherkin, et j'explique dans quel ordre je les livre.
+
+**Les mots à connaître.**
+
+- **Epic** : une grosse fonction, trop grande pour être livrée d'un bloc.
+- **Story** : un petit morceau de l'epic, écrit du point de vue de l'utilisateur : « en tant que..., je veux..., afin de... ».
+- **INVEST** : six qualités d'une bonne story : indépendante, négociable, utile, estimable, petite et testable.
+- **Tranche verticale** : une story qui traverse toutes les couches (base de données, API, écran), donc qui marche seule pour l'utilisateur.
+- **Critère d'acceptation** : la condition précise qui dit quand une story est terminée.
+- **Gherkin** : une façon d'écrire ces critères en phrases structurées : « Étant donné..., Quand..., Alors... ».
+
+!!! noob "As noob"
+    C'est comme construire un quartier. Si je coule toutes les fondations, puis tous les murs, puis tous les toits, rien n'est habitable avant la fin. Je construis plutôt une petite maison complète d'abord : des gens y emménagent, et je vois si le quartier leur plaît avant de construire le reste. **Chaque morceau livré doit marcher seul et m'apprendre quelque chose.**
+
+**Ce que le recruteur regarde.** Un découpage par parcours de l'utilisateur et non par couche technique, des critères qui décrivent un comportement et non des boutons, et un ordre qui teste l'hypothèse principale au plus tôt.
+
 ### Énoncé
 
 L'<span class="term" data-term="epic">epic</span> « planificateur de repas » de `recipe-app` : l'utilisateur choisit ses dîners de la semaine, et l'appli prépare la liste de courses. Alan l'estime à « trois mois, peut-être plus ».
@@ -826,7 +1018,7 @@ La tranche 1 forme un parcours complet, même minimal : elle permet de mesurer s
 | ... je veux une liste de courses de la semaine regroupée par rayon, afin de tout acheter en un passage. | oui, s'appuie sur la liste existante | 4 jours |
 | ... je veux un rappel à 18 h avec la recette du soir, afin de ne pas oublier ce que j'avais prévu. | oui | 2 jours |
 
-Chaque story traverse base, API et écran : ce sont des <span class="term" data-term="vertical-slice">tranches verticales</span>. À éviter : découper par couche (« la table des menus », « l'API des menus », « l'écran des menus ») ; aucune ne sort seule, et rien n'est mesurable avant la dernière.
+Chaque story traverse toutes les couches : la base de données, l'API et l'écran. Ce sont des <span class="term" data-term="vertical-slice">tranches verticales</span> : chacune donne à l'utilisateur quelque chose qu'il peut déjà utiliser. À éviter : découper par couche (« la table des menus », « l'API des menus », « l'écran des menus »). Aucune de ces parties ne sort seule, donc rien n'est mesurable avant la dernière.
 
 #### 3. Les critères d'acceptation de la première story
 

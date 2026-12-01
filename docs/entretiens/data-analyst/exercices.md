@@ -9,6 +9,8 @@
 
 Cette page rassemble des exercices avec corrigés détaillés. Elle complète [Entretien Data Analyst : les questions](questions.md). Il n'existe pas de réponse unique : je dispose ici de **réponses de référence concrètes** (requêtes, scripts, documents, grilles) et d'une formulation orale.
 
+Chaque exercice commence par une partie **En clair** : la situation racontée simplement, les mots à connaître avant de lire l'énoncé, une image de la vie courante, et ce que le recruteur cherche vraiment. Si je découvre le sujet, je lis cette partie d'abord.
+
 Le métier se teste souvent par un exercice : une requête SQL à écrire au tableau ou sur un poste partagé, un fichier à analyser en Python, une anomalie décrite en quelques lignes à investiguer à voix haute, un document à rédiger. La banque `my-bank`, ses applications (`trade-store`, la base des transactions ; `report-builder`, qui fabrique les rapports ; `ctrl-hub`, l'outil de contrôle), les personnes (ada l'analyste, grace la responsable IT, alan le middle office, katherine la conformité) et tous les chiffres sont des exemples inventés.
 
 ## Comment utiliser ces exercices
@@ -25,6 +27,24 @@ En entretien, le recruteur regarde surtout **comment** je raisonne, pas seulemen
 Les requêtes sont en SQL (PostgreSQL), les scripts en Python avec pandas, les documents en Markdown. Les chiffres sont des exemples, à remplacer par ceux du cas réel.
 
 ## Exercice 1. Réconcilier la source et le rapport en SQL
+
+### En clair
+
+**La situation.** La banque doit déclarer chaque jour ses contrats au régulateur. J'ai deux listes : ce que la banque a réellement conclu, et ce qu'elle a déclaré. J'écris la requête SQL qui compare les deux et range chaque transaction dans une case : manquante, en trop, montant différent, contrepartie différente, ou ok.
+
+**Les mots à connaître.**
+
+- **EMIR** : la règle européenne qui oblige les banques à déclarer leurs contrats dérivés (swaps, contrats à terme) à un référentiel central.
+- **Référentiel central** : l'organisme qui reçoit les déclarations pour le régulateur. Il répond `ACK` (acceptée) ou `NACK` (rejetée).
+- **Notionnel** : le montant de référence du contrat, par exemple 10 000 000 EUR pour un swap.
+- **LEI** : un code de 20 caractères qui identifie une entreprise dans le monde entier, ici la contrepartie, c'est-à-dire le client de la banque.
+- **Jointure externe** (`FULL OUTER JOIN`) : une jointure qui garde aussi les lignes présentes d'un seul côté, en mettant `NULL` dans les colonnes de l'autre côté.
+- **Réconciliation** : comparer deux sources ligne à ligne pour trouver ce qui manque ou ce qui diffère.
+
+!!! noob "As noob"
+    C'est comme pointer mon relevé bancaire avec mes tickets de caisse. Je cherche les achats sans ligne sur le relevé, les lignes du relevé sans ticket, et les montants qui ne collent pas. Si je ne regarde que les achats présents des deux côtés, je rate justement les oublis. **Je compare dans les deux sens, et je garde ce qui n'existe que d'un côté.**
+
+**Ce que le recruteur regarde.** Que je vérifie la clé avant de joindre, que je choisisse une jointure qui ne perd pas les transactions manquantes, et que je pense aux `NULL` et aux déclarations rejetées.
 
 ### Énoncé
 
@@ -74,11 +94,11 @@ Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus
 --8<-- "data-analyst/01-reconciliation/fr/check_key.sql"
 ```
 
-Si la requête renvoie des lignes (une déclaration en `NACK` puis la même en `ACK`), je ne garde que la dernière déclaration acceptée de chaque transaction avant de rapprocher, sinon une transaction comptera deux fois.
+Si la requête renvoie des lignes, une même transaction a plusieurs déclarations, par exemple une en `NACK`, puis la même renvoyée en `ACK`. Si je joins tel quel, cette transaction comptera deux fois. Donc, avant de rapprocher, je ne garde que la dernière déclaration acceptée de chaque transaction.
 
 #### 2. Ce qu'il ne faut pas faire
 
-À éviter : la jointure interne. Elle ne garde que les transactions présentes des deux côtés : les absentes du rapport, l'anomalie la plus grave, ne sortent jamais. Elle compte aussi les `NACK` comme déclarés.
+À éviter : la jointure interne (`JOIN`). Elle ne garde que les transactions présentes des deux côtés. Donc les transactions absentes du rapport, l'anomalie la plus grave, ne sortent jamais. Elle compte aussi les `NACK` comme déclarés, alors qu'ils n'existent pas pour le régulateur.
 
 ``` { .sql .ex-bad title="À éviter" }
 -- À éviter : jointure interne, NACK comptés comme déclarés, comparaison stricte
@@ -88,7 +108,7 @@ JOIN reported_trades r ON r.trade_id = s.trade_id
 WHERE s.notional <> r.notional OR s.counterparty_lei <> r.counterparty_lei;
 ```
 
-Ce `<>` a un second défaut : si l'un des deux LEI est `NULL`, la comparaison renvoie `NULL`, et la ligne disparaît du résultat alors que c'est un écart.
+Ce `<>` a un second défaut. Si l'un des deux LEI est `NULL` (vide), la comparaison ne répond ni vrai ni faux : elle répond `NULL`. Or `WHERE` ne garde que les lignes où la condition est vraie. Donc la ligne disparaît du résultat, alors que c'est bien un écart.
 
 #### 3. La réconciliation complète
 
@@ -96,7 +116,7 @@ Ce `<>` a un second défaut : si l'un des deux LEI est `NULL`, la comparaison re
 --8<-- "data-analyst/01-reconciliation/fr/reconciliation_2026_06_02.sql"
 ```
 
-Les filtres de date sont dans les deux CTE, avant la jointure : un `WHERE s.trade_date = ...` après la jointure ferait disparaître les lignes « en trop », dont `s.trade_date` est `NULL`.
+Les filtres de date sont dans les deux CTE (les sous-requêtes nommées en tête de la requête), donc appliqués avant la jointure. Pourquoi : une ligne « en trop » n'existe que côté déclarations, donc toutes ses colonnes côté source, dont `s.trade_date`, valent `NULL`. Un `WHERE s.trade_date = ...` placé après la jointure la rejetterait, et les lignes en trop disparaîtraient du résultat.
 
 ``` { .text .ex-illus title="Illustration · résultat" }
 status            trades
@@ -112,7 +132,7 @@ en trop                3
 | Statut | Ce que je fais ensuite |
 |---|---|
 | manquante (40) | je regarde la répartition par `product_code` et par système source : si les 40 viennent du même produit, c'est probablement du sourcing ; je vérifie aussi combien sont en `NACK` |
-| écart notionnel (52) | je calcule le rapport `reported_notional / source_notional` : un rapport constant (0,001) signe une erreur d'unité, des rapports variés une erreur de conversion de devise |
+| écart notionnel (52) | je calcule le rapport `reported_notional / source_notional`. S'il est le même partout (par exemple 0,001, soit 1 000 fois trop petit), c'est une erreur d'unité. S'il varie d'une ligne à l'autre, c'est plutôt une erreur de conversion de devise |
 | écart LEI (21) | je compare avec la fiche client : maison mère au lieu de la filiale, ou LEI expiré remplacé |
 | en trop (3) | je cherche si la transaction a été annulée dans `trade-store` sans message d'annulation au référentiel |
 
@@ -130,6 +150,23 @@ en trop                3
 **À relire** : [Réconcilier deux sources](../../knowledge/donnees-decision.md#reconcilier-deux-sources), [Trouver ce qui manque](../../knowledge/sql.md#trouver-ce-qui-manque-left-join-is-null), [NULL ne se compare pas avec =](../../knowledge/sql.md#null-ne-se-compare-pas-avec)
 
 ## Exercice 2. Garder la dernière version de chaque transaction et trouver les doublons
+
+### En clair
+
+**La situation.** Un contrat vit : il est conclu, parfois modifié, puis il se termine. La table garde une ligne par événement, donc plusieurs lignes par transaction. Je dois sortir l'état actuel de chaque transaction (sa dernière ligne), puis trouver les identifiants UTI que plusieurs transactions partagent à tort.
+
+**Les mots à connaître.**
+
+- **Version** : le numéro de la ligne dans l'histoire d'une transaction : 1 à la conclusion, 2 à la première modification, et ainsi de suite.
+- **NEWT, MODI, TERM** : les types d'événement : nouvelle transaction, modification, fin du contrat.
+- **UTI** : l'identifiant unique d'une transaction déclarée. Deux transactions différentes ne doivent jamais avoir le même.
+- **Fonction de fenêtre** : un calcul fait sur un groupe de lignes sans les fusionner. Par exemple, `ROW_NUMBER()` numérote les lignes de chaque transaction, de la plus récente (rang 1) à la plus ancienne.
+- **Encours** : les transactions encore vivantes aujourd'hui, donc pas terminées.
+
+!!! noob "As noob"
+    C'est une armoire de dossiers de location, chacun avec plusieurs avenants. Pour connaître le contrat en vigueur, je prends le dernier avenant de chaque dossier, pas « tous les avenants numéro 2 de l'armoire ». Et deux dossiers différents rangés sous la même référence, c'est une erreur de classement. **Je numérote dans chaque dossier, je garde le dernier, et je compte des dossiers, pas des feuilles.**
+
+**Ce que le recruteur regarde.** Que je numérote les versions transaction par transaction, que j'annonce le nombre de lignes attendu avant d'exécuter, et que je compte des transactions distinctes, pas des lignes.
 
 ### Énoncé
 
@@ -157,7 +194,7 @@ Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus
 
 #### 1. Ce qu'il ne faut pas faire
 
-À éviter : `MAX(version)` puis une jointure sur la version seule. Si deux transactions ont une version 2, la jointure mélange leurs lignes, et le résultat contient des doublons.
+À éviter : `MAX(version)` puis une jointure sur la version seule. La sous-requête renvoie des numéros de version sans dire à quelle transaction ils appartiennent. Donc la jointure garde toute ligne dont la version vaut l'un de ces numéros, quelle que soit sa transaction : les lignes se mélangent. Sur l'extrait, les maximums valent 2, 2 et 1 : chaque ligne en version 2 sort deux fois (des doublons), et la version 1 de T-1001, pourtant dépassée, sort aussi.
 
 ``` { .sql .ex-bad title="À éviter" }
 -- À éviter : la jointure sur la seule version mélange les transactions
@@ -186,7 +223,7 @@ uti            trades  trade_ids
 UTI-AAA-1002   2       T-1002, T-1003
 ```
 
-`COUNT(*)` aurait compté les versions de T-1001 comme des doublons : je compte les transactions distinctes, pas les lignes.
+`COUNT(*)` compte des lignes. T-1001 a deux lignes (ses deux versions) avec le même UTI, donc `COUNT(*)` aurait signalé un doublon à tort. Je compte les transactions distinctes (`COUNT(DISTINCT trade_id)`), pas les lignes.
 
 #### Ce qu'un analyste ajoute
 
@@ -202,6 +239,23 @@ UTI-AAA-1002   2       T-1002, T-1003
 **À relire** : [Fonctions de fenêtre](../../knowledge/sql.md#fonctions-de-fenetre), [Trouver des doublons](../../knowledge/sql.md#trouver-des-doublons), [COUNT(*) ou COUNT(colonne)](../../knowledge/sql.md#count-ou-countcolonne), [Les identifiants qui font tomber les rapports](../../knowledge/reporting-reglementaire.md#les-identifiants-qui-font-tomber-les-rapports)
 
 ## Exercice 3. Écrire un contrôle de qualité en Python
+
+### En clair
+
+**La situation.** Chaque jour, le référentiel rejette une vingtaine de déclarations mal remplies. On me donne le fichier du jour, et j'écris un script Python qui repère, avant l'envoi, chaque ligne qui enfreint une règle, avec le nom de la règle. J'écris aussi un test qui prouve que le script marche.
+
+**Les mots à connaître.**
+
+- **pandas** : la bibliothèque Python qui charge un tableau (un CSV, par exemple) et calcule sur des colonnes entières.
+- **Type explicite** (`dtype`) : je dis à pandas quel type a chaque colonne, pour qu'un identifiant comme `00123` reste du texte et garde ses zéros.
+- **NaN et NaT** : ce que pandas met dans une case vide ou illisible, `NaN` pour un nombre, `NaT` pour une date. Toute comparaison avec eux est fausse.
+- **Vectorisé** : une règle appliquée à toute une colonne d'un coup, au lieu d'une boucle ligne par ligne.
+- **Clé de contrôle MOD 97** : les deux derniers chiffres du LEI, calculés à partir des 18 premiers caractères. Une faute de frappe rend presque toujours la clé fausse, comme pour un IBAN.
+
+!!! noob "As noob"
+    C'est un correcteur qui relit des formulaires avec une liste de règles. S'il s'arrête à la première faute, l'auteur corrige et revient trois fois. S'il ne voit pas les cases vides, il laisse passer les pires formulaires. **Je note toutes les fautes de chaque ligne, et une case vide compte comme une faute.**
+
+**Ce que le recruteur regarde.** Que les valeurs vides soient attrapées, qu'une ligne puisse avoir plusieurs erreurs, que le LEI soit vérifié par sa clé et pas par sa longueur, et qu'un test le prouve.
 
 ### Énoncé
 
@@ -228,7 +282,11 @@ Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus
 
 #### 1. Ce qu'il ne faut pas faire
 
-À éviter : une boucle ligne par ligne avec des types devinés. Les identifiants perdent leurs zéros, une cellule vide devient `NaN` et échappe aux règles, et le script s'arrête à la première règle violée.
+À éviter : une boucle ligne par ligne, en laissant pandas deviner les types. Trois problèmes :
+
+- pandas lit un identifiant comme `00123` comme un nombre, donc il perd ses zéros ;
+- une cellule vide devient `NaN` et échappe aux règles ;
+- le script s'arrête à la première règle violée de chaque ligne.
 
 ``` { .python .ex-bad title="À éviter" }
 import pandas as pd
@@ -242,7 +300,7 @@ for _, row in df.iterrows():
         print(row["trade_id"], "notionnel négatif")
 ```
 
-Ici, un LEI vide devient `nan`, de longueur 3, donc signalé par chance ; mais un notionnel vide (`NaN < 0` est faux) et un notionnel à zéro passent tous les deux.
+Ici, un LEI vide devient le texte `nan`, de 3 caractères : il est donc signalé, mais par chance. Un notionnel vide passe, parce que `NaN < 0` est faux. Un notionnel à zéro passe aussi, parce que `0 < 0` est faux, alors que la règle exige un notionnel strictement positif.
 
 #### 2. Un contrôle par règle, vectorisé, testable
 
@@ -250,7 +308,7 @@ Ici, un LEI vide devient `nan`, de longueur 3, donc signalé par chance ; mais u
 --8<-- "data-analyst/03-quality-check/fr/checks.py"
 ```
 
-Chaque règle est écrite comme « la ligne est correcte si... », puis inversée avec `~`. C'est ce qui attrape les valeurs vides : `NaN > 0` est faux, donc `~(NaN > 0)` est vrai, et le notionnel vide est signalé. Une date illisible devient `NaT` grâce à `errors="coerce"`, et la comparaison est fausse, donc signalée aussi.
+Chaque règle est écrite comme « la ligne est correcte si... », puis inversée avec `~`, le « non » de pandas. C'est ce qui attrape les valeurs vides. Avec un notionnel vide : `NaN > 0` est faux, donc `~(NaN > 0)` est vrai, et la ligne est signalée. Même chose pour une date illisible : `errors="coerce"` la transforme en `NaT` au lieu de faire planter le script, toute comparaison avec `NaT` est fausse, donc la ligne est signalée aussi.
 
 #### 3. Le test qui prouve que le contrôle marche
 
@@ -273,6 +331,24 @@ Chaque règle est écrite comme « la ligne est correcte si... », puis inversé
 **À relire** : [Analyser et automatiser avec pandas](../../knowledge/donnees-decision.md#analyser-et-automatiser-avec-pandas), [Les identifiants qui font tomber les rapports](../../knowledge/reporting-reglementaire.md#les-identifiants-qui-font-tomber-les-rapports), [Tester la qualité des données](../../knowledge/donnees-decision.md#tester-la-qualite-des-donnees)
 
 ## Exercice 4. Enquêter sur un contrôle en échec
+
+### En clair
+
+**La situation.** Lundi matin, un contrôle qui compare le montant déclaré au montant réel passe au rouge : 3 412 écarts au lieu de quelques-uns. Je raconte à voix haute ce que je fais : mesurer la gravité, trouver où l'erreur se concentre, suivre une transaction pour trouver l'étape fautive, prouver la cause, puis organiser la correction.
+
+**Les mots à connaître.**
+
+- **Qualifier** : décrire l'anomalie en quelques faits (quoi, combien, depuis quand, déjà envoyé ou pas, est-ce que ça continue) pour juger sa gravité.
+- **Délimiter** : chercher sur quoi l'anomalie se concentre : un produit, une date, un système.
+- **Chaîne de traitement** : les étapes qu'une transaction traverse avant d'être déclarée : la base `trade-store`, l'enrichissement (ajout d'informations), le mapping (traduction au format du régulateur), puis le fichier envoyé.
+- **Table de mapping** : la table qui dit, pour chaque code produit, comment traduire ses champs, par exemple « ce montant est exprimé en milliers ».
+- **Rapport** (*ratio*) : le montant déclaré divisé par le montant source. Un rapport de 0,001 veut dire « 1 000 fois trop petit ».
+- **5 pourquoi** : je demande « pourquoi ? » à chaque réponse, jusqu'à une cause sur laquelle je peux agir.
+
+!!! noob "As noob"
+    C'est une fuite d'eau dans un immeuble. D'abord je mesure (combien d'eau, depuis quand, ça coule encore ?) et je préviens le syndic. Ensuite je regarde quels appartements sont mouillés, puis je remonte le tuyau jusqu'au raccord qui fuit. Je vérifie : si c'est ce raccord, tous les appartements sous lui sont mouillés, et aucun autre. **Mesurer et prévenir d'abord, chercher ensuite, et prouver la cause avant de réparer.**
+
+**Ce que le recruteur regarde.** L'ordre : prévenir avant de connaître la cause, délimiter avant de fouiller, et vérifier la cause par une prédiction chiffrée.
 
 ### Énoncé
 
@@ -314,7 +390,12 @@ IRS-K         0.001000   3 409
 FXF-STD       0.998700       3
 ```
 
-Deux constats : les écarts sont presque tous sur un seul code produit, avec un rapport constant de 1/1 000 (une erreur d'unité, pas de calcul) ; les 3 lignes `FXF-STD` ont une autre signature (un arrondi de change), je les traite à part. Ici, la jointure interne est volontaire : je cherche des écarts entre lignes présentes des deux côtés, les manquantes sont l'affaire d'un autre contrôle.
+Deux constats :
+
+- Presque tous les écarts sont sur un seul code produit, `IRS-K`, avec un rapport constant de 1/1 000. Une erreur de calcul donnerait des rapports variés ; un rapport identique partout signe une erreur d'unité.
+- Les 3 lignes `FXF-STD` ont une autre signature : un rapport proche de 1, typique d'un arrondi de change. Je les traite à part.
+
+Ici, la jointure interne est volontaire : je cherche des écarts entre lignes présentes des deux côtés. Les transactions manquantes sont l'affaire d'un autre contrôle.
 
 #### 3. Suivre une ligne (20 minutes)
 
@@ -363,6 +444,24 @@ facteur    le contrôle était rouge depuis 5 jours et personne ne l'a lu : il n
 **À relire** : [Enquêter sur une anomalie](../../knowledge/donnees-decision.md#enqueter-sur-une-anomalie-la-cause-racine), [Évaluer l'impact d'une anomalie](../../knowledge/reporting-reglementaire.md#evaluer-limpact-dune-anomalie), [Rejets, corrections et déclarations tardives](../../knowledge/reporting-reglementaire.md#rejets-corrections-et-declarations-tardives)
 
 ## Exercice 5. Rédiger l'expression de besoin d'une remédiation
+
+### En clair
+
+**La situation.** J'ai trouvé la cause à l'exercice 4. L'équipe informatique doit maintenant corriger, mais elle a dix autres demandes en attente. J'écris la demande de correction pour qu'elle comprenne vite le problème, son urgence, et comment vérifier que c'est réparé.
+
+**Les mots à connaître.**
+
+- **Expression de besoin** : le document où je décris le problème et le résultat attendu, sans imposer la solution technique.
+- **Remédiation** : la correction d'une anomalie, à la source et sur les données déjà envoyées.
+- **Critères d'acceptation** : des phrases vérifiables qui disent quand la correction est réussie, par exemple « un swap de 25 000 000 EUR est déclaré 25000000 ».
+- **Non-régression** : la preuve que la correction ne casse rien d'autre.
+- **Hors périmètre** : ce que la demande ne couvre pas, écrit noir sur blanc pour éviter les malentendus.
+- **Recette** : la vérification, par l'équipe métier, que la correction fait bien ce qui était demandé.
+
+!!! noob "As noob"
+    C'est signaler une fuite au syndic. « Ça fuit, réparez vite » finit en bas de la pile. « Fuite au 3e depuis le 2 juin, 50 litres par jour, voici la photo ; je veux un plafond sec, et un détecteur qui prévienne la prochaine fois » se traite tout de suite. **Un problème prouvé, un résultat attendu et un coût du retard, pas une solution imposée.**
+
+**Ce que le recruteur regarde.** Le besoin écrit comme un résultat, la preuve de la cause, des critères d'acceptation testables et une échéance justifiée.
 
 ### Énoncé
 
@@ -447,6 +546,23 @@ Point 2 avant le 30 juin.
 
 ## Exercice 6. Concevoir et recetter un nouveau contrôle
 
+### En clair
+
+**La situation.** Après l'anomalie de l'exercice 4, mon responsable veut un contrôle qui l'aurait vue dès le premier jour, sans inonder l'équipe de fausses alertes. Je décris ce contrôle, j'écris sa requête, je dis comment je le teste et à quelle condition je l'active.
+
+**Les mots à connaître.**
+
+- **Contrôle** : une vérification automatique qui tourne chaque jour et signale les lignes qui ne respectent pas une règle.
+- **Tolérance** : l'écart accepté sans alerte, ici un centime.
+- **Faux positif** : une alerte sur une ligne qui est en fait juste.
+- **Valeur limite** : un cas juste à la frontière de la règle, comme un écart d'un centime pile, puis de deux centimes.
+- **Exécution à blanc** : le contrôle tourne sur les vraies données sans alerter ni bloquer, pour voir ce qu'il aurait fait.
+
+!!! noob "As noob"
+    C'est un détecteur de fumée. Trop sensible, il sonne à chaque toast et tout le monde finit par l'ignorer ; pas assez, il rate le feu. Je le teste avec de la vraie fumée et avec un toast, puis je le laisse quelques jours en mode silencieux pour compter ses fausses alarmes, avant de le brancher pour de bon. **Je prouve qu'il voit le vrai problème et qu'il se tait le reste du temps, avant de l'activer.**
+
+**Ce que le recruteur regarde.** La fiche avant la requête, des cas de test aux limites de la tolérance, et un critère d'activation écrit avant la période à blanc.
+
 ### Énoncé
 
 Après l'exercice 4, le responsable demande un nouveau contrôle qui aurait détecté l'anomalie le premier jour, sans noyer l'équipe d'alertes. Je dois le concevoir (fiche), dire comment je le recette, et comment je décide de l'activer.
@@ -521,6 +637,23 @@ La colonne `ratio` est dans la sortie parce qu'elle oriente tout de suite l'enqu
 
 ## Exercice 7. Prioriser un stock d'anomalies et suivre le plan d'action
 
+### En clair
+
+**La situation.** J'arrive dans une équipe qui a 8 anomalies ouvertes, et un comité doit décider vendredi ce que l'informatique corrige ce mois-ci. Je les classe en trois niveaux de priorité, je prépare la page du comité avec un plan d'action, et je dis comment je suis ce plan jusqu'au bout.
+
+**Les mots à connaître.**
+
+- **MiFIR, SFTR, MMSR** : d'autres déclarations réglementaires : MiFIR pour les transactions sur instruments financiers, SFTR pour les prêts de titres et les pensions, MMSR pour les opérations du marché monétaire.
+- **Stock d'anomalies** : toutes les anomalies connues et pas encore corrigées.
+- **Les six questions de qualification** : quoi, combien, depuis quand, déjà envoyé, est-ce que ça continue, quel champ (comme à l'exercice 4).
+- **Comité** : la réunion où l'IT, le middle office et la conformité décident ensemble quoi corriger et qui s'en charge.
+- **Plan d'action** : une ligne par action, avec un propriétaire, une date et une condition de clôture.
+
+!!! noob "As noob"
+    C'est le tri aux urgences. On ne soigne pas d'abord la salle la plus pleine, mais le patient le plus grave : une fracture ouverte passe avant vingt petites coupures. **Je classe par gravité et par risque que ça s'aggrave, pas par nombre de lignes.**
+
+**Ce que le recruteur regarde.** Que je ne classe pas au volume, que chaque action ait un propriétaire et une date, et que je ne clôture qu'après avoir vu l'effet.
+
 ### Énoncé
 
 J'arrive dans l'équipe. Le stock contient 8 anomalies ouvertes, et le comité mensuel avec l'IT, le middle office et la conformité a lieu vendredi. Nous sommes le lundi 8 juin 2026, le comité se tient le vendredi 12 juin.
@@ -569,7 +702,10 @@ priorité 3, planifié
   A-4  libellé tronqué : champ facultatif, impact faible
 ```
 
-Le volume ne décide pas : A-1 (8 000 lignes par jour) passe après A-2 (12 lignes), parce qu'une transaction absente est une obligation manquée, et après A-5 (140 lignes), parce qu'un sens inversé fausse la lecture du risque.
+Le volume ne décide pas. A-1 touche 8 000 lignes par jour, et pourtant elle passe après :
+
+- A-2 (12 lignes), parce qu'une transaction absente est une obligation manquée : le régulateur ne la voit pas du tout ;
+- A-5 (140 lignes), parce qu'un sens inversé fausse la lecture du risque : le régulateur croit que la banque achète quand elle vend.
 
 #### 2. Ce que je présente au comité
 

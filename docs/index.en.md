@@ -431,7 +431,7 @@ For each role, the questions asked with an answer outline and links to the Knowl
 
     Architecture decisions, influence without authority, quality across several teams, incidents, measuring engineering, coaching.
 
-    *:material-calendar-check: Updated on 2026-11-26*
+    *:material-calendar-check: Updated on 2026-12-01*
 
     [:octicons-arrow-right-24: Questions](entretiens/staff-engineer/questions.md) · [:octicons-arrow-right-24: Exercises](entretiens/staff-engineer/exercices.md)
 
@@ -441,7 +441,7 @@ For each role, the questions asked with an answer outline and links to the Knowl
 
     Platform as a product, measuring productivity, inner and outer loops, golden paths, portal, migrations, AI coding assistants.
 
-    *:material-calendar-check: Updated on 2026-11-26*
+    *:material-calendar-check: Updated on 2026-12-01*
 
     [:octicons-arrow-right-24: Questions](entretiens/devx-engineer/questions.md) · [:octicons-arrow-right-24: Exercises](entretiens/devx-engineer/exercices.md)
 
@@ -451,7 +451,7 @@ For each role, the questions asked with an answer outline and links to the Knowl
 
     Risk-based strategy, test design, exploratory testing, automation, API, contract and performance, CI, accessibility, go/no-go.
 
-    *:material-calendar-check: Updated on 2026-11-27*
+    *:material-calendar-check: Updated on 2026-12-01*
 
     [:octicons-arrow-right-24: Questions](entretiens/qa-engineer/questions.md) · [:octicons-arrow-right-24: Exercises](entretiens/qa-engineer/exercices.md)
 
@@ -461,7 +461,7 @@ For each role, the questions asked with an answer outline and links to the Knowl
 
     Readable code, tests, refactoring, review and Git, APIs and databases, concurrency and caching, security and production, system design.
 
-    *:material-calendar-check: Updated on 2026-11-27*
+    *:material-calendar-check: Updated on 2026-12-01*
 
     [:octicons-arrow-right-24: Questions](entretiens/software-engineer/questions.md) · [:octicons-arrow-right-24: Exercises](entretiens/software-engineer/exercices.md)
 
@@ -471,7 +471,7 @@ For each role, the questions asked with an answer outline and links to the Knowl
 
     Quality attributes, styles and decomposition, distributed systems, integration, reliability, security, costs, modernization, ADRs and C4.
 
-    *:material-calendar-check: Updated on 2026-11-26*
+    *:material-calendar-check: Updated on 2026-12-01*
 
     [:octicons-arrow-right-24: Questions](entretiens/software-architect/questions.md) · [:octicons-arrow-right-24: Exercises](entretiens/software-architect/exercices.md)
 
@@ -491,7 +491,7 @@ For each role, the questions asked with an answer outline and links to the Knowl
 
     Product sense, discovery, prioritization and roadmap, metrics and A/B tests, execution with engineering, strategy and estimation, stakeholders.
 
-    *:material-calendar-check: Updated on 2026-11-26*
+    *:material-calendar-check: Updated on 2026-12-01*
 
     [:octicons-arrow-right-24: Questions](entretiens/product-manager/questions.md) · [:octicons-arrow-right-24: Exercises](entretiens/product-manager/exercices.md)
 
@@ -501,7 +501,7 @@ For each role, the questions asked with an answer outline and links to the Knowl
 
     Reconciliation SQL, data quality dimensions, designing checks, investigating data issues and root cause, regulatory reporting, pandas, business requirements and UAT, stakeholders.
 
-    *:material-calendar-check: Updated on 2026-11-26*
+    *:material-calendar-check: Updated on 2026-12-01*
 
     [:octicons-arrow-right-24: Questions](entretiens/data-analyst/questions.md) · [:octicons-arrow-right-24: Exercises](entretiens/data-analyst/exercices.md)
 
@@ -511,7 +511,7 @@ For each role, the questions asked with an answer outline and links to the Knowl
 
     LLMs, context and prompts, RAG and how to evaluate it, agents, MCP, hooks and permissions, evals and pass^k, prompt injection, LLM gateway, cost, AI Act.
 
-    *:material-calendar-check: Updated on 2026-11-27*
+    *:material-calendar-check: Updated on 2026-12-01*
 
     [:octicons-arrow-right-24: Questions](entretiens/ai-engineer/questions.md) · [:octicons-arrow-right-24: Exercises](entretiens/ai-engineer/exercices.md)
 

@@ -9,6 +9,8 @@
 
 Exercices pratiques avec corrigés détaillés. Cette page complète la page [les questions](questions.md). Il n'existe pas de réponse unique : ce sont des **réponses de référence concrètes**, avec le code, les tests, les contrats d'API, le découpage et la formulation orale.
 
+Chaque exercice commence par une partie **En clair** : la situation racontée simplement, les mots à connaître avant de lire l'énoncé, une image de la vie courante, et ce que le recruteur cherche vraiment. Si je découvre le sujet, je lis cette partie d'abord.
+
 Le poste visé est celui d'un développeur qui écrit, teste, relit et met en production son propre code, au sein d'une équipe. Les exercices sont donc surtout pratiques : refactoring, tests, base de données, API, concurrence, revue de code et découpage du travail.
 
 ## Comment utiliser cette page
@@ -25,6 +27,23 @@ En entretien en direct (live coding, pair programming, exercice au tableau), le 
 Les exemples de code sont volontairement petits pour être réalisables en entretien. Quand le même code est montré en plusieurs langages, des onglets `PHP`, `Python` et `Java` permettent de choisir le mien : le choix est gardé d'un exercice à l'autre et sur tout le site. Les autres exercices sont en Python, facile à transposer.
 
 ## Exercice 1. Refactorer une fonction longue sans changer son comportement
+
+### En clair
+
+**La situation.** Une fonction calcule le prix total d'une commande. Elle marche, mais elle est si confuse que personne n'ose la modifier. Je dois la rendre lisible sans changer un seul résultat, et prouver que je n'ai rien cassé.
+
+**Les mots à connaître.**
+
+- **Refactorer** : changer la forme du code sans changer ce qu'il fait. Même entrée, même résultat.
+- **Test de caractérisation** : un test qui enregistre ce que le code renvoie aujourd'hui, même si c'est discutable, pour remarquer le moindre changement.
+- **Nombre magique** : un nombre écrit tel quel dans le code, sans nom, comme `1.2` à la place de `VAT_RATE`.
+- **Clause de garde** : un `if` en haut de la fonction qui sort tout de suite dans un cas particulier (commande absente, liste vide), pour ne pas emboîter les `if`.
+- **Nombre flottant** : un nombre à virgule que l'ordinateur stocke de façon approchée : `0.1 + 0.2` donne `0.30000000000000004`.
+
+!!! noob "As noob"
+    C'est ranger un atelier encombré sans changer ce qu'il fabrique. Avant de déplacer quoi que ce soit, je photographie chaque objet fabriqué aujourd'hui (les tests). Après chaque petit rangement, je refabrique les objets et je les compare aux photos. **Je fige d'abord ce que fait le code, puis je change sa forme par petits pas, en vérifiant à chaque pas.**
+
+**Ce que le recruteur regarde.** Que j'écrive les tests avant de toucher au code, que j'avance par petits pas, et que je refuse de glisser un changement de comportement (comme le passage aux centimes) dans le nettoyage.
 
 ### Énoncé
 
@@ -240,7 +259,7 @@ Ordre des transformations, avec les tests lancés après chacune : renommer, rem
     }
     ```
 
-`InvalidArgumentException`, `ValueError` et `IllegalArgumentException` héritent toutes de l'exception générique d'origine : un appelant qui attrapait `Exception` continue de fonctionner. Les tests de caractérisation, adaptés au nouveau nom, restent verts.
+Les nouvelles exceptions (`InvalidArgumentException` en PHP, `ValueError` en Python, `IllegalArgumentException` en Java) sont plus précises, mais elles héritent toutes de l'exception générique d'origine. Donc un appelant qui attrapait `Exception` les attrape toujours, et continue de fonctionner. Les tests de caractérisation, adaptés au nouveau nom de la fonction, restent verts.
 
 #### Étape 3 : prouver l'équivalence plus largement
 
@@ -267,6 +286,23 @@ Une fois le refactoring fusionné, je supprime `calc` et ce test.
 **À relire** : [Refactoring en petits pas](../../knowledge/principes-conception.md#refactoring-en-petits-pas), [Clauses de garde](../../knowledge/principes-conception.md#clauses-de-garde), [Tests de caractérisation et golden master](../../knowledge/conception-tests.md#tests-de-caracterisation-et-golden-master), [Pas de valeur magique](../../knowledge/qualite.md#pas-de-valeur-magique), [L'argent en centimes entiers](../../knowledge/qualite.md#largent-en-centimes-entiers), [Nommer selon l'intention](../../knowledge/principes-conception.md#nommer-selon-lintention).
 
 ## Exercice 2. Corriger un bug à partir d'un test qui échoue
+
+### En clair
+
+**La situation.** Une fonction partage une addition entre amis. Pour 10 € entre trois personnes, la somme des parts fait 9,99 € : un centime disparaît. Un collègue a écrit le test qui le montre. Je corrige la fonction et j'ajoute les tests qui manquaient.
+
+**Les mots à connaître.**
+
+- **Division entière** (`//` en Python) : une division qui garde seulement la partie entière : `1000 // 3` donne `333`, et le reste est jeté.
+- **Reste** : ce qui reste après la division entière. `divmod(1000, 3)` donne les deux d'un coup : `(333, 1)`.
+- **Centimes entiers** : stocker 10 € comme `1000`, pour éviter les erreurs d'arrondi des nombres à virgule.
+- **Invariant** : une règle toujours vraie, quelles que soient les entrées. Ici : la somme des parts est égale au total.
+- **Test par propriété** : un test qui génère des centaines d'entrées (avec Hypothesis) et vérifie l'invariant sur chacune.
+
+!!! noob "As noob"
+    Trois amis se partagent 1 000 pièces d'un centime. Si chacun en prend 333, une pièce reste sur la table. Il faut décider qui la prend, et vérifier qu'aucune pièce ne se perd, quel que soit le montant. **Le total partagé doit toujours retomber exactement sur le total de départ.**
+
+**Ce que le recruteur regarde.** Que je lise l'échec avant de coder, que je pose la question métier (qui paie le centime en plus), et que je teste la règle générale, pas seulement l'exemple du collègue.
 
 ### Énoncé
 
@@ -347,6 +383,23 @@ Un test par propriété vérifie la règle sur des centaines d'entrées génér�
 
 ## Exercice 3. Écrire une fonction pure en TDD
 
+### En clair
+
+**La situation.** Une bibliothèque veut calculer les pénalités de retard : 50 centimes par jour, plafonnées à 10 €, et rien pour les abonnés premium. J'écris la fonction en TDD, c'est-à-dire chaque test avant le code qui le fait passer, et je montre chaque étape.
+
+**Les mots à connaître.**
+
+- **TDD** (développement piloté par les tests) : j'écris un test qui échoue, puis le code minimal qui le fait passer, puis je nettoie. Et je recommence.
+- **Rouge, vert, nettoyage** : les trois temps d'un cycle. Le test échoue (rouge), il passe (vert), puis j'améliore le code sans casser les tests.
+- **Fonction pure** : une fonction dont le résultat dépend seulement de ses paramètres. Elle ne lit ni l'horloge ni la base, donc le même appel donne toujours le même résultat.
+- **Valeur limite** : la valeur pile au bord d'une règle, comme 20 jours, qui donnent exactement le plafond de 10 €. C'est là qu'un `<` à la place de `<=` se cache.
+- **Test paramétré** : un seul test qui tourne sur une liste de cas, chacun avec ses entrées et son résultat attendu.
+
+!!! noob "As noob"
+    C'est monter un meuble en vérifiant chaque étape avant de passer à la suivante. Je ne visse pas tout pour regarder ensuite si ça tient : je vérifie après chaque vis. **Un petit test, un petit bout de code, et je recommence, du cas le plus simple au plus riche.**
+
+**Ce que le recruteur regarde.** Que j'écrive vraiment le test avant le code, par petits cycles, que je teste la valeur pile au plafond, et que la fonction reste pure.
+
 ### Énoncé
 
 Une bibliothèque municipale veut calculer les pénalités de retard :
@@ -379,7 +432,16 @@ Le <span class="term" data-term="tdd">TDD</span> commence par une liste de scén
 
 #### 2. Faire passer les tests un par un
 
-Tour 1 : le test « 0 jour » échoue (la fonction n'existe pas), j'écris `return 0`. Tour 2 : le test « 1 jour » échoue, j'écris `return days_late * 50`, le test « 0 jour » reste vert. Tours 3 et 4 passent sans changement. Tour 5 échoue : j'ajoute le plafond. Tour 6 échoue (une valeur négative) : j'ajoute `max(0, ...)`. Tour 7 échoue : j'ajoute la règle premium. À chaque vert, je regarde si le code mérite un nettoyage, par exemple nommer les constantes.
+Chaque tour suit le même rythme : un test qui échoue, puis le code minimal qui le fait passer.
+
+- **Tour 1** : le test « 0 jour » échoue, parce que la fonction n'existe pas encore. J'écris `return 0`.
+- **Tour 2** : le test « 1 jour » échoue. J'écris `return days_late * 50`, et le test « 0 jour » reste vert.
+- **Tours 3 et 4** : les tests « 3 jours » et « 20 jours » passent sans rien changer.
+- **Tour 5** : le test « 30 jours » échoue, parce que la pénalité dépasse 10 €. J'ajoute le plafond.
+- **Tour 6** : le test « rendu en avance » échoue, parce que des jours négatifs donnent une pénalité négative. J'ajoute `max(0, ...)`.
+- **Tour 7** : le test « abonné premium » échoue. J'ajoute la règle premium.
+
+Chaque fois que tout est vert, je regarde si le code mérite un nettoyage, par exemple nommer les constantes.
 
 #### 3. Résultat : le code et ses tests
 
@@ -514,6 +576,24 @@ Tour 1 : le test « 0 jour » échoue (la fonction n'existe pas), j'écris `retu
 
 ## Exercice 4. Corriger une requête N+1
 
+### En clair
+
+**La situation.** Une page d'administration affiche 50 commandes et met 3 secondes à s'ouvrir. Le code demande à la base le nom du client et le nombre d'articles commande par commande, dans une boucle. Je trouve le problème, je le corrige, et j'écris un test qui l'empêche de revenir.
+
+**Les mots à connaître.**
+
+- **Requête** : une question envoyée à la base de données, en SQL.
+- **Aller-retour** : le trajet d'une requête jusqu'à la base, puis de la réponse jusqu'au programme. Chacun coûte quelques millisecondes, même pour une requête simple.
+- **Problème N+1** : 1 requête pour la liste, puis 1 requête de plus pour chacune des N lignes. Pour 50 commandes, 51 requêtes au lieu d'une.
+- **Jointure** (`JOIN`) : une requête qui assemble deux tables d'un coup, par exemple chaque commande avec le nom de son client.
+- **Index** : une table des matières que la base tient à jour sur une colonne, pour trouver des lignes sans tout parcourir.
+- **Plan d'exécution** : la façon dont la base prévoit de lire les données, affichée par `EXPLAIN`.
+
+!!! noob "As noob"
+    C'est faire les courses pour 50 recettes en retournant au magasin pour chaque ingrédient, au lieu d'y aller une fois avec une liste. Chaque trajet est court, mais 101 trajets prennent du temps. **Je regroupe les demandes pour que le nombre de trajets ne dépende plus du nombre de lignes.**
+
+**Ce que le recruteur regarde.** Que je repère la requête dans la boucle, que je chiffre le nombre de requêtes, et que je protège la correction par un test qui compte les requêtes.
+
 ### Énoncé
 
 La page d'administration des commandes met 3 secondes à s'afficher. Le recruteur me montre la fonction qui prépare les données et me demande de trouver le problème, de le corriger et de l'empêcher de revenir.
@@ -561,7 +641,13 @@ Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus
 
 #### 1. Nommer le problème et le chiffrer
 
-Pour 50 commandes : 1 requête pour la liste, 50 pour les clients, 50 pour le nombre d'articles, soit 101 <span class="term" data-term="round-trip">allers-retours</span> avec la base. C'est un double <span class="term" data-term="n-plus-one">problème N+1</span>. Chaque requête est rapide, mais leur nombre grandit avec la taille de la page, et chaque aller-retour réseau coûte quelques millisecondes.
+Je compte les requêtes pour une page de 50 commandes :
+
+- 1 requête pour la liste des commandes ;
+- 50 requêtes pour le nom du client, une par commande ;
+- 50 requêtes pour le nombre d'articles, une par commande.
+
+Soit 101 <span class="term" data-term="round-trip">allers-retours</span> avec la base. C'est un double <span class="term" data-term="n-plus-one">problème N+1</span> : 1 requête pour la liste, puis N requêtes de plus, une par ligne, et ici deux fois. Chaque requête est rapide, mais chaque aller-retour réseau coûte quelques millisecondes, et leur nombre grandit avec la taille de la page. Donc plus la page est grande, plus elle est lente.
 
 Première chose à faire en entretien : le dire, puis proposer de le mesurer (logs SQL, ou un compteur de requêtes dans un test).
 
@@ -573,9 +659,9 @@ Première chose à faire en entretien : le dire, puis proposer de le mesurer (lo
 
 Points à expliquer :
 
-- La page de 50 commandes est choisie **d'abord** (`WITH page`), puis je joins : je ne compte les articles que de ces 50 commandes, pas de toute la table.
+- Je choisis **d'abord** les 50 commandes de la page (`WITH page`), puis je fais la jointure. Donc je ne compte que les articles de ces 50 commandes, pas ceux de toute la table.
 - `LEFT JOIN` et `COUNT(i.id)` : une commande sans article affiche 0 au lieu de disparaître.
-- Un index sur `order_items(order_id)` est indispensable, sinon chaque comptage parcourt la table. Je le vérifie avec le <span class="term" data-term="execution-plan">plan d'exécution</span>.
+- Un index sur `order_items(order_id)` est indispensable. Sans lui, chaque comptage parcourt toute la table pour trouver les articles d'une commande. Je vérifie qu'il est utilisé avec le <span class="term" data-term="execution-plan">plan d'exécution</span>.
 
 #### 3. Option B : deux ou trois requêtes groupées
 
@@ -610,6 +696,24 @@ Le test échoue avec l'ancienne version (11 puis 101 requêtes) et reste vert ta
 **À relire** : [Le problème N+1](../../knowledge/sql.md#le-probleme-n1), [Chargement paresseux ou anticipé](../../knowledge/sql.md#chargement-paresseux-ou-anticipe), [EXPLAIN](../../knowledge/sql.md#explain), [Quand un index aide](../../knowledge/sql.md#quand-un-index-aide), [Sous-requête et CTE](../../knowledge/sql.md#sous-requete-et-cte-with).
 
 ## Exercice 5. Concevoir un petit endpoint REST avec erreurs et pagination
+
+### En clair
+
+**La situation.** L'application mobile doit afficher l'historique des commandes d'un client, du plus récent au plus ancien, et certains clients en ont des dizaines de milliers. Je décris d'abord ce que l'application envoie et ce qu'elle reçoit (le contrat), puis j'écris le code.
+
+**Les mots à connaître.**
+
+- **Endpoint** : une adresse de l'API qui répond à une demande précise, comme `GET /customers/42/orders`.
+- **Contrat d'API** : la description de ce qui est envoyé et de ce qui revient, codes d'erreur compris, sur laquelle l'équipe mobile et moi nous mettons d'accord.
+- **Pagination par curseur** : au lieu de « page 37 », la réponse donne un marqueur, le curseur, qui veut dire « reprendre après cette commande-là ». L'application le renvoie pour avoir la suite.
+- **Code HTTP** : le nombre qui résume la réponse : `200` tout va bien, `404` introuvable, `422` demande mal remplie.
+- **Problem Details** : un format standard pour décrire une erreur en JSON, le même dans toute l'API.
+- **Index composite** : un index sur plusieurs colonnes à la fois, ici le client, la date et l'identifiant, dans l'ordre où la requête les lit.
+
+!!! noob "As noob"
+    Le curseur est un marque-page. Avec « page 37 », si dix commandes arrivent pendant que je lis, tout se décale et je revois des lignes déjà lues. Avec un marque-page posé sur la dernière commande lue, je reprends exactement après elle. Limite de l'image : je ne peux pas sauter directement à la page 37, ce qui convient ici, car le mobile fait seulement « charger plus ». **Je reprends après la dernière ligne vue, pas à un numéro de page.**
+
+**Ce que le recruteur regarde.** Que je pense à l'autorisation (un client ne voit que ses commandes), à des erreurs claires, et à une pagination qui reste juste et rapide sur un gros historique.
 
 ### Énoncé
 
@@ -651,7 +755,7 @@ Authorization: Bearer <token>
 
 Choix à justifier :
 
-- **Pagination par curseur**, triée par `(created_at, id)` : stable même si de nouvelles commandes arrivent pendant que l'utilisateur fait défiler, et rapide même loin dans l'historique.
+- **Pagination par curseur**, triée par `(created_at, id)` (l'`id` départage deux commandes créées au même instant). Deux gains. Si de nouvelles commandes arrivent pendant que l'utilisateur fait défiler, la suite ne se décale pas, donc il ne voit ni doublon ni trou. Et la base saute directement après le curseur grâce à l'index, donc c'est aussi rapide loin dans l'historique qu'au début.
 - **Limite maximale côté serveur** (200), même si le client demande plus.
 - **Erreurs au format <span class="term" data-term="problem-details">Problem Details</span>** (RFC 9457, 2023) pour toute l'API.
 
@@ -661,7 +765,7 @@ Choix à justifier :
 --8<-- "software-engineer/05-orders-endpoint/fr/orders_page.sql"
 ```
 
-Avec un <span class="term" data-term="composite-index">index composite</span> sur `(customer_id, created_at DESC, id DESC)`. Je demande `limit + 1` lignes : s'il en revient une de plus, il existe une page suivante, sans requête `COUNT` supplémentaire.
+La requête s'appuie sur un <span class="term" data-term="composite-index">index composite</span> sur `(customer_id, created_at DESC, id DESC)`. Cet index range déjà les commandes de chaque client dans l'ordre d'affichage, donc la base les lit dans l'ordre, sans les trier. Pour savoir s'il existe une page suivante, je demande `limit + 1` lignes : s'il en revient une de plus que la limite, il y a une suite. Pas besoin d'une requête `COUNT` en plus.
 
 #### 4. Le code (exemple avec FastAPI)
 
@@ -669,7 +773,11 @@ Avec un <span class="term" data-term="composite-index">index composite</span> su
 --8<-- "software-engineer/05-orders-endpoint/fr/app.py"
 ```
 
-`current_customer_id` lit l'identité dans le jeton déjà vérifié par l'authentification. `decode_cursor` vérifie aussi la date avec `datetime.fromisoformat` : un curseur bien formé mais dont la date est illisible donne un `400`, alors que sans cette vérification PostgreSQL refuserait la date et l'API répondrait `500`. Les erreurs de validation propres à FastAPI (`limit=500`) ont leur propre format par défaut : en production, j'ajouterais un gestionnaire pour les convertir aussi en Problem Details.
+Trois détails de ce code :
+
+- `current_customer_id` lit l'identité dans le jeton, déjà vérifié par l'authentification.
+- `decode_cursor` vérifie aussi la date avec `datetime.fromisoformat`. Pourquoi ? Un curseur peut être bien formé mais contenir une date illisible. Sans cette vérification, la date arriverait jusqu'à PostgreSQL, qui la refuserait, et l'API répondrait `500` (erreur du serveur) au lieu de `400` (demande invalide).
+- Les erreurs de validation propres à FastAPI (`limit=500`) ont leur propre format par défaut. En production, j'ajouterais un gestionnaire pour les convertir aussi en Problem Details.
 
 #### 5. Tests à prévoir
 
@@ -694,6 +802,24 @@ Avec un <span class="term" data-term="composite-index">index composite</span> su
 **À relire** : [Pagination](../../knowledge/api-rest-async.md#pagination), [Format d'erreur](../../knowledge/api-rest-async.md#format-derreur), [Les codes de réponse](../../knowledge/api-rest-async.md#les-codes-de-reponse), [OpenAPI](../../knowledge/api-rest-async.md#openapi), [API first](../../knowledge/api-rest-async.md#api-first), [Tester une API REST](../../knowledge/api-rest-async.md#tester-une-api-rest), [Les failles les plus courantes des API](../../knowledge/securite.md#les-failles-les-plus-courantes-des-api), [Index composite : l'ordre des colonnes et l'index couvrant](../../knowledge/sql.md#index-composite-lordre-des-colonnes-et-lindex-couvrant).
 
 ## Exercice 6. Coder un cache LRU
+
+### En clair
+
+**La situation.** Je code un cache : une petite mémoire qui garde un nombre limité de valeurs pour ne pas les recalculer. Quand il est plein, il jette celle qui n'a pas servi depuis le plus longtemps. Lire et écrire doivent prendre le même temps, quelle que soit la taille du cache.
+
+**Les mots à connaître.**
+
+- **Cache** : une copie, gardée sous la main, de données coûteuses à obtenir.
+- **LRU** (Least Recently Used, la moins récemment utilisée) : la règle qui choisit quoi jeter : la valeur lue ou écrite il y a le plus longtemps.
+- **Éviction** : le fait de retirer une valeur du cache pour faire de la place.
+- **O(1), temps constant** : l'opération prend le même temps avec 10 éléments ou avec un million.
+- **Table de hachage** : une structure qui retrouve une valeur directement par sa clé, comme un `dict` en Python.
+- **Liste doublement chaînée** : une liste où chaque élément connaît son voisin d'avant et son voisin d'après. Je peux donc en retirer un ou le déplacer sans parcourir la liste.
+
+!!! noob "As noob"
+    C'est une étagère de trois places pour mes livres du moment. Quand je relis un livre, je le remets tout à droite. Quand j'en ajoute un quatrième, je retire celui de gauche, le moins récemment lu. Un plan au mur me dit où est chaque livre, sans chercher. **Le plan trouve vite, l'ordre de l'étagère dit quoi jeter.**
+
+**Ce que le recruteur regarde.** Que je trouve les deux structures et pourquoi il faut les deux, que je dise clairement si j'utilise celle du langage, et que je teste le scénario d'éviction.
 
 ### Énoncé
 
@@ -893,6 +1019,24 @@ Autres cas à tester : mise à jour d'une clé existante (pas d'éviction, nouve
 
 ## Exercice 7. Déboguer un double paiement
 
+### En clair
+
+**La situation.** Des clients sont débités deux fois pour la même commande. Deux demandes de paiement arrivent presque en même temps (un double clic, ou l'application qui renvoie la demande), et le code laisse passer les deux. Je trouve comment, je corrige, et je le prouve par un test.
+
+**Les mots à connaître.**
+
+- **Race condition** (situation de concurrence) : un bug qui n'apparaît que quand deux traitements tournent en même temps et se marchent dessus.
+- **Vérifier puis agir** : lire un état (« pas encore payé »), puis agir dessus (débiter). Entre les deux, une autre requête peut lire la même chose.
+- **Opération atomique** : une opération que la base fait d'un seul bloc : personne ne peut s'intercaler au milieu.
+- **Transaction** et **verrou** : la transaction regroupe des écritures en base ; le verrou empêche une autre transaction de modifier la même ligne tant que la première n'a pas fini.
+- **Clé d'idempotence** : un identifiant unique envoyé avec le paiement. Si la même clé revient, le prestataire comprend que c'est la même demande et ne débite pas une seconde fois.
+- **Réconciliation** : une tâche qui compare plus tard mon état et celui du prestataire, pour régler les cas restés incertains.
+
+!!! noob "As noob"
+    Deux caissiers regardent en même temps le même ticket marqué « non payé », et chacun encaisse le client. La correction : le premier tamponne « en cours » sur le ticket d'un geste que personne ne peut interrompre, et le second voit le tampon et s'arrête. **Une seule requête peut faire passer la commande de « en attente » à « en cours », et c'est la base qui le garantit.**
+
+**Ce que le recruteur regarde.** Que je reconstitue le scénario temps par temps, que je corrige dans la base et pas seulement dans l'interface, et que je pense aux pannes au milieu du paiement et aux clients déjà débités.
+
 ### Énoncé
 
 Le support signale que certains clients sont débités deux fois pour la même commande. Les logs du prestataire de paiement montrent deux débits à 120 ms d'intervalle. Le recruteur me montre le code et me demande de trouver la cause, de la corriger et de prouver la correction.
@@ -943,7 +1087,7 @@ Deux requêtes arrivent presque en même temps : un double clic, ou l'applicatio
 | 300 ms | écrit `paid` | |
 | 310 ms | | écrit `paid` |
 
-Les deux ont lu `pending` avant que l'une écrive `paid`. C'est une <span class="term" data-term="race-condition">race condition</span> du type « vérifier puis agir » : le `if` protège contre un second clic une minute plus tard, pas contre deux requêtes simultanées. Le bouton grisé côté interface ne suffit pas non plus : la requête peut être renvoyée par le réseau ou l'application.
+Les deux requêtes ont lu `pending` avant que l'une des deux écrive `paid`. Donc chacune se croit seule, et chacune débite. C'est une <span class="term" data-term="race-condition">race condition</span> du type « vérifier puis agir » : entre la vérification (le `if`) et l'action (le débit), il reste un trou où une autre requête peut passer. Le `if` protège contre un second clic une minute plus tard, pas contre deux requêtes simultanées. Griser le bouton dans l'interface ne suffit pas non plus : le réseau ou l'application peuvent renvoyer la requête d'eux-mêmes.
 
 #### 2. Corriger : réserver la commande de façon atomique
 
@@ -961,7 +1105,12 @@ Les mêmes deux requêtes, sessions A et B, avec la correction :
 | 9 ms | | revérifie la ligne : `paying` ne correspond plus au `WHERE`, 0 ligne modifiée |
 | 10 ms | appelle `gateway.charge` | `fetchone()` renvoie `None` : `PaymentInProgress`, aucun débit |
 
-`RETURNING` renvoie les colonnes des lignes que l'`UPDATE` vient de modifier, dans la même instruction : A reçoit `amount_cents` et `card_token` sans faire de `SELECT` séparé (qui rouvrirait une fenêtre entre la lecture et l'écriture), B reçoit un résultat vide. PostgreSQL et SQLite (depuis la version 3.35, 2021) le proposent, MySQL non : à vérifier pour le moteur utilisé.
+`RETURNING` fait renvoyer par l'`UPDATE` les colonnes des lignes qu'il vient de modifier, dans la même instruction. Donc :
+
+- A reçoit `amount_cents` et `card_token` sans faire de `SELECT` séparé. Un `SELECT` séparé rouvrirait un trou entre la lecture et l'écriture, c'est-à-dire le bug de départ.
+- B reçoit un résultat vide, puisqu'il n'a modifié aucune ligne.
+
+PostgreSQL et SQLite (depuis la version 3.35, 2021) le proposent, MySQL non : à vérifier pour le moteur utilisé.
 
 Ce qui a changé :
 
@@ -977,7 +1126,11 @@ Ce qui a changé :
 --8<-- "software-engineer/07-double-payment/fr/test_concurrent_payment.py"
 ```
 
-Le faux prestataire attend 50 ms pour élargir la fenêtre de concurrence. Sa clé d'idempotence est facultative, comme dans l'API du prestataire : l'ancienne version, qui n'en envoie pas, passe donc dans le même test, et il voit deux débits. Chaque thread utilise sa propre connexion (`db_factory`) sur une vraie base jetable : un faux objet ne reproduirait pas le comportement de l'`UPDATE` concurrent.
+Trois choix rendent ce test fiable :
+
+- Le faux prestataire attend 50 ms avant de répondre. Cela élargit la fenêtre où les deux paiements se chevauchent, donc l'ancien code se fait prendre à coup sûr.
+- Sa clé d'idempotence est facultative, comme dans l'API du prestataire. L'ancienne version, qui n'en envoie pas, passe donc dans le même test, et le faux prestataire voit deux débits.
+- Chaque thread utilise sa propre connexion (`db_factory`) sur une vraie base jetable. Un faux objet ne reproduirait pas le comportement de l'`UPDATE` concurrent, puisque c'est la base qui fait attendre la seconde requête.
 
 #### Ce que j'ajoute en plus
 
@@ -994,6 +1147,24 @@ Le faux prestataire attend 50 ms pour élargir la fenêtre de concurrence. Sa cl
 **À relire** : [Race condition et mise à jour perdue](../../knowledge/sql.md#race-condition-et-mise-a-jour-perdue), [Verrou pessimiste](../../knowledge/sql.md#verrou-pessimiste-for-update), [Idempotence](../../knowledge/architecture.md#idempotence), [Les méthodes HTTP](../../knowledge/api-rest-async.md#les-methodes-http), [Tests d'intégration avec Testcontainers](../../knowledge/qualite.md#tests-dintegration-avec-testcontainers), [State](../../knowledge/design-patterns-comportement.md#state-etat).
 
 ## Exercice 8. Conception : un limiteur de débit pour une API
+
+### En clair
+
+**La situation.** Un partenaire a saturé l'API avec un script qui envoyait trop de requêtes. Je limite chaque partenaire à 100 requêtes par minute. Le piège : l'API tourne sur quatre serveurs, et chacun doit connaître le total du partenaire.
+
+**Les mots à connaître.**
+
+- **Limiteur de débit** : le contrôle qui compte les requêtes d'un client et refuse celles qui dépassent la limite.
+- **Clé d'API** : le code secret qui identifie chaque partenaire dans ses requêtes.
+- **Fenêtre fixe** : un compteur par minute de l'horloge (10:01, 10:02...), qui repart de zéro à chaque nouvelle minute.
+- **Seau à jetons** : un seau qui se remplit de jetons à vitesse fixe. Chaque requête prend un jeton ; s'il n'y en a plus, la requête est refusée.
+- **Redis** : une base en mémoire très rapide, partagée ici par les quatre serveurs. `INCR` y augmente un compteur d'un seul bloc.
+- **429** : le code HTTP « trop de requêtes », accompagné de `Retry-After`, le nombre de secondes à attendre avant de réessayer.
+
+!!! noob "As noob"
+    C'est un videur qui compte les entrées d'un groupe. Avec quatre portes et quatre videurs qui comptent chacun de leur côté, le groupe peut entrer quatre fois plus que prévu. Il leur faut un seul carnet commun. **Le compteur doit être partagé entre les serveurs, sinon la limite est multipliée par leur nombre.**
+
+**Ce que le recruteur regarde.** Que je pose les questions (limite stricte ou approximative, que faire si Redis tombe), que je justifie l'algorithme, et que je voie le piège des quatre instances.
 
 ### Énoncé
 
@@ -1040,7 +1211,11 @@ Un seau en mémoire ne marche que pour une instance : avec quatre instances, un 
 --8<-- "software-engineer/08-rate-limiter/fr/rate_limit.py"
 ```
 
-`INCR` est atomique dans Redis : deux instances qui incrémentent en même temps obtiennent deux valeurs différentes. L'expiration nettoie les anciennes fenêtres toutes seules. Pour un seau à jetons partagé, j'écrirais le calcul en script Lua exécuté par Redis, pour qu'il reste atomique.
+Pourquoi ça marche avec quatre instances :
+
+- `INCR` est atomique dans Redis, qui exécute les commandes une par une. Donc deux instances qui incrémentent en même temps obtiennent deux valeurs différentes (par exemple 57 et 58), jamais deux fois la même.
+- L'expiration supprime toute seule le compteur d'une minute passée : pas de nettoyage à écrire.
+- Un seau à jetons partagé demande plusieurs lectures et écritures. Je l'écrirais en script Lua exécuté par Redis, qui le joue d'un seul bloc, pour qu'il reste atomique.
 
 ```mermaid
 flowchart LR
@@ -1086,6 +1261,24 @@ Content-Type: application/problem+json
 
 ## Exercice 9. Revue de code d'une MR de développeur junior
 
+### En clair
+
+**La situation.** Un développeur arrivé il y a un mois ouvre sa première demande de fusion (MR) : le code d'inscription d'un utilisateur. Elle contient de graves failles de sécurité. Je fais la revue, je classe les problèmes, et je dis comment j'en parle à la personne sans la décourager.
+
+**Les mots à connaître.**
+
+- **MR** (merge request) : la demande d'intégrer une modification au code commun, relue par un collègue avant d'être acceptée.
+- **Injection SQL** : un attaquant tape du SQL dans un champ du formulaire ; comme le code colle ce texte dans la requête, la base l'exécute.
+- **Requête préparée** : la requête et les valeurs partent séparément vers la base, donc une valeur n'est jamais lue comme du SQL.
+- **Hachage de mot de passe** : transformer le mot de passe en une empreinte qu'on ne peut pas inverser. MD5 est trop rapide pour ça : un attaquant essaie énormément de mots de passe par seconde.
+- **Contrainte d'unicité** : une règle en base qui refuse deux lignes avec le même e-mail, même si deux inscriptions arrivent en même temps.
+- **Énumération des comptes** : deviner qui a un compte en regardant si le site répond « e-mail déjà utilisé ».
+
+!!! noob "As noob"
+    C'est relire le premier rapport d'un nouveau collègue : je ne rends pas une copie couverte de rouge. Je sépare ce qui doit être corrigé avant tout (la porte laissée ouverte) de ce qui peut attendre (la décoration), j'explique pourquoi, et j'en parle de vive voix. **Je classe par gravité, j'explique le risque concret, et j'aide la personne à progresser.**
+
+**Ce que le recruteur regarde.** Que je trouve les failles graves, que je les classe, et surtout la façon dont je communique avec un développeur débutant.
+
 ### Énoncé
 
 Un développeur arrivé il y a un mois ouvre sa première MR : un endpoint d'inscription. Le recruteur me demande d'en faire la revue, puis d'expliquer comment je la communique.
@@ -1122,7 +1315,7 @@ Dans le reste du projet, les contrôleurs reçoivent la connexion à la base par
 | Gravité | Problème | Pourquoi c'est grave |
 |---|---|---|
 | Bloquant | <span class="term" data-term="sql-injection">Injection SQL</span> dans les deux requêtes | `email = ' OR '1'='1` lit ou modifie la base |
-| Bloquant | Mot de passe haché en MD5 | MD5 se casse en masse avec du matériel courant ; il faut un algorithme lent prévu pour les mots de passe |
+| Bloquant | Mot de passe haché en MD5 | MD5 se calcule très vite, donc si la base fuit, un attaquant essaie des masses de mots de passe avec du matériel courant et retrouve les plus faibles. Il faut un algorithme lent, prévu pour les mots de passe |
 | Bloquant | Identifiants de base écrits en dur (`root` / `root`) | Le secret part dans l'historique Git |
 | Important | Aucune validation de l'e-mail ni de la longueur du mot de passe | Données invalides en base |
 | Important | Vérifier puis insérer : deux inscriptions simultanées passent | Il faut une contrainte d'unicité en base |
@@ -1198,6 +1391,24 @@ La connexion `$this->db` et `$this->mailer` sont <span class="term" data-term="d
 **À relire** : [Revue de code](../../knowledge/qualite.md#revue-de-code), [Prouver chaque remarque](../../knowledge/qualite.md#prouver-chaque-remarque), [Injection](../../knowledge/securite.md#injection), [Stocker un mot de passe](../../knowledge/securite.md#stocker-un-mot-de-passe), [Les secrets](../../knowledge/securite.md#les-secrets), [Sécurité : l'injection SQL](../../knowledge/sql.md#securite-linjection-sql), [Injection de dépendances](../../knowledge/design-patterns.md#injection-de-dependances), [Préparer ma MR et recevoir une revue](../../knowledge/qualite.md#preparer-ma-mr-et-recevoir-une-revue), [Les contraintes : la base garde les règles](../../knowledge/sql.md#les-contraintes-la-base-garde-les-regles), [Énumération des comptes](../../knowledge/securite.md#enumeration-des-comptes).
 
 ## Exercice 10. Estimer et découper une fonctionnalité
+
+### En clair
+
+**La situation.** Le Product Owner veut que les clients retrouvent leur panier sur tous leurs appareils, et demande combien de temps ça prendra. Aujourd'hui, le panier vit seulement dans le navigateur. Je pose les questions qui changent la taille du travail, je découpe en étapes livrables, et je donne une estimation honnête.
+
+**Les mots à connaître.**
+
+- **Product Owner (PO)** : la personne qui décide quoi construire et dans quel ordre.
+- **`localStorage`** : un petit espace de stockage dans le navigateur. Ce qui y est rangé reste sur cet appareil-là.
+- **Tranche verticale** : un petit morceau de fonctionnalité complet, de la base à l'écran, que l'utilisateur peut déjà utiliser.
+- **Fourchette d'estimation** : une durée « entre 4 et 6 jours » plutôt qu'un chiffre unique, plus large quand il reste des inconnues.
+- **Spike** : un court travail d'exploration (une journée) pour lever une inconnue avant d'estimer.
+- **Critère d'acceptation** : une phrase qui dit quand une tranche est finie, ici écrite en Gherkin (`Étant donné`, `Quand`, `Alors`).
+
+!!! noob "As noob"
+    C'est rénover une maison en y habitant. Je ne fais pas toute la plomberie, puis toute l'électricité, puis toute la peinture, avec aucune pièce habitable avant la fin. Je termine la cuisine entièrement, puis la salle de bain. **Chaque étape livre quelque chose d'utilisable, et l'estimation est une fourchette qui annonce ses inconnues.**
+
+**Ce que le recruteur regarde.** Que je pose les bonnes questions avant de chiffrer, que je découpe en tranches verticales, et que je montre l'incertitude au lieu de la cacher.
 
 ### Énoncé
 
@@ -1279,6 +1490,24 @@ Fonctionnalité : panier conservé côté serveur
 **À relire** : [Estimer et découper une fonctionnalité](../../knowledge/culture-entreprise.md#estimer-et-decouper-une-fonctionnalite), [Gherkin avec un « Goal »](../../knowledge/conception-tests.md#gherkin-avec-un-goal), [Erreur de planification](../../knowledge/lois-et-principes.md#erreur-de-planification), [Séparer déployer et activer](../../knowledge/architecture.md#separer-deployer-et-activer), [Feature flags : Unleash](../../knowledge/outils.md#feature-flags-unleash).
 
 ## Exercice 11. Repérer les défauts de conception d'une classe et la refactorer
+
+### En clair
+
+**La situation.** Un module de commande marche, mais chaque modification casse quelque chose et personne ne peut le tester. Je nomme ses défauts avec deux listes classiques, SOLID et STUPID, je propose un ordre pour le réparer, je montre le résultat, et je dis ce que je ne changerais pas.
+
+**Les mots à connaître.**
+
+- **SOLID** : cinq principes de conception à viser, par exemple « une classe n'a qu'une seule raison de changer ».
+- **STUPID** : six défauts à éviter, par exemple le Singleton ou la duplication.
+- **Singleton** : une classe qui n'a qu'un seul objet, accessible partout, comme une variable globale déguisée. Impossible de la remplacer par un faux en test.
+- **Couplage fort** : le code crée lui-même ses outils (la base, le serveur d'e-mails), donc impossible de les changer sans modifier ce code.
+- **Injection de dépendances** : le code reçoit ses outils par son constructeur au lieu de les créer, donc un test peut lui passer des faux.
+- **Substitution de Liskov** : toute sous-classe doit pouvoir remplacer sa classe parente sans que l'appelant le remarque.
+
+!!! noob "As noob"
+    C'est un cuisinier qui fabrique lui-même son four avant chaque plat. Impossible d'essayer une recette avec un four de test. Si je lui fournis le four, je peux essayer la recette avec un faux four, et changer de four sans toucher à la recette. **Le code métier reçoit ses outils au lieu de les fabriquer, et c'est ce qui le rend testable.**
+
+**Ce que le recruteur regarde.** Que je nomme précisément chaque défaut, que je répare dans un ordre sûr avec des tests, et que je n'ajoute pas d'abstractions inutiles.
 
 ### Énoncé
 
@@ -1406,7 +1635,12 @@ Chaque étape est une petite MR, les tests restent verts entre deux. Le comporte
 
 #### 4. Le code après refactoring
 
-Deux mots pour lire ce code. Un **<span class="term" data-term="port-adapter">port</span>** est une interface décrite par le code métier, avec ses propres mots (`OrderStore`, `Notifier`). Un **adaptateur** est la classe qui branche ce port sur une vraie technologie (`SqliteOrderStore` sur SQLite, `FakeStore` en test). En Python, un port s'écrit avec un `Protocol` : toute classe qui a les bonnes méthodes convient, sans héritage. L'injection par le constructeur consiste à passer ces adaptateurs à `PlaceOrder(store, notifier)` au lieu de les créer à l'intérieur. C'est le vocabulaire de l'<span class="term" data-term="hexagonal-architecture">architecture hexagonale</span>.
+Deux mots pour lire ce code :
+
+- Un **<span class="term" data-term="port-adapter">port</span>** est une interface décrite par le code métier, avec ses propres mots (`OrderStore`, `Notifier`). Il dit ce dont le métier a besoin (« enregistrer une commande »), pas comment c'est fait.
+- Un **adaptateur** est la classe qui branche ce port sur une vraie technologie : `SqliteOrderStore` sur SQLite en production, `FakeStore` en test.
+
+En Python, un port s'écrit avec un `Protocol` : toute classe qui a les bonnes méthodes convient, sans hériter de lui. L'injection par le constructeur consiste à passer ces adaptateurs à `PlaceOrder(store, notifier)` au lieu de les créer à l'intérieur. Donc en test, je passe les faux, et en production, les vrais. C'est le vocabulaire de l'<span class="term" data-term="hexagonal-architecture">architecture hexagonale</span>.
 
 ``` { .text .ex-illus title="Illustration" }
 PlaceOrder --appelle--> OrderStore (port) <--implémente-- SqliteOrderStore (prod), FakeStore (test)

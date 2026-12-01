@@ -9,6 +9,8 @@
 
 Hands-on exercises with detailed answers. This page complements the [questions](questions.md) page. There is no single answer: these are **concrete reference answers**, with the code, the tests, the API contracts, the slicing and the oral phrasing.
 
+Each exercise starts with an **In plain words** part: the situation told simply, the words to know before reading the statement, an everyday picture, and what the interviewer is really looking for. If the topic is new to me, I read that part first.
+
 The target position is a developer who writes, tests, reviews and ships their own code, within a team. The exercises are therefore mostly hands-on: refactoring, tests, database, API, concurrency, code review and slicing the work.
 
 ## How to use this page
@@ -25,6 +27,23 @@ In a live interview (live coding, pair programming, whiteboard exercise), the in
 The code examples are deliberately small so they fit in an interview. When the same code is shown in several languages, `PHP`, `Python` and `Java` tabs let me pick mine: the choice is kept from one exercise to the next and across the whole site. The other exercises are in Python, easy to translate.
 
 ## Exercise 1. Refactor a long function without changing its behavior
+
+### In plain words
+
+**The situation.** A function computes the total price of an order. It works, but it is so confusing that nobody dares to change it. I must make it readable without changing a single result, and prove that I broke nothing.
+
+**Words to know.**
+
+- **Refactor**: change the shape of the code without changing what it does. Same input, same result.
+- **Characterization test**: a test that records what the code returns today, even if it is questionable, to notice the slightest change.
+- **Magic number**: a number written as is in the code, with no name, like `1.2` instead of `VAT_RATE`.
+- **Guard clause**: an `if` at the top of the function that returns right away in a special case (missing order, empty list), so the `if`s are not nested.
+- **Floating-point number**: a decimal number the computer stores approximately: `0.1 + 0.2` gives `0.30000000000000004`.
+
+!!! noob "As noob"
+    It is like tidying a cluttered workshop without changing what it makes. Before moving anything, I take a photo of every object made today (the tests). After each small tidy-up, I make the objects again and compare them with the photos. **I first freeze what the code does, then I change its shape in small steps, checking at every step.**
+
+**What the interviewer looks at.** That I write the tests before touching the code, that I move in small steps, and that I refuse to slip a behavior change (like switching to cents) into the cleanup.
 
 ### Statement
 
@@ -240,7 +259,7 @@ Order of the transformations, with the tests run after each one: rename, replace
     }
     ```
 
-`InvalidArgumentException`, `ValueError` and `IllegalArgumentException` all inherit from the original generic exception: a caller that caught `Exception` keeps working. The characterization tests, adapted to the new name, stay green.
+The new exceptions (`InvalidArgumentException` in PHP, `ValueError` in Python, `IllegalArgumentException` in Java) are more precise, but they all inherit from the original generic exception. So a caller that caught `Exception` still catches them, and keeps working. The characterization tests, adapted to the new function name, stay green.
 
 #### Step 3: prove the equivalence more broadly
 
@@ -267,6 +286,23 @@ Once the refactoring is merged, I delete `calc` and this test.
 **Read next**: [Refactoring in small steps](../../knowledge/principes-conception.md#refactoring-in-small-steps), [Guard clauses](../../knowledge/principes-conception.md#guard-clauses), [Characterization tests and golden master](../../knowledge/conception-tests.md#characterization-tests-and-golden-master), [No magic value](../../knowledge/qualite.md#no-magic-value), [Money in integer cents](../../knowledge/qualite.md#money-in-integer-cents), [Naming by intent](../../knowledge/principes-conception.md#naming-by-intent).
 
 ## Exercise 2. Fix a bug from a failing test
+
+### In plain words
+
+**The situation.** A function splits a bill between friends. For 10 € between three people, the shares add up to 9.99 €: one cent disappears. A colleague wrote the test that shows it. I fix the function and add the missing tests.
+
+**Words to know.**
+
+- **Integer division** (`//` in Python): a division that keeps only the whole part: `1000 // 3` gives `333`, and the remainder is thrown away.
+- **Remainder**: what is left after the integer division. `divmod(1000, 3)` gives both at once: `(333, 1)`.
+- **Integer cents**: storing 10 € as `1000`, to avoid the rounding errors of decimal numbers.
+- **Invariant**: a rule that is always true, whatever the inputs. Here: the sum of the shares equals the total.
+- **Property-based test**: a test that generates hundreds of inputs (with Hypothesis) and checks the invariant on each one.
+
+!!! noob "As noob"
+    Three friends share 1,000 one-cent coins. If each takes 333, one coin stays on the table. Someone must decide who takes it, and check that no coin gets lost, whatever the amount. **The shared total must always add back up to the starting total exactly.**
+
+**What the interviewer looks at.** That I read the failure before coding, that I ask the business question (who pays the extra cent), and that I test the general rule, not only the colleague's example.
 
 ### Statement
 
@@ -347,6 +383,23 @@ A property-based test checks the rule on hundreds of generated inputs, instead o
 
 ## Exercise 3. Write a pure function with TDD
 
+### In plain words
+
+**The situation.** A library wants to compute late fees: 50 cents per day, capped at 10 €, and nothing for premium members. I write the function with TDD, that is, each test before the code that makes it pass, and I show every step.
+
+**Words to know.**
+
+- **TDD** (test-driven development): I write a failing test, then the minimal code that makes it pass, then I clean up. And I start again.
+- **Red, green, refactor**: the three beats of a cycle. The test fails (red), it passes (green), then I improve the code without breaking the tests.
+- **Pure function**: a function whose result depends only on its parameters. It reads neither the clock nor the database, so the same call always gives the same result.
+- **Boundary value**: the value right on the edge of a rule, like 20 days, which give exactly the 10 € cap. That is where a `<` instead of `<=` hides.
+- **Parameterized test**: a single test that runs on a list of cases, each with its inputs and expected result.
+
+!!! noob "As noob"
+    It is like assembling a piece of furniture and checking each step before moving to the next. I do not drive in every screw and only then see if it holds: I check after each screw. **One small test, one small piece of code, and again, from the simplest case to the richest.**
+
+**What the interviewer looks at.** That I really write the test before the code, in small cycles, that I test the value right at the cap, and that the function stays pure.
+
 ### Statement
 
 A city library wants to compute late fees:
@@ -379,7 +432,16 @@ The interviewer asks me to write the function with TDD, showing the steps.
 
 #### 2. Make the tests pass one by one
 
-Round 1: the "0 days" test fails (the function does not exist), I write `return 0`. Round 2: the "1 day" test fails, I write `return days_late * 50`, the "0 days" test stays green. Rounds 3 and 4 pass without change. Round 5 fails: I add the cap. Round 6 fails (a negative value): I add `max(0, ...)`. Round 7 fails: I add the premium rule. At each green, I check whether the code deserves a cleanup, for example naming the constants.
+Each round follows the same beat: a failing test, then the minimal code that makes it pass.
+
+- **Round 1**: the "0 days" test fails, because the function does not exist yet. I write `return 0`.
+- **Round 2**: the "1 day" test fails. I write `return days_late * 50`, and the "0 days" test stays green.
+- **Rounds 3 and 4**: the "3 days" and "20 days" tests pass without any change.
+- **Round 5**: the "30 days" test fails, because the fee goes over 10 €. I add the cap.
+- **Round 6**: the "returned early" test fails, because negative days give a negative fee. I add `max(0, ...)`.
+- **Round 7**: the "premium member" test fails. I add the premium rule.
+
+Each time everything is green, I check whether the code deserves a cleanup, for example naming the constants.
 
 #### 3. Result: the code and its tests
 
@@ -514,6 +576,24 @@ Round 1: the "0 days" test fails (the function does not exist), I write `return 
 
 ## Exercise 4. Fix an N+1 query
 
+### In plain words
+
+**The situation.** An admin page shows 50 orders and takes 3 seconds to open. The code asks the database for the customer name and the item count order by order, inside a loop. I find the problem, fix it, and write a test that keeps it from coming back.
+
+**Words to know.**
+
+- **Query**: a question sent to the database, in SQL.
+- **Round trip**: the trip of a query to the database, then of the answer back to the program. Each one costs a few milliseconds, even for a simple query.
+- **N+1 problem**: 1 query for the list, then 1 more query for each of the N rows. For 50 orders, 51 queries instead of one.
+- **Join** (`JOIN`): a query that combines two tables at once, for example each order with its customer's name.
+- **Index**: a table of contents the database keeps up to date on a column, to find rows without scanning everything.
+- **Execution plan**: how the database plans to read the data, shown by `EXPLAIN`.
+
+!!! noob "As noob"
+    It is like shopping for 50 recipes by going back to the store for each ingredient, instead of going once with a list. Each trip is short, but 101 trips take time. **I group the requests so that the number of trips no longer depends on the number of rows.**
+
+**What the interviewer looks at.** That I spot the query inside the loop, that I count the queries, and that I protect the fix with a test that counts queries.
+
 ### Statement
 
 The order admin page takes 3 seconds to load. The interviewer shows me the function that prepares the data and asks me to find the problem, fix it, and prevent it from coming back.
@@ -561,7 +641,13 @@ The interviewer's answers are in parentheses: the worked answer relies on them.
 
 #### 1. Name the problem and put a number on it
 
-For 50 orders: 1 query for the list, 50 for the customers, 50 for the item counts, that is 101 <span class="term" data-term="round-trip">round trips</span> to the database. It is a double <span class="term" data-term="n-plus-one">N+1 problem</span>. Each query is fast, but their number grows with the page size, and each network round trip costs a few milliseconds.
+I count the queries for a page of 50 orders:
+
+- 1 query for the list of orders;
+- 50 queries for the customer name, one per order;
+- 50 queries for the item count, one per order.
+
+That is 101 <span class="term" data-term="round-trip">round trips</span> to the database. It is a double <span class="term" data-term="n-plus-one">N+1 problem</span>: 1 query for the list, then N more queries, one per row, and here twice. Each query is fast, but each network round trip costs a few milliseconds, and their number grows with the page size. So the bigger the page, the slower it is.
 
 First thing to do in the interview: say it, then propose to measure it (SQL logs, or a query counter in a test).
 
@@ -573,9 +659,9 @@ First thing to do in the interview: say it, then propose to measure it (SQL logs
 
 Points to explain:
 
-- The page of 50 orders is picked **first** (`WITH page`), then I join: I only count the items of these 50 orders, not of the whole table.
+- I pick the 50 orders of the page **first** (`WITH page`), then I do the join. So I only count the items of these 50 orders, not those of the whole table.
 - `LEFT JOIN` and `COUNT(i.id)`: an order with no item shows 0 instead of disappearing.
-- An index on `order_items(order_id)` is essential, otherwise each count scans the table. I check it with the <span class="term" data-term="execution-plan">execution plan</span>.
+- An index on `order_items(order_id)` is essential. Without it, each count scans the whole table to find the items of one order. I check that it is used with the <span class="term" data-term="execution-plan">execution plan</span>.
 
 #### 3. Option B: two or three batched queries
 
@@ -610,6 +696,24 @@ The test fails with the old version (11 then 101 queries) and stays green as lon
 **Read next**: [The N+1 problem](../../knowledge/sql.md#the-n1-problem), [Lazy or eager loading](../../knowledge/sql.md#lazy-or-eager-loading), [EXPLAIN](../../knowledge/sql.md#explain), [When an index helps](../../knowledge/sql.md#when-an-index-helps), [Subquery and CTE](../../knowledge/sql.md#subquery-and-cte-with).
 
 ## Exercise 5. Design a small REST endpoint with errors and pagination
+
+### In plain words
+
+**The situation.** The mobile app must show a customer's order history, newest first, and some customers have tens of thousands of orders. I first describe what the app sends and what it gets back (the contract), then I write the code.
+
+**Words to know.**
+
+- **Endpoint**: an API address that answers one specific request, like `GET /customers/42/orders`.
+- **API contract**: the description of what is sent and what comes back, error codes included, that the mobile team and I agree on.
+- **Cursor pagination**: instead of "page 37", the response gives a marker, the cursor, which means "resume after this order". The app sends it back to get the next part.
+- **HTTP status code**: the number that sums up the response: `200` all good, `404` not found, `422` badly filled request.
+- **Problem Details**: a standard format to describe an error in JSON, the same across the whole API.
+- **Composite index**: an index on several columns at once, here the customer, the date and the id, in the order the query reads them.
+
+!!! noob "As noob"
+    The cursor is a bookmark. With "page 37", if ten orders arrive while I read, everything shifts and I see rows I already read. With a bookmark on the last order read, I resume right after it. Limit of the picture: I cannot jump straight to page 37, which is fine here, since the mobile app only does "load more". **I resume after the last row seen, not at a page number.**
+
+**What the interviewer looks at.** That I think about authorization (a customer only sees their own orders), clear errors, and a pagination that stays correct and fast on a large history.
 
 ### Statement
 
@@ -651,7 +755,7 @@ Authorization: Bearer <token>
 
 Choices to justify:
 
-- **Cursor pagination**, sorted by `(created_at, id)`: stable even if new orders arrive while the user scrolls, and fast even far back in the history.
+- **Cursor pagination**, sorted by `(created_at, id)` (the `id` breaks the tie between two orders created at the same instant). Two gains. If new orders arrive while the user scrolls, the next part does not shift, so the user sees no duplicate and no gap. And the database jumps straight past the cursor thanks to the index, so it is as fast far back in the history as at the start.
 - **Server-side maximum limit** (200), even if the client asks for more.
 - **Errors in <span class="term" data-term="problem-details">Problem Details</span> format** (RFC 9457, 2023) for the whole API.
 
@@ -661,7 +765,7 @@ Choices to justify:
 --8<-- "software-engineer/05-orders-endpoint/en/orders_page.sql"
 ```
 
-With a <span class="term" data-term="composite-index">composite index</span> on `(customer_id, created_at DESC, id DESC)`. I ask for `limit + 1` rows: if one more comes back, there is a next page, with no extra `COUNT` query.
+The query relies on a <span class="term" data-term="composite-index">composite index</span> on `(customer_id, created_at DESC, id DESC)`. This index already stores each customer's orders in display order, so the database reads them in order, without sorting. To know whether there is a next page, I ask for `limit + 1` rows: if one more than the limit comes back, there is more. No extra `COUNT` query needed.
 
 #### 4. The code (example with FastAPI)
 
@@ -669,7 +773,11 @@ With a <span class="term" data-term="composite-index">composite index</span> on 
 --8<-- "software-engineer/05-orders-endpoint/en/app.py"
 ```
 
-`current_customer_id` reads the identity from the token already checked by authentication. `decode_cursor` also checks the date with `datetime.fromisoformat`: a well-formed cursor with an unreadable date gives a `400`, whereas without this check PostgreSQL would reject the date and the API would answer `500`. FastAPI's own validation errors (`limit=500`) have their own default format: in production, I would add a handler to convert them into Problem Details too.
+Three details of this code:
+
+- `current_customer_id` reads the identity from the token, already checked by authentication.
+- `decode_cursor` also checks the date with `datetime.fromisoformat`. Why? A cursor can be well formed but hold an unreadable date. Without this check, the date would reach PostgreSQL, which would reject it, and the API would answer `500` (server error) instead of `400` (invalid request).
+- FastAPI's own validation errors (`limit=500`) have their own default format. In production, I would add a handler to convert them into Problem Details too.
 
 #### 5. Tests to plan
 
@@ -694,6 +802,24 @@ With a <span class="term" data-term="composite-index">composite index</span> on 
 **Read next**: [Pagination](../../knowledge/api-rest-async.md#pagination), [Error format](../../knowledge/api-rest-async.md#error-format), [Response codes](../../knowledge/api-rest-async.md#response-codes), [OpenAPI](../../knowledge/api-rest-async.md#openapi), [API first](../../knowledge/api-rest-async.md#api-first), [Testing a REST API](../../knowledge/api-rest-async.md#testing-a-rest-api), [The most common API flaws](../../knowledge/securite.md#the-most-common-api-vulnerabilities), [Composite index: column order and covering index](../../knowledge/sql.md#composite-index-column-order-and-covering-index).
 
 ## Exercise 6. Code an LRU cache
+
+### In plain words
+
+**The situation.** I code a cache: a small memory that keeps a limited number of values so they need not be computed again. When it is full, it throws away the one unused for the longest time. Reading and writing must take the same time, whatever the size of the cache.
+
+**Words to know.**
+
+- **Cache**: a copy, kept close at hand, of data that is costly to get.
+- **LRU** (Least Recently Used): the rule that picks what to throw away: the value read or written the longest time ago.
+- **Eviction**: removing a value from the cache to make room.
+- **O(1), constant time**: the operation takes the same time with 10 items or with a million.
+- **Hash table**: a structure that finds a value directly by its key, like a `dict` in Python.
+- **Doubly linked list**: a list where each item knows its previous and next neighbors. So I can remove or move one without walking through the list.
+
+!!! noob "As noob"
+    It is a three-slot shelf for the books I am reading. When I reread a book, I put it back on the far right. When I add a fourth one, I remove the one on the far left, the least recently read. A map on the wall tells me where each book is, with no searching. **The map finds fast, the shelf order says what to throw away.**
+
+**What the interviewer looks at.** That I find the two structures and why both are needed, that I say clearly whether I use the language's own one, and that I test the eviction scenario.
 
 ### Statement
 
@@ -893,6 +1019,24 @@ Other cases to test: updating an existing key (no eviction, new value), capacity
 
 ## Exercise 7. Debug a double payment
 
+### In plain words
+
+**The situation.** Some customers are charged twice for the same order. Two payment requests arrive almost at the same time (a double click, or the app resending the request), and the code lets both through. I find how, fix it, and prove it with a test.
+
+**Words to know.**
+
+- **Race condition**: a bug that only shows up when two processes run at the same time and step on each other.
+- **Check then act**: read a state ("not paid yet"), then act on it (charge). In between, another request can read the same thing.
+- **Atomic operation**: an operation the database does in one piece: nobody can slip in the middle.
+- **Transaction** and **lock**: the transaction groups writes in the database; the lock stops another transaction from changing the same row until the first one is done.
+- **Idempotency key**: a unique id sent with the payment. If the same key comes back, the provider understands it is the same request and does not charge a second time.
+- **Reconciliation**: a job that later compares my state with the provider's, to settle the cases left uncertain.
+
+!!! noob "As noob"
+    Two cashiers look at the same ticket marked "not paid" at the same time, and each one charges the customer. The fix: the first one stamps "in progress" on the ticket in one move nobody can interrupt, and the second sees the stamp and stops. **Only one request can move the order from "pending" to "in progress", and the database guarantees it.**
+
+**What the interviewer looks at.** That I rebuild the scenario step by step in time, that I fix it in the database and not only in the UI, and that I think about crashes in the middle of the payment and about customers already charged twice.
+
 ### Statement
 
 Support reports that some customers are charged twice for the same order. The payment provider's logs show two charges 120 ms apart. The interviewer shows me the code and asks me to find the cause, fix it, and prove the fix.
@@ -943,7 +1087,7 @@ Two requests arrive almost at the same time: a double click, or the app resendin
 | 300 ms | writes `paid` | |
 | 310 ms | | writes `paid` |
 
-Both read `pending` before either wrote `paid`. It is a "check then act" <span class="term" data-term="race-condition">race condition</span>: the `if` protects against a second click a minute later, not against two simultaneous requests. A disabled button in the UI is not enough either: the request can be resent by the network or the app.
+Both requests read `pending` before either of them wrote `paid`. So each one thinks it is alone, and each one charges. It is a "check then act" <span class="term" data-term="race-condition">race condition</span>: between the check (the `if`) and the action (the charge), there is a gap where another request can get through. The `if` protects against a second click a minute later, not against two simultaneous requests. A disabled button in the UI is not enough either: the network or the app can resend the request on their own.
 
 #### 2. Fix: claim the order atomically
 
@@ -961,7 +1105,12 @@ The same two requests, sessions A and B, with the fix:
 | 9 ms | | rechecks the row: `paying` no longer matches the `WHERE`, 0 rows changed |
 | 10 ms | calls `gateway.charge` | `fetchone()` returns `None`: `PaymentInProgress`, no charge |
 
-`RETURNING` returns the columns of the rows the `UPDATE` just changed, in the same statement: A gets `amount_cents` and `card_token` without a separate `SELECT` (which would reopen a window between read and write), B gets an empty result. PostgreSQL and SQLite (since version 3.35, 2021) support it, MySQL does not: to check for the engine in use.
+`RETURNING` makes the `UPDATE` return the columns of the rows it just changed, in the same statement. So:
+
+- A gets `amount_cents` and `card_token` without a separate `SELECT`. A separate `SELECT` would reopen a gap between read and write, which is the original bug.
+- B gets an empty result, since it changed no row.
+
+PostgreSQL and SQLite (since version 3.35, 2021) support it, MySQL does not: to check for the engine in use.
 
 What changed:
 
@@ -977,7 +1126,11 @@ What changed:
 --8<-- "software-engineer/07-double-payment/en/test_concurrent_payment.py"
 ```
 
-The fake provider waits 50 ms to widen the concurrency window. Its idempotency key is optional, as in the provider's API: the old version, which sends none, runs through the same test, and the test sees two charges. Each thread uses its own connection (`db_factory`) on a real disposable database: a fake object would not reproduce the behavior of the concurrent `UPDATE`.
+Three choices make this test reliable:
+
+- The fake provider waits 50 ms before answering. This widens the window where the two payments overlap, so the old code gets caught every time.
+- Its idempotency key is optional, as in the provider's API. The old version, which sends none, therefore runs through the same test, and the fake provider sees two charges.
+- Each thread uses its own connection (`db_factory`) on a real disposable database. A fake object would not reproduce the behavior of the concurrent `UPDATE`, since it is the database that makes the second request wait.
 
 #### What I add on top
 
@@ -994,6 +1147,24 @@ The fake provider waits 50 ms to widen the concurrency window. Its idempotency k
 **Read next**: [Race condition and lost update](../../knowledge/sql.md#race-condition-and-lost-update), [Pessimistic lock](../../knowledge/sql.md#pessimistic-lock-for-update), [Idempotency](../../knowledge/architecture.md#idempotency), [HTTP methods](../../knowledge/api-rest-async.md#http-methods), [Integration tests with Testcontainers](../../knowledge/qualite.md#integration-tests-with-testcontainers), [State](../../knowledge/design-patterns-comportement.md#state).
 
 ## Exercise 8. Design: a rate limiter for an API
+
+### In plain words
+
+**The situation.** A partner overloaded the API with a script that sent too many requests. I limit each partner to 100 requests per minute. The trap: the API runs on four servers, and each one must know the partner's total.
+
+**Words to know.**
+
+- **Rate limiter**: the check that counts a client's requests and rejects those over the limit.
+- **API key**: the secret code that identifies each partner in its requests.
+- **Fixed window**: one counter per clock minute (10:01, 10:02...), which starts again from zero each new minute.
+- **Token bucket**: a bucket that fills with tokens at a fixed rate. Each request takes a token; when none is left, the request is rejected.
+- **Redis**: a very fast in-memory database, shared here by the four servers. `INCR` increases a counter there in one piece.
+- **429**: the "too many requests" HTTP code, sent with `Retry-After`, the number of seconds to wait before trying again.
+
+!!! noob "As noob"
+    It is a bouncer counting how many people of a group come in. With four doors and four bouncers each counting on their own, the group can get in four times more than planned. They need one shared notebook. **The counter must be shared between the servers, otherwise the limit is multiplied by their number.**
+
+**What the interviewer looks at.** That I ask the questions (strict or approximate limit, what to do if Redis goes down), that I justify the algorithm, and that I see the four-instance trap.
 
 ### Statement
 
@@ -1040,7 +1211,11 @@ An in-memory bucket only works for one instance: with four instances, a partner 
 --8<-- "software-engineer/08-rate-limiter/en/rate_limit.py"
 ```
 
-`INCR` is atomic in Redis: two instances incrementing at the same time get two different values. The expiry cleans up old windows on its own. For a shared token bucket, I would write the calculation as a Lua script run by Redis, so it stays atomic.
+Why this works with four instances:
+
+- `INCR` is atomic in Redis, which runs commands one at a time. So two instances incrementing at the same time get two different values (for example 57 and 58), never the same one twice.
+- The expiry deletes the counter of a past minute on its own: no cleanup to write.
+- A shared token bucket needs several reads and writes. I would write it as a Lua script run by Redis, which plays it in one piece, so it stays atomic.
 
 ```mermaid
 flowchart LR
@@ -1086,6 +1261,24 @@ Content-Type: application/problem+json
 
 ## Exercise 9. Code review of a junior developer's MR
 
+### In plain words
+
+**The situation.** A developer who joined a month ago opens their first merge request (MR): the user sign-up code. It contains serious security holes. I review it, rank the problems, and say how I talk about it with the person without discouraging them.
+
+**Words to know.**
+
+- **MR** (merge request): the request to add a change to the shared code, reviewed by a colleague before it is accepted.
+- **SQL injection**: an attacker types SQL into a form field; since the code pastes that text into the query, the database runs it.
+- **Prepared statement**: the query and the values go to the database separately, so a value is never read as SQL.
+- **Password hashing**: turning the password into a fingerprint that cannot be reversed. MD5 is too fast for this: an attacker tries a huge number of passwords per second.
+- **Unique constraint**: a database rule that rejects two rows with the same e-mail, even when two sign-ups arrive at the same time.
+- **Account enumeration**: guessing who has an account by checking whether the site answers "e-mail already used".
+
+!!! noob "As noob"
+    It is like reading a new colleague's first report: I do not hand back a page covered in red. I separate what must be fixed first (the door left open) from what can wait (the decoration), I explain why, and I talk about it face to face. **I rank by severity, I explain the concrete risk, and I help the person grow.**
+
+**What the interviewer looks at.** That I find the serious holes, that I rank them, and above all how I communicate with a junior developer.
+
 ### Statement
 
 A developer who joined a month ago opens their first MR: a sign-up endpoint. The interviewer asks me to review it, then explain how I communicate the review.
@@ -1122,7 +1315,7 @@ In the rest of the project, controllers receive the database connection through 
 | Severity | Problem | Why it matters |
 |---|---|---|
 | Blocking | <span class="term" data-term="sql-injection">SQL injection</span> in both queries | `email = ' OR '1'='1` reads or changes the database |
-| Blocking | Password hashed with MD5 | MD5 is cracked at scale with common hardware; a slow algorithm made for passwords is needed |
+| Blocking | Password hashed with MD5 | MD5 is very fast to compute, so if the database leaks, an attacker tries huge numbers of passwords with common hardware and recovers the weak ones. A slow algorithm made for passwords is needed |
 | Blocking | Database credentials hardcoded (`root` / `root`) | The secret ends up in the Git history |
 | Important | No validation of the e-mail nor of the password length | Invalid data in the database |
 | Important | Check then insert: two simultaneous sign-ups go through | A unique constraint in the database is needed |
@@ -1197,6 +1390,24 @@ The connection `$this->db` and `$this->mailer` are <span class="term" data-term=
 **Read next**: [Code review](../../knowledge/qualite.md#code-review), [Prove every comment](../../knowledge/qualite.md#proving-every-comment), [Injection](../../knowledge/securite.md#injection), [Storing a password](../../knowledge/securite.md#storing-a-password), [Secrets](../../knowledge/securite.md#secrets), [Security: SQL injection](../../knowledge/sql.md#security-sql-injection), [Dependency injection](../../knowledge/design-patterns.md#dependency-injection), [Preparing my MR and receiving a review](../../knowledge/qualite.md#preparing-my-mr-and-receiving-a-review), [Constraints: the database keeps the rules](../../knowledge/sql.md#constraints-the-database-keeps-the-rules), [Account enumeration](../../knowledge/securite.md#account-enumeration).
 
 ## Exercise 10. Estimate and split a feature
+
+### In plain words
+
+**The situation.** The Product Owner wants customers to find their cart on all their devices, and asks how long it will take. Today, the cart only lives in the browser. I ask the questions that change the size of the work, split it into deliverable steps, and give an honest estimate.
+
+**Words to know.**
+
+- **Product Owner (PO)**: the person who decides what to build and in which order.
+- **`localStorage`**: a small storage space in the browser. What is stored there stays on that device.
+- **Vertical slice**: a small but complete piece of a feature, from the database to the screen, that users can already use.
+- **Estimate range**: a duration like "4 to 6 days" rather than a single number, wider when unknowns remain.
+- **Spike**: a short exploration task (one day) to remove an unknown before estimating.
+- **Acceptance criterion**: a sentence that says when a slice is done, written here in Gherkin (`Given`, `When`, `Then`).
+
+!!! noob "As noob"
+    It is like renovating a house while living in it. I do not do all the plumbing, then all the wiring, then all the painting, with no usable room until the end. I finish the kitchen completely, then the bathroom. **Each step delivers something usable, and the estimate is a range that states its unknowns.**
+
+**What the interviewer looks at.** That I ask the right questions before giving numbers, that I split into vertical slices, and that I show the uncertainty instead of hiding it.
 
 ### Statement
 
@@ -1277,6 +1488,24 @@ Feature: cart kept on the server side
 **Read next**: [Estimating and splitting a feature](../../knowledge/culture-entreprise.md#estimating-and-slicing-a-feature), [Gherkin with a "Goal"](../../knowledge/conception-tests.md#gherkin-with-a-goal), [Planning fallacy](../../knowledge/lois-et-principes.md#planning-fallacy), [Separating deploy and release](../../knowledge/architecture.md#separating-deploy-from-release), [Feature flags: Unleash](../../knowledge/outils.md#feature-flags-unleash).
 
 ## Exercise 11. Spot the design flaws of a class and refactor it
+
+### In plain words
+
+**The situation.** An order module works, but every change breaks something and nobody can test it. I name its flaws with two classic lists, SOLID and STUPID, propose an order to repair it, show the result, and say what I would not change.
+
+**Words to know.**
+
+- **SOLID**: five design principles to aim for, for example "a class has only one reason to change".
+- **STUPID**: six flaws to avoid, for example the Singleton or duplication.
+- **Singleton**: a class with only one object, reachable from everywhere, like a disguised global variable. It cannot be replaced by a fake in tests.
+- **Tight coupling**: the code creates its own tools (the database, the e-mail server), so they cannot be swapped without changing that code.
+- **Dependency injection**: the code receives its tools through its constructor instead of creating them, so a test can pass it fakes.
+- **Liskov substitution**: any subclass must be able to replace its parent class without the caller noticing.
+
+!!! noob "As noob"
+    It is a cook who builds his own oven before each dish. No way to try a recipe with a test oven. If I hand him the oven, I can try the recipe with a fake oven, and change ovens without touching the recipe. **The business code receives its tools instead of building them, and that is what makes it testable.**
+
+**What the interviewer looks at.** That I name each flaw precisely, that I repair in a safe order with tests, and that I add no useless abstractions.
 
 ### Statement
 
@@ -1404,7 +1633,12 @@ Each step is a small MR, the tests stay green in between. The visible behavior d
 
 #### 4. The code after refactoring
 
-Two words to read this code. A **<span class="term" data-term="port-adapter">port</span>** is an interface described by the business code, in its own words (`OrderStore`, `Notifier`). An **adapter** is the class that plugs this port into a real technology (`SqliteOrderStore` on SQLite, `FakeStore` in tests). In Python, a port is written with a `Protocol`: any class with the right methods fits, without inheritance. Constructor injection means passing these adapters to `PlaceOrder(store, notifier)` instead of creating them inside. It is the vocabulary of <span class="term" data-term="hexagonal-architecture">hexagonal architecture</span>.
+Two words to read this code:
+
+- A **<span class="term" data-term="port-adapter">port</span>** is an interface described by the business code, in its own words (`OrderStore`, `Notifier`). It says what the business needs ("save an order"), not how it is done.
+- An **adapter** is the class that plugs this port into a real technology: `SqliteOrderStore` on SQLite in production, `FakeStore` in tests.
+
+In Python, a port is written with a `Protocol`: any class with the right methods fits, without inheriting from it. Constructor injection means passing these adapters to `PlaceOrder(store, notifier)` instead of creating them inside. So in tests, I pass the fakes, and in production, the real ones. It is the vocabulary of <span class="term" data-term="hexagonal-architecture">hexagonal architecture</span>.
 
 ``` { .text .ex-illus title="Illustration" }
 PlaceOrder --calls--> OrderStore (port) <--implements-- SqliteOrderStore (prod), FakeStore (test)

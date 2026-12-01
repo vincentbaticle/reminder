@@ -9,6 +9,8 @@
 
 These practical exercises come with detailed worked answers. They complement the [Staff Engineer interview: the questions](questions.md) page. There is no single answer: these are **concrete reference answers**, with code, architecture decisions, choice criteria and an oral phrasing.
 
+Each exercise starts with an **In plain words** part: the situation told simply, the words to know before reading the statement, an everyday picture, and what the interviewer is really looking for. If the topic is new to me, I read that part first.
+
 The role is mostly about helping several teams progress: architecture, quality, tooling, reliability, measurement and cross-team influence. The exercises therefore cover code, but also trade-offs and case studies. Each exercise ends with a **Read next** line pointing to the Knowledge sections that explain the notions it uses.
 
 ## How to use this document
@@ -27,6 +29,23 @@ The code examples are deliberately small so they can be done in an interview. Th
 ---
 
 ## Exercise 1. Code review: reliability, security and maintainability
+
+### In plain words
+
+**The situation.** The interviewer shows me a small PHP function that fetches a user from the database. It works, but it has serious flaws. I must find them, from the most to the least serious, write a fixed version and say how I test it.
+
+**Words to know.**
+
+- **SQL injection**: a value sent by the user is pasted as is into an SQL query, and it changes the query. With `1 OR 1=1` instead of a number, the condition is always true and the query targets the whole table.
+- **Prepared statement**: the query goes to the database with an empty slot (`:id`), and the value goes separately. The database never reads it as SQL.
+- **Contract**: what the function promises: what it accepts as input, what it returns, what it does on an error.
+- **Strict typing** (`strict_types`): a PHP setting that rejects a string where an integer is expected, instead of silently converting it.
+- **Automated analysis rule**: a tool that reads the code of every MR and blocks a dangerous pattern, like a query built with `.` and a variable.
+
+!!! noob "As noob"
+    The SQL query is a sentence I send to the database: "give me user number 42". Pasting the value into the sentence lets the visitor finish my sentence: they can write "42, or anyone". A prepared statement is a form with a reserved box: whatever is written in the box stays a value, never an instruction. **The value goes in the box, never in the sentence.**
+
+**What the interviewer looks at.** That I rank the problems by severity, that my fix really holds (strict typing included), and above all that I think beyond the function: look for the same flaw elsewhere and stop it from coming back.
 
 ### Problem
 
@@ -84,15 +103,13 @@ This version assumes the chosen contract is: positive identifier,
 convention can be acceptable as long as it is consistent across the
 application.
 
-The `declare(strict_types=1);` line is essential: without it, the
-`int $id` type does not fully protect. Since PHP 8, a string like
-`"1 OR 1=1"` is already rejected, but PHP still accepts `" 1"` or
-`"1.0"`, and converts `"1.5"` into `1` (with a mere deprecation
-warning) instead of rejecting it. With it, any string throws a
-`TypeError`. This mode applies to calls written in
-the file that declares it: it must therefore also be in the files that
-call `getUser`. The simplest way is to make it a project rule, checked
-automatically.
+The `declare(strict_types=1);` line is essential. Without it, the `int $id` type does not fully protect, because PHP converts some strings into integers instead of rejecting them:
+
+- since PHP 8, a string like `"1 OR 1=1"` is already rejected;
+- but PHP still accepts `" 1"` or `"1.0"`;
+- and it converts `"1.5"` into `1`, with a mere deprecation warning, instead of rejecting it.
+
+With that line, any string throws a `TypeError`. One trap: this mode only applies to calls written in the file that declares it. If another file calls `getUser` without that line, the silent conversion comes back. The line must therefore also be in the files that call `getUser`. The simplest way is to make it a project rule, checked automatically.
 
 Equivalent Python version. Python type hints are not checked at
 runtime: the `isinstance` check plays the role of `strict_types`, and
@@ -147,6 +164,24 @@ the test file also declares `strict_types`):
 ---
 
 ## Exercise 2. Design a test strategy for an API
+
+### In plain words
+
+**The situation.** An API creates orders: it checks the cart, computes the total, decrements the stock and requests the payment. Its tests take 40 minutes and sometimes fail for no reason, so the teams no longer trust them. I must propose a better way to test, with an example test and figures that prove the progress.
+
+**Words to know.**
+
+- **Unit test**: it tests one small rule on its own, with no database or network, in a few milliseconds. Example: two items at 10 euros make a total of 20 euros.
+- **Integration test**: it tests my code with a real dependency, like a real disposable database.
+- **Journey test** (end to end): it replays a whole journey, from request to response, with every component. Useful, but slow and fragile.
+- **Flaky test**: a test that passes or fails without any code change, for example because it depends on the time of day or on data shared with another test.
+- **Quarantine**: a flaky test is set aside. It no longer blocks the MR, and one person is in charge of fixing it.
+- **Idempotency key**: an identifier the client attaches to its request, so the API recognizes a resend and does not create two orders.
+
+!!! noob "As noob"
+    To check a car, I do not drive 100 km after every adjustment. I test the brakes on one bench, the engine on another, and keep a single road test to check that everything works together. Same here: each check goes to the cheapest place that proves it. **Many small fast tests, a few well-chosen complete ones.**
+
+**What the interviewer looks at.** That I start by putting numbers on the problem, that I put each risk at the right test level, and that I deal with flaky tests instead of rerunning or deleting them.
 
 ### Problem
 
@@ -227,8 +262,7 @@ integration test, the complete creation as a journey test.
 --8<-- "staff-engineer/02-order-total-unit-test/en/OrderTotalTest.php"
 ```
 
-Amounts are stored in minor currency units (cents here)
-to avoid rounding errors caused by floating-point numbers.
+Amounts are stored in minor currency units, here in cents: 19.99 euros becomes the integer `1999`. The reason: a decimal number (a *float*) is not exact in a computer. For example, `0.1 + 0.2` gives `0.30000000000000004`. Added up over many lines, these small gaps end up giving a total that is off by one cent. With integers, the calculation is exact.
 
 #### 5. Reduce flakiness
 
@@ -280,6 +314,23 @@ executed line does not guarantee a meaningful assertion.
 
 ## Exercise 3. Design a useful CI rather than an endless one
 
+### In plain words
+
+**The situation.** On every MR, the GitLab pipeline that checks the code takes 25 minutes, and developers wait before merging. I must make it faster, step by step, without removing any of the checks the security team wants to keep.
+
+**Words to know.**
+
+- **CI** (continuous integration): the checks that run automatically on every code change (build, tests, analysis).
+- **Pipeline, stage, job**: the pipeline is the whole set of checks. A job is one check. A stage is a step that groups jobs; the steps run one after the other.
+- **Cache**: a kept copy of a download, like the dependencies, so they are not downloaded again for every job.
+- **Lockfile**: the file that pins the exact version of each dependency (`composer.lock`). If it does not change, the dependencies do not either.
+- **Feedback time**: the time between sending my code and the answer "all good" or "it is broken".
+
+!!! noob "As noob"
+    Think of an inspection line in a factory. Today, each station waits for every station of the previous step to finish, each worker walks back to the store to fetch their tools, and even parts that did not change get inspected again. I remove no inspection: each station starts as soon as its part is ready, the tools stay on site, and only what changed is inspected again. **Same checks, less waiting.**
+
+**What the interviewer looks at.** That I measure before changing anything, that my gains cost no confidence, and that I refuse fake gains, like making tests non-blocking.
+
 ### Problem
 
 The GitLab pipeline takes 25 minutes. Developers often wait for
@@ -326,10 +377,7 @@ Conceptual example of `.gitlab-ci.yml`:
 --8<-- "staff-engineer/03-fast-ci-pipeline/en/.gitlab-ci.yml"
 ```
 
-Jobs in the same <span class="term" data-term="ci-stage">stage</span> can run in parallel if the runners
-and dependencies allow it. But with `stages` alone, a stage waits for
-the **whole** previous stage to finish. Four GitLab settings save time
-without removing any check:
+Jobs in the same <span class="term" data-term="ci-stage">stage</span> can run in parallel, if the runners (the machines that run the jobs) and the dependencies allow it. The problem is the order between stages: with `stages` alone, a stage waits for the **whole** previous stage to finish. So a fast job waits for the slowest job of the previous step, even when it does not need its result. Four GitLab settings save time without removing any check:
 
 - `needs`: the job starts as soon as `lint` is done, without waiting
   for the other jobs of the previous stage;
@@ -393,6 +441,24 @@ the real repository.
 
 ## Exercise 4. Creation API: idempotency and double submission
 
+### In plain words
+
+**The situation.** The mobile app sends "create my order". The answer is slow, so the app sends the same request again. Sometimes the server had already created the first order: the customer ends up with two. I must design the API and the code so that a resend never creates a duplicate, even when both requests arrive at the same time.
+
+**Words to know.**
+
+- **Timeout**: the waiting time runs out and the client gives up. It does not know whether the server did the work or not.
+- **Idempotent**: sending the same request twice gives the same result as sending it once.
+- **Idempotency key**: a unique identifier the app creates for one order and sends again on every attempt (`Idempotency-Key` header). The server uses it to recognize a resend.
+- **Uniqueness constraint**: a database rule that rejects two rows with the same value, for example the same customer and key pair.
+- **Race condition**: two simultaneous processes read the same situation before either one changes it, and both do the same thing.
+- **Fingerprint**: a summary computed from the request content. Two identical contents give the same fingerprint.
+
+!!! noob "As noob"
+    Think of a cloakroom with numbered tickets. A customer leaves a coat with ticket 42. If they come back with the same ticket, nobody takes a second coat: the answer is "already done". And if two people hand over ticket 42 at the same instant, there is only one hook 42, so only one coat goes in. Limit: this cloakroom only protects my database, not the payment at the external provider, which needs its own handling. **The database, with its uniqueness rule, settles it, not a check made just before.**
+
+**What the interviewer looks at.** That I explain why "check then create" is not enough when two requests arrive together, and that I think of the edge cases: different content, a request still in progress, expiring keys, external payment.
+
 ### Problem
 
 A mobile client can retry a `POST /orders` request after a
@@ -424,9 +490,7 @@ A timeout does not mean the server did nothing: it may have
 created the order and then lost the response. The client must be able to retry
 without triggering a second business operation.
 
-Use an **idempotency key** provided by the client, unique for
-one creation intent, and store this key atomically
-with the result of the operation.
+Use an **idempotency key** provided by the client: the app generates a unique identifier for each order it wants to create, and sends the same identifier on every attempt. The server stores this key with the result of the operation, atomically, that is, all or nothing: creating the order and saving its result under the key happen in the same transaction. So a resend always finds the order already created, instead of creating a second one.
 
 #### Proposed API contract
 
@@ -531,12 +595,12 @@ handleCreateOrder(customerId, key, request):
     return saved response
 ```
 
-Concurrency relies on the <span class="term" data-term="unique-constraint">uniqueness constraint</span> in the database: we try
-the insert first, and its failure is what reveals that a request with
-the same key already exists. A simple "look up then insert" would
-suffer a <span class="term" data-term="race-condition">race</span> between two concurrent requests. The `processing` status
-is saved before the order is created, so a second request sees it and
-gets `409` with `Retry-After`.
+When two requests arrive at the same time, the database's <span class="term" data-term="unique-constraint">uniqueness constraint</span> settles it. The order of operations makes all the difference:
+
+- **"Look up then insert"**: both requests look up the key at the same time, neither finds it, and each one creates an order. That is a <span class="term" data-term="race-condition">race</span>.
+- **"Insert first"**: both requests try to insert the key. The database accepts only one. The other gets an error, and that error is what tells it a request with the same key already exists.
+
+The `processing` status is saved before the order is created. So if a second request arrives while the first one is still working, it sees that status and gets `409` with `Retry-After`, which tells it in how many seconds to come back.
 
 Same logic in Python with `sqlite3` (the table and the `create_order`
 function must be adapted to the project):
@@ -547,11 +611,12 @@ function must be adapted to the project):
 
 #### Important architecture point
 
-If payment is an external service, an SQL transaction cannot on its
-own make the local database and the payment atomic. I need to
-define a robust workflow: <span class="term" data-term="idempotency">idempotent</span> payment identifier, explicit
-states, recovery on error and possibly an <span class="term" data-term="outbox-pattern">outbox</span>/<span class="term" data-term="saga-pattern">saga</span> pattern
-depending on the context.
+Payment goes through an external provider. Yet an SQL transaction only protects my own database: it cannot cancel a payment already sent to the provider. If the order is saved but the payment fails, or the other way round, the two no longer agree. I therefore need a robust workflow, designed for these cases:
+
+- an <span class="term" data-term="idempotency">idempotent</span> payment identifier, so the provider does not charge twice if I resend the request;
+- explicit states, for example "payment requested", "paid", "failed";
+- recovery on error;
+- depending on the context, the <span class="term" data-term="outbox-pattern">outbox</span> pattern (the order and the "request payment" message are saved together, then the message is sent) or the <span class="term" data-term="saga-pattern">saga</span> pattern (a series of steps, each with its own undo action).
 
 #### Must-have tests
 
@@ -586,6 +651,23 @@ depending on the context.
 ---
 
 ## Exercise 5. Case study: the QA team is described as a bottleneck
+
+### In plain words
+
+**The situation.** Management thinks the team that tests every ticket before production slows deliveries down, and wants to remove it. Nobody has figures. As a Staff Engineer, I neither defend the team on principle nor follow management blindly: I check with data, propose a limited trial and measure.
+
+**Words to know.**
+
+- **Bottleneck**: the slowest step of a chain, the one that sets the speed of everything else.
+- **Lead time**: the time between the start of a change and its release to production.
+- **Queue time**: the time a ticket waits for someone to pick it up, while nobody works on it.
+- **Escaped defect**: a bug that was not found before production, and that users run into.
+- **Shift-left**: testing earlier, as the code is written, rather than at the end.
+
+!!! noob "As noob"
+    In a bakery, customers complain about the queue and the owner wants to do without the cashier. First, I time it: maybe the queue comes from a slow oven, not from the till. And if I remove the till, someone still has to take the money. **I measure where people really wait before removing a step, and I hand its work over instead of making it disappear.**
+
+**What the interviewer looks at.** That I treat the claim as a hypothesis to check, that I ask for precise figures, and that my trial also watches quality, not just speed.
 
 ### Problem
 
@@ -648,9 +730,7 @@ be explicitly redistributed.
     the usage data.
 -   Differences by team, change type and risk level.
 
-Do not confuse correlation and causation. A longer delay when a
-QA step is present does not on its own prove that this step is
-the main cause.
+Do not confuse correlation and causation: two things that happen together do not prove that one causes the other. A longer delay when a QA step is present does not on its own prove that this step is the main cause. For example, the riskiest tickets go through QA more often, and they also take longer to develop: the delay then comes from the risk, not from QA.
 
 #### 4. Propose a reversible experiment
 
@@ -706,6 +786,23 @@ signs off to a QA that provides tools.
 ---
 
 ## Exercise 6. DORA: choosing metrics without creating bad behavior
+
+### In plain words
+
+**The situation.** A manager wants to rank the teams by number of deployments and by test coverage, and present the ranking to the executive committee. I must explain why that is risky, then propose a better dashboard.
+
+**Words to know.**
+
+- **DORA metrics**: four measures of software delivery that come from a research program: lead time, deployment frequency, change failure rate, recovery time after a failed deployment.
+- **Code coverage**: the share of code lines executed by the tests. It says a line ran, not that a test checked its result.
+- **Goodhart's law**: when a measure becomes a target, people optimize the measure instead of the real goal.
+- **Change failure rate**: the share of deployments that break something in production and need immediate intervention.
+- **Denominator**: the number I divide by. Here, the total number of deployments.
+
+!!! noob "As noob"
+    If I grade pupils by the number of pages they write, I get longer essays, not better ones. Ranking teams by coverage works the same way: tests that run code without checking anything appear, and the figure goes up. **A measure is there to learn from; once it is used to rank, it stops telling the truth.**
+
+**What the interviewer looks at.** That I name the risk (Goodhart's law) with a concrete example, and that I propose a usable alternative: shared definitions, each team facing its own curves, four metrics shown together.
 
 ### Problem
 
@@ -818,6 +915,24 @@ Complement these metrics with:
 
 ## Exercise 7. Production incident: what does the Staff Engineer do?
 
+### In plain words
+
+**The situation.** Right after a deployment, the API error rate goes from 0.1% to 15% (figures of the exercise). About fifteen people are talking in the same channel: some look for the faulty commit, others rush to prepare a fix. I am asked to take charge: I say what to do, in which order, then after the incident.
+
+**Words to know.**
+
+- **Incident commander**: the person who leads the incident. They decide and coordinate, but do not debug themselves.
+- **Mitigation**: an action that reduces the impact right away, without necessarily fixing the cause. Example: going back to the previous version.
+- **Rollback**: redeploying the previous version.
+- **Feature flag**: a configuration switch that turns a feature on or off without redeploying.
+- **Runbook**: the procedure sheet written in advance for a type of failure.
+- **Blameless review**: the post-incident analysis looks for what in the system allowed the mistake, not for who made it.
+
+!!! noob "As noob"
+    Think of a fire in a restaurant kitchen. First I turn off the gas and get people out, then I look for why it started. If everyone shouts ideas at once, nobody puts anything out: one person has to give the orders. **First stop the damage, with a single leader, then understand, then prevent it from happening again.**
+
+**What the interviewer looks at.** That I bring order back (roles, communication), that I choose a reversible action after checking it is really possible (the migration), and that the post-incident work improves the system without pointing at a culprit.
+
 ### Problem
 
 After a deployment, the API error rate rises sharply. The
@@ -903,6 +1018,23 @@ The interviewer's answers are in parentheses: the worked answer relies on them.
 
 ## Exercise 8. Getting a standard adopted without formal authority
 
+### In plain words
+
+**The situation.** I want every team to pass the same automated checks before merging code. Two teams refuse: one fears going slower, the other says its case is different. I manage nobody: I must convince, not impose.
+
+**Words to know.**
+
+- **Quality gate**: an automated barrier on the MR. If a check fails (build, tests, security), the merge is blocked.
+- **Merge request** (MR): the request to merge a code change into the main branch, reviewed before it is accepted.
+- **False positive**: an alert about a problem that is not one. Too many false positives, and teams ignore the tool.
+- **Informational mode**: the check is shown but does not block yet, while I make sure it is reliable.
+- **Time-limited exception**: a waiver granted to a team, visible to everyone and with an end date.
+
+!!! noob "As noob"
+    It is like proposing a new traffic rule in a neighborhood where I am not the mayor. If I show up with fines, people drive around it. If I first try it on a volunteer street, show there are fewer accidents and remove the useless signs, the other streets ask to follow. **I convince with a successful trial and justified rules, not with an obligation.**
+
+**What the interviewer looks at.** That I listen to objections as information, that I separate a minimal common baseline from each team's own rules, and that I plan who evolves the rules.
+
 ### Problem
 
 I propose a common <span class="term" data-term="quality-gate">quality gate</span> on <span class="term" data-term="merge-request">merge requests</span>. Two teams
@@ -985,6 +1117,23 @@ remain acceptable.
 
 ## Exercise 9. SQL performance: diagnose before optimizing
 
+### In plain words
+
+**The situation.** A page that lists a customer's orders takes 2 to 3 seconds for large customers who go far back in their history. I must find out why before fixing anything, propose an index and better pagination, and prove the gain.
+
+**Words to know.**
+
+- **Index**: a table of contents the database keeps up to date to find rows fast, without reading the whole table.
+- **Composite index**: an index on several columns at once, in a precise order, for example customer then date.
+- **Execution plan** (`EXPLAIN`): what the database plans to do to answer: which index it uses, how many rows it reads, whether it sorts.
+- **`OFFSET` pagination**: "skip the first n rows, then give the next 50". The database still reads the skipped rows.
+- **Keyset pagination**: "give the 50 rows that come after the last one I saw".
+
+!!! noob "As noob"
+    To reach page 2,000 of a phone book, `OFFSET` means turning the pages one by one from the start. Keyset pagination is a bookmark: I go straight back to where I stopped. Limit: with a bookmark, I can no longer jump straight to page 2,000, only to the next page. **I measure first, then let the database go straight to the right place instead of counting.**
+
+**What the interviewer looks at.** That I start by measuring and reading the execution plan instead of adding an index at random, and that I know the cost of an index (slower writes) and the limit of keyset pagination.
+
 ### Problem
 
 A page that lists orders is slow. The query looks like this:
@@ -1038,10 +1187,7 @@ In MySQL, `EXPLAIN` shows it: before, the `Extra` column displays
 `Using filesort` (the database sorts the rows by itself); after, that
 mention disappears.
 
-In InnoDB (MySQL), a secondary index always contains the primary key
-`id`. With an index on `(customer_id, created_at, status)`, every
-requested column is in the index: the database does not even need to
-read the table. This is called a <span class="term" data-term="covering-index">covering index</span>.
+One more step is possible. Usually, the database finds the row in the index, then reads the table to fetch the other columns. In InnoDB (MySQL's storage engine), a secondary index always contains the primary key `id`. So with an index on `(customer_id, created_at, status)`, every requested column is already in the index: the database does not even need to read the table. This is called a <span class="term" data-term="covering-index">covering index</span>.
 
 Check the plan after creating it and measure the effect. An extra
 index slows down writes and uses space: it should not
@@ -1069,19 +1215,14 @@ common form of cursor pagination):
 --8<-- "staff-engineer/09-sql-keyset-pagination/en/keyset_page.sql"
 ```
 
-The first query reads 100,050 index entries and throws 100,000 away:
-the deeper the page, the slower it gets. The second one restarts from
-the last row seen (its date and `id`, sent back to the client as the
-cursor): with an index on `(customer_id, created_at, id)`, the database
-jumps straight to the right place and reads 50 entries, whatever the
-page. The `id` breaks ties between two orders created in the same
-second. Limit: I can no longer jump straight to page 2,000, only to
-the next one. I write the condition in its expanded form,
-`created_at < ? OR (created_at = ? AND id < ?)`. The short form
-`(created_at, id) < (?, ?)` returns the same rows, but on MySQL 8.4,
-`EXPLAIN` shows that the database does not use it to narrow the range
-read in the index: it rereads the customer's 100,050 entries, like the
-`OFFSET`, and the gain is gone.
+The difference, point by point:
+
+- **With `OFFSET`**, the first query reads 100,050 index entries and throws 100,000 away. The deeper the page, the slower it gets.
+- **With keyset pagination**, the second one restarts from the last row seen: its date and `id`, sent back to the client as the cursor. With an index on `(customer_id, created_at, id)`, the database jumps straight to the right place and reads 50 entries, whatever the page.
+- **Why the `id`**: two orders can be created in the same second. The `id` breaks the tie, so that no order is skipped or repeated from one page to the next.
+- **Limit**: I can no longer jump straight to page 2,000, only to the next one.
+
+A writing detail matters. I write the condition in its expanded form, `created_at < ? OR (created_at = ? AND id < ?)`. The short form `(created_at, id) < (?, ?)` returns the same rows, but on MySQL 8.4, `EXPLAIN` shows that the database does not use it to narrow the range read in the index: it rereads the customer's 100,050 entries, like the `OFFSET`, and the gain is gone.
 
 #### Possible spoken answer
 
@@ -1101,6 +1242,24 @@ read in the index: it rereads the customer's 100,050 entries, like the
 ---
 
 ## Exercise 10. Security: handling a vulnerable dependency
+
+### In plain words
+
+**The situation.** A security tool reports a flaw in a library the application uses indirectly. The fix exists, but it requires a big upgrade that could break the code. I must assess the real risk, choose a proportionate plan, and make sure the next alerts are handled better.
+
+**Words to know.**
+
+- **Transitive dependency**: a library I did not choose myself, but that one of my libraries uses.
+- **Major upgrade**: a version change (from 2.x to 3.x) that can change how the library is used, and so break my code.
+- **CVSS**: a score from 0 to 10 that says how serious a flaw is if someone exploits it.
+- **EPSS**: a probability that the flaw will actually be exploited within the next 30 days.
+- **Reachability**: does my code really call the vulnerable part of the library?
+- **Mitigation**: a temporary protection that lowers the risk while waiting for the real fix.
+
+!!! noob "As noob"
+    A carmaker recalls a model for a brake defect. Before taking everything apart, I check: does my car have that part, do I drive in the conditions where the defect shows up, and have accidents already happened? If so, I act fast; if not, I plan, and I write down my decision with a review date. **Severity, probability and real exposure set the urgency, not the alert alone.**
+
+**What the interviewer looks at.** That I do not follow the tool blindly, without ignoring the alert because the fix is expensive either, and that every exception is written down, justified and dated.
 
 ### Problem
 
@@ -1155,10 +1314,7 @@ the real exposure.
 -   If a major upgrade is required: isolate the change,
     add compatibility tests, plan a short migration
     and assign an owner.
--   If the risk is low or not applicable: write the exception in the
-    scanner configuration, with the evidence, the owner and an expiry
-    date, so the alert comes back by itself, rather than silently
-    closing the alert.
+-   If the risk is low or not applicable: do not close the alert silently. Write the exception in the scanner configuration, with the evidence, the owner and an expiry date. On that date, the alert comes back by itself, and someone has to review it again.
 
 #### 3. Cross-team prevention
 
@@ -1184,6 +1340,23 @@ the real exposure.
 ---
 
 ## Exercise 11. Architecture: extract a service or keep a monolith?
+
+### In plain words
+
+**The situation.** A team wants to take price calculation out of the main application and turn it into a separate service, because that code is complicated and changes often. I must say what I check before deciding, my starting position, and the steps up to a possible extraction.
+
+**Words to know.**
+
+- **Monolith**: an application in a single block, deployed at once, where modules call each other directly inside the same program.
+- **Microservice**: a small separate service, deployed on its own, that the others call over the network.
+- **Modular monolith**: a monolith whose modules have clear boundaries: each one exposes a single entry point.
+- **import-linter**: a Python tool that fails the CI when a module imports the inside of another one instead of going through its entry point.
+- **Conway's law**: a software's architecture ends up mirroring the organization of the teams that build it.
+
+!!! noob "As noob"
+    In a house, the kitchen is a mess. Building a second house to put the kitchen in does not tidy anything, and now I have to cross the garden for every meal. First I tidy the kitchen and give it a clear door; I only build next door if it really needs its own hours and its own staff. **I separate in the code first; I separate over the network only if the gain is proven.**
+
+**What the interviewer looks at.** That I tell messy code apart from a real need for a separate service, that I weigh the cost of the network and of running it, and that I propose a first step checked by CI.
 
 ### Problem
 
@@ -1233,22 +1406,18 @@ With import-linter, a contract of a few lines in `pyproject.toml` is enough:
 --8<-- "staff-engineer/11-modular-monolith-boundary/en/pyproject.toml"
 ```
 
-`lint-imports` then fails if `app.orders` imports
-`app.pricing.internal`, and the only entry point left is `app.pricing`.
-The `allow_indirect_imports` line matters: without it, a `forbidden`
-contract also forbids indirect paths. Yet `app.orders` imports
-`app.pricing`, which itself imports `app.pricing.internal`: the
-official entry point would break the contract and the CI would fail on
-correct code.
+`lint-imports` then fails if `app.orders` imports `app.pricing.internal`, and the only entry point left is `app.pricing`.
+
+The `allow_indirect_imports` line matters. Without it, a `forbidden` contract also forbids indirect paths, that is, paths that go through an intermediate module. Yet the normal path is precisely indirect:
+
+1. `app.orders` imports `app.pricing`, the official entry point;
+2. `app.pricing` itself imports `app.pricing.internal`.
+
+Without that line, the tool would see a path from `app.orders` to `app.pricing.internal`, and the CI would fail on correct code.
 The full version (layers, frozen exceptions, testing the rule) is in
 [Architecture: Fitness functions](../../knowledge/architecture.md#fitness-functions).
 
-Extraction becomes more relevant if independent deployment,
-scaling, data ownership or team organization brings a
-measurable benefit greater than the cost of distribution. <span class="term" data-term="conway-law">Conway's law</span>
-(Melvin Conway, 1968) is a reminder: architecture ends up mirroring the
-organization. Extracting a service only makes sense if a team can fully
-own it.
+Extraction becomes more relevant if it brings a measurable benefit, greater than the cost of a distributed system (network calls that can fail, deployments to coordinate, one more service to watch). That benefit can come from four sides: deploying price calculation on its own, scaling it on its own when the load rises, giving it exclusive ownership of its data, or handing it to a separate team. <span class="term" data-term="conway-law">Conway's law</span> (Melvin Conway, 1968) is a reminder: architecture ends up mirroring the organization. Extracting a service only makes sense if a team can fully own it.
 
 #### Gradual decision
 
@@ -1278,6 +1447,23 @@ own it.
 ---
 
 ## Exercise 12. Technical coaching: a developer proposes a fragile solution
+
+### In plain words
+
+**The situation.** While reviewing an MR, I see that a developer replaced two small, nearly identical CSV export functions with a generic class that takes six parameters. It works, but it is harder to read than what it replaces. I must write my review comment, propose an alternative in Python, and talk to the developer without discouraging them.
+
+**Words to know.**
+
+- **Abstraction**: a general piece of code that replaces several specific cases, like a class that can do every export.
+- **Duplication**: the same code, or nearly, written in two places.
+- **Premature abstraction**: an abstraction written before knowing what is truly common, which plans for cases that do not exist.
+- **Rule of three**: I accept duplication at the second case, and factor it out at the third.
+- **Cognitive cost**: the effort it takes to understand code before being able to change it.
+
+!!! noob "As noob"
+    Before buying a toolbox with twenty compartments, I wait to know which tools I actually store. With two screwdrivers, two hooks on the wall are enough. At the third tool, I see what they have in common and choose the right storage. **A bit of repetition costs less than complicated storage designed too early.**
+
+**What the interviewer looks at.** The tone as much as the substance: that I ask questions instead of giving a verdict, that I back my position with a known criterion, and that I help the developer grow rather than impose my own code.
 
 ### Problem
 
@@ -1396,6 +1582,23 @@ day an export really needs it.
 ---
 
 ## Exercise 13. Wrap-up question: my first 90 days
+
+### In plain words
+
+**The situation.** I am asked what I would do during my first three months as a Staff Engineer, in a company with eight product teams and one platform team. I must give a month-by-month plan, with what I deliver at the end of each month.
+
+**Words to know.**
+
+- **Staff Engineer**: a very experienced engineer whose role is to help several teams progress, without managing them.
+- **Pain point**: a problem that bothers the teams every day, like tests that fail at random.
+- **Small visible win**: a quick, useful improvement that shows I bring something and gives me credibility.
+- **Baseline**: the starting measurement, taken before changing anything, so I can compare later.
+- **Roadmap**: the list of planned work, in order.
+
+!!! noob "As noob"
+    Think of a new doctor joining a hospital ward. They do not operate on day one: they listen, examine, and have the team review their diagnosis. Then they try a treatment on a few patients, and only extend it if it works. **Understand, then try small, then prove before extending.**
+
+**What the interviewer looks at.** That I do not arrive with a ready-made overhaul, that I earn the teams' trust, and that each month has a concrete deliverable and a measurement.
 
 ### Problem
 

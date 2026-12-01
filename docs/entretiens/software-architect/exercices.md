@@ -9,6 +9,8 @@
 
 Cette page rassemble des exercices pratiques avec leurs corrigés détaillés. Elle complète [la page des questions](questions.md) : là où les questions demandent un raisonnement, les exercices demandent un résultat au tableau. Il n'existe pas de réponse unique ; je cherche plutôt des **réponses de référence concrètes** : schémas, estimations, décisions écrites, code de résilience et formulation orale.
 
+Chaque exercice commence par une partie **En clair** : la situation racontée simplement, les mots à connaître avant de lire l'énoncé, une image de la vie courante, et ce que le recruteur cherche vraiment. Si je découvre le sujet, je lis cette partie d'abord.
+
 Le poste visé est celui d'une personne qui conçoit des systèmes répartis sur plusieurs équipes et qui défend ses compromis. Les exercices sont donc surtout des exercices de conception au tableau, avec quelques morceaux de code là où l'architecture se joue dans le détail (saga, client résilient, règles de dépendances). Chaque exercice renvoie, par une ligne **À relire**, aux sections de Knowledge qui expliquent les notions dont il a besoin.
 
 ## Comment utiliser cette page
@@ -27,6 +29,24 @@ Au total, je vise 45 minutes. Si le recruteur m'emmène sur un détail, je le su
 ---
 
 ## Exercice 1. Concevoir un raccourcisseur d’URL
+
+### En clair
+
+**La situation.** Je conçois un service qui transforme une adresse web très longue en lien court, facile à partager dans un message. Quand quelqu'un clique sur le lien court, le service le renvoie vers la vraie adresse et compte le clic. Un lien est ouvert bien plus souvent qu'il n'est créé : c'est la redirection qui doit être rapide et ne jamais tomber.
+
+**Les mots à connaître.**
+
+- **Redirection** : la réponse du serveur qui dit au navigateur « la page est ailleurs, à cette adresse » (codes `301` ou `302`).
+- **Ordre de grandeur** : un calcul arrondi, fait de tête, pour savoir si je parle de 40 ou de 40 000 requêtes par seconde.
+- **p99** : le temps de réponse sous lequel passent 99 requêtes sur 100. « p99 sous 50 ms » veut dire qu'une requête sur cent au plus dépasse 50 ms.
+- **Base62** : écrire un nombre avec 62 symboles (chiffres, minuscules, majuscules). Avec 7 symboles, j'ai environ 3 500 milliards de codes possibles.
+- **Cache** : une copie en mémoire des réponses fréquentes, bien plus rapide à lire que la base (ici Redis).
+- **Réplica en lecture** : une copie de la base qui sert les lectures. Elle reçoit les changements avec un petit retard.
+
+!!! noob "As noob"
+    C'est le vestiaire d'un théâtre. Je dépose un long manteau, on me donne un petit ticket ; plus tard, n'importe qui avec le ticket récupère le manteau. Si les numéros des tickets se suivent, un curieux peut demander les tickets 41, 42, 43 et voir tous les manteaux : d'où des codes tirés au hasard. Limite de l'image : ici, le même ticket est présenté des centaines de fois, donc le comptoir doit surtout être rapide à rendre, pas à recevoir. **Créer est rare, ouvrir est constant : je conçois pour la lecture.**
+
+**Ce que le recruteur regarde.** Que je pose les chiffres avant de dessiner, que j'explique le choix du code court et du `302`, et que je refuse la complexité inutile (microservices, partitionnement) tant que les chiffres ne la demandent pas.
 
 ### Énoncé
 
@@ -103,7 +123,12 @@ GET /aZ3k9Qx
 Location: https://example.com/a/very/long/path
 ```
 
-Le choix du code de <span class="term" data-term="http-redirect">redirection</span> est un vrai compromis (RFC 9110, 2022) : `301` (permanente) est mise en cache par les navigateurs, donc moins de charge mais des clics invisibles et une destination impossible à changer ; `302` (temporaire) fait passer chaque clic par le service, donc des statistiques justes. Comme le produit veut compter les clics, je prendrais `302`.
+Le choix du code de <span class="term" data-term="http-redirect">redirection</span> est un vrai compromis (RFC 9110, 2022). Deux codes sont possibles :
+
+- `301` (redirection permanente) : le navigateur la garde en mémoire. Au clic suivant, il va directement à la destination sans repasser par le service. Donc moins de charge, mais ces clics ne sont pas comptés, et la destination ne peut plus changer.
+- `302` (redirection temporaire) : le navigateur repasse par le service à chaque clic. Donc chaque clic est compté, et les statistiques sont justes.
+
+Comme le produit veut compter les clics, je prendrais `302`.
 
 #### 4. Le modèle de données
 
@@ -152,7 +177,7 @@ La version retenue : des codes aléatoires et une contrainte d'unicité.
 - **Instances <span class="term" data-term="stateless">sans état</span>** derrière un répartiteur de charge : on en ajoute selon la charge.
 - **Cache en <span class="term" data-term="cache-aside">cache-aside</span>** devant la base : les liens récents et populaires concentrent l’essentiel des clics (hypothèse à vérifier sur les vraies données). 10 millions de liens chauds x 500 octets font 5 Go, une seule instance Redis suffit. Pas d’invalidation complexe : un lien ne change presque jamais, une suppression efface la clé.
 - **Cache négatif** court pour les codes inexistants, sinon un robot qui teste des codes au hasard tape directement la base.
-- **<span class="term" data-term="read-replica">Réplicas en lecture</span>** pour les défauts de cache. Le créateur qui ouvre son lien juste après l’avoir créé lit le primaire (ou le cache rempli à l’écriture), sinon il pourrait obtenir un `404` à cause du retard de réplication.
+- **<span class="term" data-term="read-replica">Réplicas en lecture</span>** pour les défauts de cache (le code demandé n'est pas dans le cache). Un piège : un réplica reçoit les nouveautés avec un petit retard. Si le créateur ouvre son lien juste après l'avoir créé et que la lecture tombe sur un réplica pas encore à jour, il obtient un `404`. Donc ce cas lit le primaire (ou le cache, rempli dès l'écriture).
 - **Clics hors du chemin critique** : la redirection publie un événement dans une file, un consommateur agrège les compteurs. Si la file est lente, la redirection ne l’est pas.
 - **<span class="term" data-term="sharding">Partitionnement</span>** par hachage du code seulement si une base ne suffit plus en écriture ou en taille, ce que les estimations ne montrent pas.
 
@@ -184,6 +209,24 @@ flowchart LR
 ---
 
 ## Exercice 2. Rédiger un ADR : quelle base pour un catalogue produits ?
+
+### En clair
+
+**La situation.** Deux équipes se disputent sur la base qui doit stocker le catalogue produits : PostgreSQL, déjà exploité dans l'entreprise, ou une base « orientée documents », plus souple. Je dois trancher par écrit, dans un document court qui dit la décision, ce qu'elle coûte et quand la revoir. Puis je montre la table qui en découle.
+
+**Les mots à connaître.**
+
+- **ADR** (*Architecture Decision Record*) : une page courte qui garde une décision d'architecture : le contexte, le choix, les options écartées, les conséquences.
+- **Base orientée documents** : une base qui range chaque produit comme un document JSON complet, sans colonnes fixées à l'avance (MongoDB par exemple).
+- **JSONB** : un type de colonne PostgreSQL qui stocke du JSON dans une table classique et sait chercher dedans, par exemple « les produits dont `color` vaut `red` ».
+- **Grille de critères** : un tableau qui note chaque option sur des critères pondérés, choisis avant de noter.
+- **JSON Schema** : un fichier qui décrit la forme attendue d'un JSON (champs obligatoires, valeurs permises), pour refuser un produit mal rempli.
+- **Transaction** : un groupe de modifications qui réussissent toutes ou échouent toutes, comme changer le produit, son prix et son stock d'un coup.
+
+!!! noob "As noob"
+    C'est choisir un rangement pour une boutique. Une étagère à cases étiquetées (les colonnes) pour ce que tous les produits ont en commun, plus une boîte libre par produit (le JSONB) pour ce qui varie, plutôt qu'un deuxième meuble que personne ne sait entretenir. L'ADR est le mot collé sur le meuble : pourquoi ce rangement, et à partir de quand il faudra en changer. **Une décision écrite avec son prix et sa condition de révision, pas une préférence.**
+
+**Ce que le recruteur regarde.** Que les critères et leurs poids soient posés avant de noter, que le coût d'exploitation compte, et que l'ADR dise ce que je sacrifie et quand je rouvre la décision.
 
 ### Énoncé
 
@@ -269,7 +312,7 @@ Le schéma de chaque catégorie est un JSON Schema versionné dans le dépôt et
 --8<-- "software-architect/02-product-catalog/fr/red_m_tshirts.sql"
 ```
 
-L’<span class="term" data-term="gin-index">index GIN</span> avec `jsonb_path_ops` sert l’opérateur de contenance `@>`, plus compact que l’option par défaut mais limité à cet usage (documentation PostgreSQL, à vérifier pour la version utilisée). JSONB existe depuis PostgreSQL 9.4 (2014).
+L’<span class="term" data-term="gin-index">index GIN</span> est un index fait pour chercher à l’intérieur d’un JSON. Avec l’option `jsonb_path_ops`, il sert l’opérateur de contenance `@>`, qui répond à « ce JSON contient-il ces paires clé-valeur ? ». Il est plus compact que l’option par défaut, mais ne sert qu’à cet opérateur (documentation PostgreSQL, à vérifier pour la version utilisée). JSONB existe depuis PostgreSQL 9.4 (2014).
 
 Le <span class="term" data-term="json-schema">JSON Schema</span> cité dans l’ADR : un document JSON qui décrit la forme attendue d’un autre document JSON (champs obligatoires, types, valeurs permises), ici dans sa version 2020-12. Celui de la catégorie `tshirt`, vérifié par l’application avant l’`INSERT` :
 
@@ -295,6 +338,24 @@ Les attributs `{"color": "red", "size": "XXL"}` sont refusés avant d’atteindr
 ---
 
 ## Exercice 3. Dessiner les vues C4 d’une plateforme de réservation
+
+### En clair
+
+**La situation.** Une plateforme permet de réserver un créneau chez un coiffeur ou un coach, de payer en ligne et de recevoir une confirmation. Je la dessine au tableau à deux niveaux de zoom : une vue d'ensemble pour la direction, les briques techniques pour les équipes. Puis j'explique comment deux clients ne peuvent jamais obtenir le même créneau.
+
+**Les mots à connaître.**
+
+- **Modèle C4** : une façon de dessiner un logiciel en quatre niveaux de zoom, du plus large (le contexte) au plus fin (le code), comme une carte du pays puis le plan d'une ville.
+- **Vue de contexte** : le système dessiné comme une seule boîte, entouré de ses utilisateurs et des systèmes externes dont il dépend.
+- **Conteneur** (au sens C4) : toute chose qui tourne ou stocke des données à part : une application web, une API, une base. Rien à voir avec Docker.
+- **Webhook** : un appel HTTP qu'un service externe m'envoie quand un événement arrive, par exemple « le paiement 42 a réussi ».
+- **Courtier de messages** : une boîte aux lettres entre services. Un service y dépose un message, un autre le traite plus tard.
+- **Contrainte d'exclusion** : une règle PostgreSQL qui refuse deux réservations dont les horaires se chevauchent chez le même prestataire.
+
+!!! noob "As noob"
+    La vue de contexte est la carte du pays, la vue de conteneurs le plan de la ville : chaque public reçoit la bonne échelle, et une carte sans légende ni nom de rues ne sert à rien. Pour les créneaux, c'est le carnet de rendez-vous unique de l'accueil : deux clients peuvent appeler en même temps, mais un seul carnet tranche, et c'est la base. **Une vue par public, des flèches qui disent quoi et comment, et la base comme seul arbitre des créneaux.**
+
+**Ce que le recruteur regarde.** Des schémas lisibles (chaque boîte a un rôle, chaque flèche un verbe et un protocole), les dépendances externes repérées comme des risques, et une vraie garantie contre la double réservation.
 
 ### Énoncé
 
@@ -450,6 +511,24 @@ La <span class="term" data-term="exclusion-constraint">contrainte d’exclusion<
 
 ## Exercice 4. Découper un monolithe e-commerce en bounded contexts
 
+### En clair
+
+**La situation.** Une boutique en ligne est une seule grosse application, avec une seule base de 20 tables. Quatre équipes y travaillent, et le changement de l'une bloque ou casse le travail des autres. Je propose comment la découper en parties autonomes, je montre qui dépend de qui, et je dis quelle partie sortir en premier.
+
+**Les mots à connaître.**
+
+- **Monolithe** : une application unique, déployée d'un seul bloc. Un petit changement oblige à tout redéployer.
+- **Bounded context** : une partie du métier où chaque mot a un seul sens. « Produit » ne veut pas dire la même chose au catalogue (photos, description) et à l'expédition (poids, dimensions).
+- **Event Storming** : un atelier où le métier et la technique collent au mur, sur des post-it, les événements du métier dans l'ordre du temps (« commande passée », « colis expédié »).
+- **Carte de contextes** : le schéma qui montre quel contexte dépend de quel autre, et comment ils se parlent.
+- **Couche anticorruption** : un traducteur entre mon modèle et celui d'un système externe, pour que ses mots n'envahissent pas mon code.
+- **Figuier étrangleur** : remplacer l'ancien système morceau par morceau, le nouveau prenant la main petit à petit, au lieu de tout réécrire d'un coup.
+
+!!! noob "As noob"
+    C'est une grande cuisine où quatre brigades partagent le même plan de travail et le même frigo : chacune gêne les autres. Je ne construis pas quatre restaurants d'un coup. Je trace d'abord des zones au sol, je vérifie que chacun les respecte, puis je déménage la brigade la plus facile à isoler. **Des frontières qui suivent le métier et les équipes, vérifiées dans le code avant de devenir des services séparés.**
+
+**Ce que le recruteur regarde.** Que le découpage réponde à un problème nommé, que les frontières viennent du métier et pas des tables, et que l'ordre d'extraction soit justifié par le risque et le couplage.
+
 ### Énoncé
 
 `shop-monolith` est une application unique avec une base partagée de 20 tables : `customers`, `addresses`, `products`, `categories`, `product_images`, `prices`, `promotions`, `stock_levels`, `warehouses`, `carts`, `cart_items`, `orders`, `order_lines`, `payments`, `refunds`, `invoices`, `shipments`, `carriers`, `reviews`, `newsletter_subscriptions`. Quatre équipes y travaillent et se bloquent à chaque livraison. Je dois proposer, en 45 minutes au tableau, un découpage, une carte des relations et l’ordre d’extraction.
@@ -513,7 +592,14 @@ flowchart LR
     PSP -- "U/D, couche anticorruption" --> PAY
 ```
 
-Relations à nommer : **client-fournisseur** (l’aval exprime ses besoins, l’amont planifie), **conformiste** (l’aval subit le modèle de l’amont), **<span class="term" data-term="anti-corruption-layer">couche anticorruption</span>** (une traduction protège notre modèle d’un modèle externe), **langage publié** (des événements au format versionné). Je n’utiliserais pas de **noyau partagé** (un modèle commun à deux contextes) : c’est la base partagée sous un autre nom.
+Relations à nommer :
+
+- **client-fournisseur** : l’aval exprime ses besoins, l’amont planifie pour y répondre.
+- **conformiste** : l’aval subit le modèle de l’amont tel quel.
+- **<span class="term" data-term="anti-corruption-layer">couche anticorruption</span>** : une traduction protège notre modèle d’un modèle externe.
+- **langage publié** : des événements au format versionné.
+
+Je n’utiliserais pas de **noyau partagé** (un modèle commun à deux contextes) : c’est la base partagée sous un autre nom.
 
 #### 4. Quoi extraire en premier, et pourquoi
 
@@ -547,6 +633,24 @@ Je commencerais par l’Expédition : peu de dépendances entrantes, un déclenc
 ---
 
 ## Exercice 5. Saga de commande : paiement, stock, livraison et compensations
+
+### En clair
+
+**La situation.** Une commande passe par trois services : l'un réserve le stock, l'autre débite le client, le dernier crée le colis. Chacun a sa propre base, donc je ne peux pas tout valider d'un seul coup. J'écris le programme qui enchaîne les étapes, qui annule proprement ce qui a été fait quand une étape échoue, et qui reprend là où il en était après un plantage.
+
+**Les mots à connaître.**
+
+- **Saga** : une suite de petites transactions, une par service, à la place d'une grande transaction impossible entre plusieurs bases.
+- **Compensation** : l'action métier qui annule une étape réussie : rembourser un paiement, libérer un stock réservé.
+- **Orchestrateur** : le programme central qui dit à chaque service quoi faire, dans quel ordre, et qui retient où en est chaque commande.
+- **Clé d'idempotence** : un identifiant joint à chaque demande (`o-42:charge_payment`). Si la même demande revient, le service répond « déjà fait » au lieu de débiter deux fois.
+- **Outbox** : une table où j'écris l'événement à publier, dans la même transaction que le changement d'état. Un relais le publie ensuite.
+- **Machine à états** : la liste des états possibles d'une commande et des passages autorisés entre eux.
+
+!!! noob "As noob"
+    C'est organiser un voyage : je réserve l'hôtel (annulable), puis je paie le vol, puis la voiture de location. Si le paiement du vol est refusé, je n'efface pas le passé : j'annule l'hôtel. Et si la ligne coupe pendant un paiement sans que je sache s'il est passé, je rappelle avec le même numéro de dossier, pour ne pas payer deux fois. **Des étapes que je sais annuler, dans le bon ordre, et que je peux rejouer sans doublon.**
+
+**Ce que le recruteur regarde.** L'ordre des étapes (la plus dure à annuler en dernier), la différence entre un refus et un délai dépassé, l'idempotence de chaque appel, et le cas d'un arrêt au pire moment.
 
 ### Énoncé
 
@@ -594,7 +698,10 @@ Les <span class="term" data-term="state-machine">états possibles</span> et les 
 --8<-- "software-architect/05-order-saga/fr/saga.py"
 ```
 
-Deux types d’erreur, deux traitements : `StepRejected` (carte refusée, stock épuisé) est une réponse définitive, on compense. Un délai dépassé ne dit pas si l’étape a eu lieu : l’exception remonte, l’état sauvegardé reste celui d’avant, et une tâche de reprise relance `run` plus tard avec la même clé.
+Deux types d’erreur, deux traitements :
+
+- `StepRejected` (carte refusée, stock épuisé) est une réponse définitive : le service a dit non. Donc on compense.
+- Un délai dépassé ne dit pas si l’étape a eu lieu : le débit a peut-être été fait, ou pas. Donc on ne compense pas à l’aveugle : l’exception remonte, l’état sauvegardé reste celui d’avant, et une tâche de reprise relance `run` plus tard avec la même clé.
 
 #### 4. L’étape idempotente, côté participant
 
@@ -623,7 +730,7 @@ Avec le <span class="term" data-term="outbox-pattern">pattern outbox</span>, `st
 --8<-- "software-architect/05-order-saga/fr/outbox.sql"
 ```
 
-Un relais lit `outbox` et publie. Il peut publier deux fois après un arrêt : la livraison est <span class="term" data-term="at-least-once">au moins une fois</span>, les consommateurs dédoublonnent sur `event_id`.
+Un relais lit la table `outbox` et publie chaque événement dans le courtier. S’il s’arrête après avoir publié mais avant de noter l’événement comme envoyé, il le republie au redémarrage. La livraison est donc <span class="term" data-term="at-least-once">au moins une fois</span> : un événement peut arriver deux fois, jamais zéro. Les consommateurs dédoublonnent sur `event_id` : un `event_id` déjà vu est ignoré.
 
 #### 6. Le chemin d’échec en séquence
 
@@ -684,6 +791,24 @@ Sans clé d’idempotence, t4 débiterait le client deux fois.
 
 ## Exercice 6. Client résilient : timeout, retry avec backoff et jitter, circuit breaker
 
+### En clair
+
+**La situation.** Hier, le service des prix a ralenti pendant dix minutes. Le service des commandes l'attendait sans limite, il s'est bloqué à son tour, puis tout le site est tombé. J'écris le client HTTP qui empêche la lenteur d'un service de faire tomber les autres, avec ses tests.
+
+**Les mots à connaître.**
+
+- **Délai d'attente** (*timeout*) : le temps maximal que j'accepte d'attendre une réponse avant d'abandonner.
+- **Retry** : refaire un appel qui a échoué, au cas où l'erreur était passagère.
+- **Backoff exponentiel et jitter** : attendre de plus en plus longtemps entre deux essais (100 ms, puis 200 ms, puis 400 ms), avec une part de hasard pour que tous les clients ne réessaient pas au même instant.
+- **Disjoncteur** (*circuit breaker*) : après plusieurs échecs, j'arrête d'appeler le service malade pendant un moment, puis je fais un essai.
+- **Idempotent** : un appel que je peux refaire sans effet de plus, comme lire un prix. Débiter une carte ne l'est pas.
+- **Budget de retries** : une limite sur la part des requêtes qui ont le droit d'être réessayées, par exemple 10 %.
+
+!!! noob "As noob"
+    C'est appeler un service client. Je ne reste pas en ligne indéfiniment (délai d'attente), je rappelle un peu plus tard et pas toutes les secondes (backoff), et si la ligne est saturée depuis une heure, j'arrête et je réessaie plus tard (disjoncteur). Si toute la ville rappelle à la même seconde, la ligne ne se libère jamais : d'où le hasard dans l'attente. **Échouer vite et réessayer avec mesure, pour qu'une panne reste locale.**
+
+**Ce que le recruteur regarde.** Que je sache expliquer pourquoi la panne s'est propagée, que je ne réessaie que les appels sans risque, et que je voie l'effet multiplicateur des retries empilés sur plusieurs couches.
+
 ### Énoncé
 
 `orders-service` appelle `pricing-service` en HTTP à chaque commande. Hier, `pricing-service` a ralenti pendant dix minutes : les threads de `orders-service` ont tous attendu, puis `orders-service` est tombé à son tour, puis le site entier. **Ce qu'on me demande**, en 45 minutes, en Python :
@@ -740,7 +865,13 @@ La version qui tient :
 --8<-- "software-architect/06-resilient-client/fr/resilient_client.py"
 ```
 
-Choix à expliquer : `operation` reçoit le délai d’attente et le passe au client HTTP ; seules les erreurs passagères comptent pour le disjoncteur (un `400` est une erreur de l’appelant, pas une panne de la dépendance) ; l’horloge, le `sleep` et le générateur aléatoire sont injectés pour des tests sans attente réelle. Le jitter « complet » vient de Marc Brooker, « Exponential Backoff And Jitter », AWS Architecture Blog (2015).
+Choix à expliquer :
+
+- `operation` reçoit le délai d’attente et le passe au client HTTP.
+- Seules les erreurs passagères comptent pour le disjoncteur. Un `400` est une erreur de l’appelant (une requête mal formée), pas une panne de la dépendance : il ne doit pas ouvrir le disjoncteur.
+- L’horloge, le `sleep` et le générateur aléatoire sont injectés. Les tests les remplacent par des faux, donc ils vérifient les attentes sans attendre réellement.
+
+Le jitter « complet » vient de Marc Brooker, « Exponential Backoff And Jitter », AWS Architecture Blog (2015).
 
 #### 4. Les états du disjoncteur
 
@@ -768,12 +899,19 @@ Ouvert, le client échoue tout de suite sans appeler : `orders-service` peut ré
 
 #### 6. Les tempêtes de retries
 
-Une <span class="term" data-term="retry-storm">tempête de retries</span>, c’est quand les retries censés aider une dépendance fragile l’achèvent. Exemple : trois couches (`gateway`, `orders-service`, `pricing-service`) qui font chacune jusqu’à 3 retries, soit 4 tentatives. Quand la base derrière `pricing-service` sature, une requête utilisateur devient 4 x 4 x 4 = 64 requêtes sur cette base, au moment exact où elle a le moins de marge. Et sans jitter, tous les clients réessaient au même instant, par vagues.
+Une <span class="term" data-term="retry-storm">tempête de retries</span>, c’est quand les retries censés aider une dépendance fragile l’achèvent. Exemple avec trois couches (`gateway`, `orders-service`, `pricing-service`) qui font chacune jusqu’à 3 retries, soit 4 tentatives :
+
+1. La base derrière `pricing-service` sature et répond en erreur.
+2. `pricing-service` essaie 4 fois vers la base.
+3. `orders-service` reçoit une erreur et rappelle `pricing-service` jusqu’à 4 fois en tout : 4 x 4 essais sur la base.
+4. `gateway` fait de même avec `orders-service`.
+
+Une seule requête utilisateur devient 4 x 4 x 4 = 64 requêtes sur cette base, au moment exact où elle a le moins de marge. Et sans jitter, tous les clients réessaient au même instant, par vagues.
 
 Les parades se combinent :
 
 - **Retry à un seul niveau** de la pile, celui qui appelle directement la dépendance ; les autres échouent vite.
-- **Budget de retries** : Google, « Site Reliability Engineering » (2016), chapitre sur la surcharge, propose au plus 3 tentatives par requête et un ratio de retries de 10 % par client. Quand la dépendance est malade, le budget s’épuise et la charge reste à environ 1,1 fois le trafic normal au lieu de 3 fois.
+- **Budget de retries** : Google, « Site Reliability Engineering » (2016), chapitre sur la surcharge, propose au plus 3 tentatives par requête et un ratio de retries de 10 % par client. Concrètement, un client ne réessaie pas plus d’une requête sur dix. Quand la dépendance est malade, ce budget s’épuise vite, et la charge reste à environ 1,1 fois le trafic normal au lieu de 3 fois.
 - **Jitter** pour étaler les retries dans le temps.
 - **Respecter `Retry-After`** et ne jamais réessayer un `429` ou un `503` avant le délai indiqué.
 - **Propager une échéance** : si la requête d’origine a 2 s au total, inutile de lancer un retry à 1,9 s.
@@ -794,6 +932,24 @@ Les parades se combinent :
 ---
 
 ## Exercice 7. Estimation de capacité : un service de notifications pour 10 millions d’utilisateurs
+
+### En clair
+
+**La situation.** Une application de 10 millions d'inscrits envoie des notifications (push, e-mail, dans l'application). J'estime au tableau, de tête, combien de messages par seconde, combien de stockage et combien de serveurs il faut. Personne n'attend le chiffre exact : le recruteur regarde si mes hypothèses sont claires et mon calcul juste.
+
+**Les mots à connaître.**
+
+- **Calcul de coin de table** : un calcul rapide avec des chiffres ronds, pour obtenir un ordre de grandeur.
+- **QPS** : le nombre de requêtes par seconde.
+- **Pic** : le moment le plus chargé, ici l'heure de pointe ou une campagne envoyée à tout le monde d'un coup.
+- **Loi de Little** : requêtes en cours = débit × durée de chaque requête. 100 appels par seconde qui durent 0,1 s chacun font 10 appels en cours à tout instant.
+- **Worker** : un programme qui prend les messages dans une file et les traite.
+- **Durée de conservation** : combien de temps je garde les données avant de les supprimer ou de les archiver.
+
+!!! noob "As noob"
+    C'est prévoir les caisses d'un supermarché. Je pars du nombre de clients par jour, je repère l'heure de pointe, puis je calcule combien de caisses ouvrir. Ce qui dimensionne vraiment, ce n'est pas le samedi ordinaire mais le premier jour des soldes, quand tout le monde arrive à 9 h pile ; et étaler l'arrivée sur une heure coûte bien moins que multiplier les caisses. **Des hypothèses écrites, des chiffres ronds, et la recherche du cas qui dimensionne tout.**
+
+**Ce que le recruteur regarde.** Des hypothèses annoncées avant le calcul, la campagne repérée comme le vrai pic, et les décisions que les chiffres font remonter au produit (durée de la campagne, conservation).
 
 ### Énoncé
 
@@ -905,6 +1061,24 @@ La capacité d’une instance (200 appels simultanés, 250 requêtes utiles par 
 
 ## Exercice 8. Revue d’architecture : trouver les points de défaillance unique
 
+### En clair
+
+**La situation.** Une équipe me montre le schéma de sa prise de commande avant un salon qui va tripler le trafic. Je cherche tout ce qui, en tombant seul, arrête les commandes. Je calcule la disponibilité réelle de l'ensemble, puis je propose des corrections, de la plus rentable à la moins rentable.
+
+**Les mots à connaître.**
+
+- **Point de défaillance unique** (SPOF) : un élément sans copie, dont la panne seule arrête tout.
+- **Disponibilité** : la part du temps où un service marche. 99,9 % laisse environ 8,8 heures de panne par an.
+- **En série, en parallèle** : en série, il faut A et B pour que ça marche ; en parallèle, A ou B suffit.
+- **Zone et région** : une zone est un centre de données ; une région regroupe plusieurs zones proches les unes des autres.
+- **Bascule** (*failover*) : la copie de secours prend automatiquement la place de l'élément tombé.
+- **Rayon d'impact** : tout ce qu'une panne entraîne avec elle.
+
+!!! noob "As noob"
+    C'est une vieille guirlande électrique montée en série : une seule ampoule grillée, et toute la guirlande s'éteint, même si chaque ampoule est très fiable. Plus la chaîne compte d'ampoules, plus elle s'éteint souvent. Doubler une ampoule par une autre montée en parallèle règle le problème pour celle-là, tant que les deux ne grillent pas pour la même raison. **La disponibilité d'une chaîne est toujours plus faible que celle de son maillon le plus faible.**
+
+**Ce que le recruteur regarde.** Une recherche méthodique en suivant le chemin d'une commande, un calcul juste avec son hypothèse (des pannes indépendantes), et un plan classé par coût et bénéfice plutôt qu'une liste de souhaits.
+
 ### Énoncé
 
 Voici l’architecture actuelle de la prise de commande. L’équipe demande une revue avant un salon commercial qui doit tripler le trafic. Je dois, en 30 minutes, trouver les points faibles, chiffrer la disponibilité actuelle et proposer un plan, classé par rapport coût / bénéfice. Les disponibilités indiquées sont des exemples.
@@ -1001,7 +1175,7 @@ RabbitMQ n’est pas dans le produit : la notification est asynchrone. Il n’y 
 Corrections qui ne changent pas ce chiffre mais sont indispensables :
 
 - **Délais d’attente et <span class="term" data-term="circuit-breaker">disjoncteur</span>** sur chaque appel synchrone (Michael Nygard, « Release It! », 2007, 2e édition 2018) : sans eux, un `billing` lent bloque tous les threads de `orders`, et la panne se propage au lieu de rester locale. Coût très faible, à faire en premier.
-- **RabbitMQ en cluster de 3 nœuds** sur 3 zones avec des files « <span class="term" data-term="quorum">quorum</span> » (réplication par consensus Raft), et l’outbox pour ne jamais perdre un message si le broker est indisponible. Concrètement, avec 3 nœuds, un message n’est confirmé à l’émetteur qu’une fois écrit sur 2 d’entre eux (la majorité) : la perte d’un nœud ne fait perdre aucun message confirmé, et la file reste disponible.
+- **RabbitMQ en cluster de 3 nœuds** sur 3 zones, avec des files « <span class="term" data-term="quorum">quorum</span> » : chaque message est recopié sur plusieurs nœuds, qui se mettent d’accord grâce à l’algorithme de consensus Raft. Concrètement, avec 3 nœuds, un message n’est confirmé à l’émetteur qu’une fois écrit sur 2 d’entre eux (la majorité). Donc la perte d’un nœud ne fait perdre aucun message confirmé, et la file reste disponible. J’ajoute l’outbox pour ne jamais perdre un message si le broker est indisponible.
 - **Une base par service**, à terme : chaque service possède ses tables, les autres passent par son API ou ses événements.
 - **Copier les sauvegardes dans une autre région** et **tester une restauration** chaque trimestre : une sauvegarde jamais restaurée n’est pas une sauvegarde.
 
@@ -1024,6 +1198,24 @@ Le salon arrive vite : je ferais les rangs 1, 2 et 5 et les délais d’attente 
 ---
 
 ## Exercice 9. Renommer une colonne sans interruption de service
+
+### En clair
+
+**La situation.** Une équipe veut renommer la colonne `mail` en `email` dans une table de 40 millions de lignes, sans jamais couper le service. Le piège : pendant une mise en production, l'ancienne et la nouvelle version de l'application tournent en même temps. J'explique pourquoi un renommage direct casse, puis je donne un plan en plusieurs étapes, chacune réversible.
+
+**Les mots à connaître.**
+
+- **Déploiement progressif** : les instances de l'application passent à la nouvelle version une par une, donc pendant un moment les deux versions tournent ensemble.
+- **Expand / contract** : d'abord ajouter le nouveau à côté de l'ancien (*expand*), migrer, puis retirer l'ancien (*contract*).
+- **Backfill** : recopier les données existantes dans la nouvelle colonne, par petits paquets.
+- **Verrou** : une réservation que la base pose sur une table pendant une modification ; les autres requêtes attendent qu'il soit levé.
+- **Retard de réplication** : le temps que met une copie de la base à recevoir les dernières modifications.
+- **Rollback** : revenir à la version précédente de l'application quand quelque chose se passe mal.
+
+!!! noob "As noob"
+    C'est changer le nom d'une rue sans perdre de courrier. Je pose d'abord le nouveau panneau à côté de l'ancien, les facteurs apprennent les deux noms, je mets à jour les adresses existantes petit à petit, et je retire l'ancien panneau seulement quand plus personne ne l'utilise. Arracher l'ancien panneau d'un coup, c'est du courrier perdu le jour même. **Ajouter, migrer, puis retirer : chaque étape reste compatible avec la précédente.**
+
+**Ce que le recruteur regarde.** Que je voie le vrai problème (deux versions en même temps, pas la durée du `RENAME`), que chaque étape ait son retour arrière, et que je pense aux verrous et aux autres lecteurs de la table.
 
 ### Énoncé
 
@@ -1075,7 +1267,13 @@ La solution est le pattern <span class="term" data-term="expand-contract">expand
 --8<-- "software-architect/09-rename-column/fr/01_expand.sql"
 ```
 
-Sans valeur par défaut, l’ajout ne réécrit pas la table : c’est une modification des métadonnées. Mais `ALTER TABLE` prend quand même un verrou exclusif : si une longue transaction tient la table, l’`ALTER` attend, et toutes les requêtes suivantes attendent derrière lui. Le `lock_timeout` fait échouer la migration au bout de 3 secondes au lieu de bloquer la production. On la relance plus tard.
+Sans valeur par défaut, l’ajout ne réécrit pas la table : la base change seulement la description de la table (ses métadonnées), c’est instantané. Mais `ALTER TABLE` prend quand même un verrou exclusif, et c’est là le piège :
+
+1. Une longue transaction est en cours sur la table.
+2. L’`ALTER` attend qu’elle se termine pour poser son verrou.
+3. Toutes les requêtes suivantes attendent derrière l’`ALTER`. La production est bloquée.
+
+Le `lock_timeout` fait échouer la migration au bout de 3 secondes au lieu de bloquer la production. On la relance plus tard.
 
 Étape 3, le <span class="term" data-term="backfill">backfill</span> par lots, lancé **seulement quand 100 % des instances sont en v2** (sinon une instance v1 écrit `mail` sans `email` après le passage du lot) :
 
@@ -1101,8 +1299,8 @@ Le résultat doit être 0.
 --8<-- "software-architect/09-rename-column/fr/04_constraints.sql"
 ```
 
-- `CONCURRENTLY` construit l’index sans bloquer les écritures. Il ne peut pas tourner dans une transaction, et s’il échoue il laisse un index invalide à supprimer.
-- `NOT VALID` puis `VALIDATE` vérifie les lignes existantes sans bloquer les écritures. Depuis PostgreSQL 12, `SET NOT NULL` réutilise la contrainte validée et évite de reparcourir la table (à vérifier dans la documentation de la version utilisée).
+- `CONCURRENTLY` construit l’index sans bloquer les écritures. Deux contraintes : il ne peut pas tourner dans une transaction, et s’il échoue il laisse un index invalide, à supprimer avant de recommencer.
+- `NOT VALID` puis `VALIDATE` découpe le travail en deux. `NOT VALID` ajoute la contrainte tout de suite, sans vérifier les lignes déjà présentes ; `VALIDATE` vérifie ensuite ces lignes existantes sans bloquer les écritures. Depuis PostgreSQL 12, `SET NOT NULL` réutilise la contrainte validée et évite de reparcourir la table (à vérifier dans la documentation de la version utilisée).
 
 Étape 7, retrait de l’ancienne colonne, après une période d’observation (par exemple une release complète) :
 
@@ -1144,6 +1342,24 @@ Le résultat doit être 0.
 ---
 
 ## Exercice 10. Modélisation des menaces STRIDE d’une API d’upload de fichiers
+
+### En clair
+
+**La situation.** Une API va permettre d'envoyer des documents que les collègues de la même organisation pourront télécharger. Avant d'écrire le code, je liste ce qu'un attaquant pourrait faire, les protections à mettre en face et l'ordre dans lequel les mettre en place. Puis je code les deux protections les plus importantes.
+
+**Les mots à connaître.**
+
+- **Modélisation des menaces** : chercher méthodiquement ce qui peut mal tourner, avant de construire.
+- **STRIDE** : une liste de six familles de menaces à passer en revue : usurpation, altération, contestation, fuite, déni de service, élévation de privilège.
+- **Frontière de confiance** : l'endroit où une donnée passe d'une zone peu sûre (le navigateur) à une zone plus sûre (mes serveurs). C'est là que je vérifie tout.
+- **URL présignée** : un lien temporaire, signé par le serveur, qui autorise une seule action précise sur le stockage, comme « déposer ce fichier, pendant 5 minutes ».
+- **BOLA** : lire l'objet de quelqu'un d'autre en changeant simplement son identifiant dans l'URL, parce que le serveur ne vérifie pas à qui il appartient.
+- **Octets magiques** : les premiers octets d'un fichier, qui disent son vrai type (`%PDF` pour un PDF), quel que soit le nom ou le type déclaré.
+
+!!! noob "As noob"
+    C'est la loge d'un immeuble qui reçoit les colis. Chaque colis passe d'abord par une pièce de quarantaine où il est contrôlé, jamais directement dans l'appartement d'un voisin. Ensuite, seul le destinataire, vérifié, peut le retirer, et pas n'importe qui donnant un numéro d'appartement au hasard. **Je cherche chaque endroit où la donnée change de mains, et je vérifie à chacun.**
+
+**Ce que le recruteur regarde.** Un diagramme de flux d'abord, des menaces concrètes plutôt qu'une liste théorique, une priorisation par probabilité et impact, et des protections testables.
 
 ### Énoncé
 
@@ -1265,6 +1481,24 @@ Toutes les menaces ne se valent pas. Je classerais par probabilité × impact :
 ---
 
 ## Exercice 11. Écrire une fitness function qui protège les dépendances entre couches
+
+### En clair
+
+**La situation.** Dans un service organisé en couches, le cœur métier ne doit dépendre ni de la base de données ni du framework web. Pourtant, en revue, ces imports interdits reviennent sans cesse. J'écris un test automatique qui fait échouer la CI dès qu'un tel import apparaît, puis j'explique comment l'introduire dans un code qui en contient déjà 37.
+
+**Les mots à connaître.**
+
+- **Architecture hexagonale** : le métier au centre, la technique (base, HTTP) autour, branchée par des prises standard. Le centre ne connaît pas la technique.
+- **Fitness function** : un test automatique qui vérifie une règle d'architecture, comme un test unitaire vérifie une règle métier.
+- **Port** : une interface déclarée par le métier, par exemple « je dois pouvoir enregistrer une commande », sans dire comment.
+- **Adaptateur** : le code technique qui réalise un port, par exemple avec SQLAlchemy.
+- **Inversion des dépendances** : c'est la technique qui dépend du métier, jamais l'inverse.
+- **Gel des violations** (*freeze*) : enregistrer les violations déjà présentes pour ne bloquer que les nouvelles.
+
+!!! noob "As noob"
+    C'est une prise électrique murale. L'appareil déclare la prise dont il a besoin, et peu importe la centrale qui produit le courant derrière le mur. La fitness function est le contrôle de l'électricien à chaque chantier : un appareil câblé en direct sur la centrale, et le chantier est refusé. **La règle d'architecture devient un test qui casse, pas une phrase dans un wiki.**
+
+**Ce que le recruteur regarde.** Une règle écrite d'abord en phrase, un test qui casse vraiment, une introduction réaliste dans un code existant, et la correction d'une violation par un port.
 
 ### Énoncé
 
@@ -1425,6 +1659,24 @@ Le domaine déclare ce dont il a besoin (`OrderRepository`), l’infrastructure 
 
 ## Exercice 12. Arbitrer un coût : passer en multi-région ou non ?
 
+### En clair
+
+**La situation.** Après une grosse panne chez un fournisseur cloud, la direction demande s'il faut dupliquer le service dans une deuxième région. Je chiffre ce qu'une panne coûte vraiment, je compare avec le prix de chaque option, et je présente la recommandation en une page, sans jargon.
+
+**Les mots à connaître.**
+
+- **Région** : un groupe de centres de données dans une même zone géographique. Une panne de région arrête tout ce qui y tourne.
+- **RTO** : la durée maximale acceptée pour revenir en service après une panne.
+- **RPO** : la quantité maximale de données que j'accepte de perdre, comptée en temps, par exemple « la dernière heure ».
+- **Warm standby** : une copie réduite du service, allumée dans une autre région et agrandie au moment de la bascule.
+- **Actif-actif** : deux régions qui servent les clients en même temps.
+- **Perte annuelle attendue** : coût d'une panne × nombre de pannes par an, pour comparer avec un coût annuel.
+
+!!! noob "As noob"
+    C'est décider d'assurer une maison. Si la prime annuelle coûte dix fois les dégâts attendus en moyenne, je ne la prends pas, sauf si un seul sinistre pouvait me ruiner : là, je raisonne sur le pire cas. Et une assurance incendie ne protège pas d'un dégât des eaux, comme une deuxième région ne protège pas d'un mauvais déploiement. **Je compare le prix de la protection au coût réel du risque, en disant ce qu'elle couvre et ce qu'elle ne couvre pas.**
+
+**Ce que le recruteur regarde.** Les bonnes questions avant le calcul (contre quoi, quel RTO et quel RPO), un chiffrage simple et honnête, et une note qu'un comité non technique peut lire et valider.
+
 ### Énoncé
 
 Après la panne régionale très médiatisée d’un fournisseur cloud, le comité de direction demande : « Faut-il passer `orders-service` en multi-région ? ». Aujourd’hui, le service tourne dans une région, sur trois zones, avec une disponibilité mesurée de 99,95 %. **Tous les montants sont des exemples.**
@@ -1486,7 +1738,7 @@ Le seuil de rentabilité se calcule simplement : le warm standby coûte 140 k€
 
 C’est l’option la plus demandée et la plus difficile, car c’est un problème de système distribué :
 
-- **Le théorème <span class="term" data-term="cap-theorem">CAP</span>** (Eric Brewer, 2000, démontré par Seth Gilbert et Nancy Lynch, 2002) : si le lien entre les régions est coupé, chaque région doit choisir entre refuser les écritures (cohérence) ou les accepter et diverger (disponibilité). Le modèle PACELC (Daniel Abadi, 2012) ajoute : même sans coupure, il faut choisir entre latence et cohérence.
+- **Le théorème <span class="term" data-term="cap-theorem">CAP</span>** (Eric Brewer, 2000, démontré par Seth Gilbert et Nancy Lynch, 2002) : si le lien entre les régions est coupé, chaque région ne sait plus ce que fait l’autre. Elle doit choisir : refuser les écritures pour rester cohérente, ou les accepter pour rester disponible, quitte à ce que les deux régions divergent. Le modèle PACELC (Daniel Abadi, 2012) ajoute : même sans coupure, il faut choisir entre latence et cohérence, car attendre la confirmation de l’autre région prend du temps.
 - **La réplication synchrone entre régions** ajoute un aller-retour réseau à chaque écriture (environ 10 à 20 ms entre deux régions européennes voisines, 70 à 100 ms entre l’Europe et la côte est des États-Unis, ordres de grandeur à mesurer). La réplication asynchrone évite ce coût mais perd les dernières écritures en cas de bascule (RPO non nul).
 - **Les conflits d’écriture** : si la même commande est modifiée dans les deux régions, « la dernière écriture gagne » perd silencieusement une modification. La solution habituelle est qu’une seule région soit propriétaire de chaque entité (par exemple par client), ce qui demande de revoir le modèle de données.
 - **La bascule elle-même** : éviter le <span class="term" data-term="split-brain">split-brain</span>, compter avec le TTL DNS et les clients qui gardent l’ancienne adresse, et vérifier que la région de secours aura de la capacité alors que tous les clients du fournisseur basculent en même temps. Une bascule jamais testée ne marche pas le jour venu.

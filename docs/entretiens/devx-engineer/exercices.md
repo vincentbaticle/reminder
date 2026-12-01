@@ -9,6 +9,8 @@
 
 Cette page rassemble des exercices pratiques avec corrigés détaillés. Elle complète [Entretien DevX Engineer : les questions](questions.md). Il n'existe pas de réponse unique : je dispose ici de **réponses de référence concrètes** (configuration de CI, scripts, requêtes de mesure, plans d'adoption) et d'une formulation orale.
 
+Chaque exercice commence par une partie **En clair** : la situation racontée simplement, les mots à connaître avant de lire l'énoncé, une image de la vie courante, et ce que le recruteur cherche vraiment. Si je découvre le sujet, je lis cette partie d'abord.
+
 Le poste vise à améliorer le quotidien de nombreux développeurs : boucle interne, CI/CD, environnements, templates, documentation, mesure et adoption. Les exercices mêlent donc configuration et code, et des études de cas où la difficulté est de convaincre et de mesurer.
 
 ## Comment utiliser ces exercices
@@ -25,6 +27,24 @@ En entretien en direct, le recruteur regarde surtout **comment** je cherche, pas
 Les exemples sont volontairement petits pour tenir dans un entretien. Ils sont en Python, en YAML (GitLab CI, <span class="term" data-term="docker-compose">Docker Compose</span>), en SQL (PostgreSQL) et en Dockerfile. Les versions d'outils citées sont des exemples, à vérifier et à adapter au dépôt réel.
 
 ## Exercice 1. Diviser par deux la durée d'un pipeline de CI
+
+### En clair
+
+**La situation.** À chaque modification de code, une suite de vérifications automatiques se lance : c'est le pipeline. Ici il dure 28 minutes, donc les développeurs attendent, passent à autre chose et perdent le fil. Je dois le rendre deux fois plus court, sans le rendre moins fiable, et dire combien je gagne à chaque étape.
+
+**Les mots à connaître.**
+
+- **Pipeline de CI** : la suite d'étapes que GitLab lance tout seul à chaque push : installer, vérifier le style, tester, construire l'image.
+- **Job** : une étape du pipeline, lancée sur une machine à part. Par exemple le job `lint`.
+- **Runner** : la machine qui exécute un job. S'il n'y en a pas de libre, le job attend.
+- **Chemin critique** : la suite d'étapes la plus longue qui doivent se faire l'une après l'autre. C'est elle qui fixe la durée totale.
+- **Cache** : des fichiers gardés d'un pipeline à l'autre, pour ne pas tout retélécharger. Par exemple les dépendances Python.
+- **Shard** : un morceau de la suite de tests. Avec 4 shards, 4 machines lancent chacune un quart des tests en même temps.
+
+!!! noob "As noob"
+    C'est une cuisine où un seul cuisinier épluche, puis cuit, puis dresse, puis fait la vaisselle, chaque tâche après l'autre. Je mets plusieurs cuisiniers en parallèle sur ce qui peut se faire en même temps, je garde les légumes déjà épluchés de la veille, et je partage la plus grosse tâche en quatre. Limite de l'image : ajouter des cuisiniers ne sert à rien s'il n'y a pas assez de plans de travail, comme des runners. **Le temps total, c'est la plus longue file de tâches qui s'attendent, pas la somme de tout.**
+
+**Ce que le recruteur regarde.** Que je mesure avant de toucher à quoi que ce soit, que je raisonne sur le chemin critique, et que je cite les risques (tests qui dépendent de l'ordre, runners pas assez nombreux).
 
 ### Énoncé
 
@@ -75,7 +95,9 @@ La version qui parallélise, met en cache et découpe les tests :
 
 #### uv et le lockfile
 
-<span class="term" data-term="uv">uv</span> est un gestionnaire de paquets et d'environnements Python (écrit en Rust, par Astral) qui remplace `pip`, `venv` et `pip-tools`. Il écrit dans `uv.lock` la version exacte de chaque dépendance, y compris les dépendances indirectes. `uv sync --frozen` installe exactement ce que dit `uv.lock`, sans jamais le recalculer : si `pyproject.toml` et le lockfile ne correspondent plus, la commande échoue au lieu de résoudre de nouvelles versions en silence.
+<span class="term" data-term="uv">uv</span> est un gestionnaire de paquets et d'environnements Python (écrit en Rust, par Astral). Il remplace à lui seul `pip`, `venv` et `pip-tools`. Il note dans le fichier `uv.lock` la version exacte de chaque dépendance, y compris les dépendances indirectes, c'est-à-dire les bibliothèques dont mes bibliothèques ont besoin.
+
+`uv sync --frozen` installe exactement ce que dit `uv.lock`, sans jamais le recalculer. Si `pyproject.toml` et le lockfile ne correspondent plus (par exemple, quelqu'un a ajouté une dépendance sans mettre à jour le lockfile), la commande échoue. Sans `--frozen`, elle choisirait de nouvelles versions sans prévenir, et la CI ne testerait plus le même code que mon poste.
 
 | | `pip install -r requirements.txt` | `uv sync --frozen` |
 |---|---|---|
@@ -97,14 +119,14 @@ La version qui parallélise, met en cache et découpe les tests :
 
 Chemin critique attendu : installation depuis le cache, puis le shard de tests le plus long, soit environ 5 minutes, plus l'attente de runner. Chiffres d'exemple, à mesurer.
 
-pytest-split répartit les tests selon un fichier `.test_durations` généré par `pytest --store-durations`. Ce fichier doit être mis à jour de temps en temps, sinon les shards se déséquilibrent.
+pytest-split a besoin de connaître la durée de chaque test pour faire quatre paquets de durée proche. Il la lit dans un fichier `.test_durations`, que génère `pytest --store-durations`. Si ce fichier n'est pas mis à jour de temps en temps, les nouveaux tests ou ceux qui ont ralenti sont mal répartis. Un shard finit alors bien après les autres, et c'est lui qui fixe la durée du pipeline.
 
 Le YAML est illustratif : versions d'images, options de cache Docker et mots-clés sont à vérifier pour la version de GitLab utilisée.
 
 #### Les pièges à signaler
 
 - **Tests dépendants de l'ordre** : découper en shards révèle des tests qui ne passaient que parce qu'un autre test s'exécutait avant. Je surveille le taux d'échec pendant deux semaines.
-- **Cache trop large** : un cache qui contient l'environnement virtuel entier peut masquer une dépendance manquante dans le lockfile. Je mets en cache le cache de téléchargement de uv, pas `.venv`.
+- **Cache trop large** : si je garde d'un pipeline à l'autre tout l'environnement virtuel (`.venv`), un paquet installé un jour à la main y reste. Les tests passent grâce à lui, alors qu'il manque dans le lockfile, et l'erreur n'apparaît qu'en production ou sur un poste neuf. Je garde donc seulement le cache de téléchargement de uv (les fichiers déjà téléchargés), et `.venv` est reconstruit à partir du lockfile à chaque fois.
 - **Parallélisme sans runners** : quatre shards n'aident que si quatre runners sont libres. Sinon j'ajoute de l'attente.
 
 #### Ce qu'un DevX Engineer ajoute
@@ -122,6 +144,24 @@ Le YAML est illustratif : versions d'images, options de cache Docker et mots-cl�
 **À relire** : [Une CI rapide et fiable](../../knowledge/devx.md#une-ci-rapide-et-fiable), [Composant de CI partagé et versionné](../../knowledge/devx.md#composant-de-ci-partage-et-versionne), [Paralléliser sans casser](../../knowledge/qualite.md#paralleliser-sans-casser), [Python : pip, uv](../../knowledge/gestionnaires-paquets.md#python-pip-uv-poetry-pdm-conda), [Théorie des contraintes](../../knowledge/culture-entreprise.md#theorie-des-contraintes)
 
 ## Exercice 2. Rendre un Dockerfile rapide à reconstruire
+
+### En clair
+
+**La situation.** Une image Docker est le paquet qui contient l'application et tout ce qu'il faut pour la lancer. Ici, changer une seule ligne de code oblige à tout réinstaller, et le paquet pèse 1,1 Go. Je réécris la recette de l'image (le Dockerfile) pour qu'elle se reconstruise vite et donne une image plus légère, pour le poste comme pour la production.
+
+**Les mots à connaître.**
+
+- **Dockerfile** : la recette de l'image, une instruction par ligne (`FROM`, `COPY`, `RUN`).
+- **Couche** : chaque instruction du Dockerfile produit une couche, un étage de l'image que Docker garde en mémoire.
+- **Cache de couches** : si une instruction et ce qu'elle reçoit n'ont pas changé, Docker réutilise la couche déjà construite au lieu de la refaire.
+- **Multi-stage build** : un Dockerfile en plusieurs étapes nommées, d'où je tire plusieurs images. Par exemple une cible `dev` et une cible `prod`.
+- **`.dockerignore`** : la liste des fichiers que Docker ne doit pas envoyer à la construction, comme `.git` ou `.venv`.
+- **Root** : l'utilisateur qui a tous les droits. Un programme qui tourne en root peut tout casser s'il est attaqué.
+
+!!! noob "As noob"
+    Le Dockerfile, c'est une pile de crêpes fourrées : chaque instruction ajoute une crêpe. Si je change une crêpe, je dois refaire toutes celles du dessus, mais pas celles du dessous. Donc je mets en bas ce qui change rarement (les dépendances), et en haut ce qui change tout le temps (mon code). **L'ordre des instructions décide de ce que Docker peut réutiliser.**
+
+**Ce que le recruteur regarde.** Que je trouve l'ordre des couches comme cause principale, puis que je pense aussi à la taille, à la sécurité (pas de root) et à l'usage en développement.
 
 ### Énoncé
 
@@ -148,7 +188,7 @@ Le dépôt contient `pyproject.toml` et `uv.lock` (les outils de test et de lint
 
 #### Problèmes à relever
 
-- **`COPY . .` avant l'installation** : toute modification d'un fichier invalide la couche, donc les dépendances sont réinstallées à chaque fois. Le cache de couches de Docker ne sert à rien.
+- **`COPY . .` avant l'installation** : Docker réutilise une couche seulement si rien de ce qu'elle reçoit n'a changé. Ici, la couche `COPY . .` reçoit tout le dépôt, donc la moindre ligne modifiée la rend périmée. Toutes les couches du dessus sont alors refaites, y compris l'installation des dépendances. Le cache de couches de Docker ne sert donc jamais.
 - **Image complète `python:3.12`** : elle contient des compilateurs et des outils inutiles en production. D'où la taille.
 - **Pas de lockfile figé** : `uv sync` sans `--frozen` peut résoudre des versions différentes d'une construction à l'autre.
 - **Outils de développement en production** : les dépendances de test et de lint finissent dans l'image.
@@ -175,7 +215,12 @@ Et un `.dockerignore` :
 | Ajout d'une dépendance | réinstallation complète | réinstallation, mais le cache `--mount=type=cache` évite de tout retélécharger |
 | Développement local | reconstruction à chaque essai | cible `dev`, code monté en volume, rechargement automatique |
 
-La construction en plusieurs étapes (<span class="term" data-term="multi-stage-build">multi-stage build</span>) donne deux <span class="term" data-term="docker-image">images</span> depuis un seul fichier : `docker build --target dev` pour le poste, `docker build --target prod` pour la CI et la production. La couche des dépendances est commune et réutilisée par le <span class="term" data-term="docker-layer-cache">cache de couches</span>.
+La construction en plusieurs étapes (<span class="term" data-term="multi-stage-build">multi-stage build</span>) donne deux <span class="term" data-term="docker-image">images</span> depuis un seul fichier :
+
+- `docker build --target dev` pour le poste, avec les outils de test et de lint ;
+- `docker build --target prod` pour la CI et la production, sans ces outils, donc plus légère.
+
+Les deux images partent de la même couche de dépendances. Docker ne la construit qu'une fois et la réutilise pour l'autre grâce au <span class="term" data-term="docker-layer-cache">cache de couches</span>.
 
 Options de uv et version de l'image uv à vérifier dans leur documentation au moment de l'utilisation.
 
@@ -194,6 +239,23 @@ Options de uv et version de l'image uv à vérifier dans leur documentation au m
 **À relire** : [Image multi-étapes](../../knowledge/kubernetes.md#image-multi-etapes-rapide-a-reconstruire-legere-en-production), [Docker : l'image](../../knowledge/kubernetes.md#docker-limage), [Docker Compose et code monté par un volume](../../knowledge/devx.md#docker-compose-et-code-monte-par-un-volume), [Golden paths et templates](../../knowledge/devx.md#golden-paths-et-templates)
 
 ## Exercice 3. Écrire un script de diagnostic du poste (doctor)
+
+### En clair
+
+**La situation.** Les nouveaux arrivants perdent des heures parce que leur ordinateur n'est pas prêt : Docker éteint, mauvaise version de Python, réglage manquant. J'écris un petit programme, le « doctor », qui vérifie tout d'un coup et dit pour chaque problème comment le corriger. Puis j'écris ses tests.
+
+**Les mots à connaître.**
+
+- **Doctor** : un script de diagnostic qui vérifie le poste, comme `brew doctor` ou `flutter doctor`.
+- **mise** : un outil qui installe pour chaque dépôt les bonnes versions de Python, uv ou Node, décrites dans un fichier `mise.toml`.
+- **Variable d'environnement** : un réglage lu par le programme au démarrage, comme `DATABASE_URL`, l'adresse de la base de données.
+- **Port** : le numéro de « porte » sur lequel l'API attend les requêtes, ici 8000. Un seul programme à la fois peut l'occuper.
+- **Code de sortie** : le nombre qu'un programme renvoie en finissant : 0 si tout va bien, autre chose si un problème a été trouvé. La CI s'en sert pour savoir si l'étape a réussi.
+
+!!! noob "As noob"
+    C'est la check-list d'un pilote avant le décollage : carburant, volets, radio. Elle ne répare rien, elle dit ce qui manque et comment le régler, et elle va jusqu'au bout au lieu de s'arrêter au premier problème. **Le doctor diagnostique et explique, il n'installe rien tout seul.**
+
+**Ce que le recruteur regarde.** Un message de correction pour chaque erreur, des tests qui ne dépendent pas de ma machine, et un script qui marche sur un poste encore vide.
 
 ### Énoncé
 
@@ -285,6 +347,23 @@ Exemple de sortie :
 
 ## Exercice 4. Détecter et mettre en quarantaine les tests instables
 
+### En clair
+
+**La situation.** Certains tests échouent au hasard : je relance le pipeline et ils passent. Du coup, un pipeline sur cinq est relancé « pour voir », et plus personne ne fait confiance aux tests. Je dois trouver ces tests de façon fiable, puis les mettre de côté sans les cacher, le temps que leur équipe les répare.
+
+**Les mots à connaître.**
+
+- **Test instable** (*flaky*) : un test qui échoue puis réussit sans que le code ait changé.
+- **Commit** : une version précise du code, avec un identifiant unique. Même commit veut dire même code.
+- **JUnit XML** : un format de fichier standard pour les résultats de tests, que pytest sait produire.
+- **Quarantaine** : le test continue de tourner, mais son échec ne bloque plus la MR.
+- **CODEOWNERS** : un fichier qui dit quelle équipe est responsable de quel dossier du dépôt.
+
+!!! noob "As noob"
+    C'est une alarme incendie qui sonne parfois sans fumée. Si je la débranche, je ne saurai pas quand il y aura un vrai feu. Je la garde allumée, je note chaque fausse alerte, et je ne fais plus évacuer l'immeuble pour elle jusqu'à ce qu'un technicien la répare. **Je mets le test de côté, mais je continue de le regarder.**
+
+**Ce que le recruteur regarde.** Une définition précise (« échoue et réussit sur le même commit »), et un mécanisme qui ne cache pas le problème, avec un responsable et une date limite.
+
 ### Énoncé
 
 Dans l'organisation, environ un pipeline sur cinq est relancé « pour voir ». Les rapports de tests <span class="term" data-term="junit-xml">JUnit XML</span> de chaque pipeline sont disponibles comme artefacts. Je propose un moyen de trouver les tests instables, puis un mécanisme de quarantaine.
@@ -322,7 +401,7 @@ Un petit collecteur lit le rapport JUnit à la fin de chaque pipeline et écrit 
 --8<-- "devx-engineer/04-flaky-tests/fr/collector.py"
 ```
 
-`defusedxml` remplace `xml.etree` pour lire du XML sans risque d'attaque par entités : les analyseurs de sécurité comme bandit signalent `xml.etree` sur des fichiers dont on ne contrôle pas totalement le contenu.
+Pourquoi `defusedxml` et pas `xml.etree`, le module standard ? Le rapport vient d'un pipeline, donc d'un fichier que je ne contrôle pas totalement. Or `xml.etree` n'est pas protégé contre les fichiers XML piégés : un fichier de quelques lignes peut définir un mot comme dix fois un autre mot, lui-même défini comme dix fois un autre, et ainsi de suite (c'est une attaque par entités). À la lecture, il grossit jusqu'à remplir la mémoire. `defusedxml` refuse ces fichiers, et les analyseurs de sécurité comme bandit signalent `xml.etree` dans ce cas.
 
 #### 3. Classer les tests instables
 
@@ -392,6 +471,23 @@ Le test continue de tourner, son résultat reste visible dans le rapport, mais i
 
 ## Exercice 5. Calculer les métriques DORA à partir des données
 
+### En clair
+
+**La situation.** La direction veut savoir si les équipes livrent vite et sans casse. Il existe quatre mesures reconnues pour ça, les métriques DORA. J'écris les requêtes SQL qui les calculent à partir des tables de déploiements, de commits et d'incidents, et je dis ce qui peut fausser les chiffres.
+
+**Les mots à connaître.**
+
+- **Métriques DORA** : quatre mesures de la livraison : à quelle fréquence je déploie, combien de temps un changement met pour arriver en production, quelle part des déploiements cause un incident, et en combien de temps je répare.
+- **Délai de livraison** (*lead time*) : le temps entre un commit et sa mise en production.
+- **Incident** : une panne ou un problème en production, ouvert puis résolu.
+- **Retour arrière** (*rollback*) : je remets la version précédente parce que la nouvelle pose problème.
+- **Médiane** : la valeur du milieu quand je range tous les chiffres. Contrairement à la moyenne, quelques valeurs extrêmes ne la tirent pas.
+
+!!! noob "As noob"
+    C'est le tableau de bord d'une voiture : la vitesse seule ne dit rien si le voyant moteur est allumé. Les quatre métriques se lisent ensemble, deux pour la vitesse, deux pour la casse. Et un compteur mal branché affiche un chiffre faux sans prévenir. **Je calcule les quatre ensemble, et je dis où les données peuvent mentir.**
+
+**Ce que le recruteur regarde.** Des requêtes justes, mais surtout les limites que je signale : commits regroupés dans un déploiement, incidents non reliés, comparaison injuste entre équipes.
+
 ### Énoncé
 
 Je dispose de trois tables PostgreSQL alimentées par l'outil de déploiement et l'outil d'incidents. J'écris les requêtes qui donnent les quatre <span class="term" data-term="dora-metrics">métriques DORA</span> par service, sur les 90 derniers jours.
@@ -423,7 +519,7 @@ Le délai va du commit à son déploiement en production. Je prends la médiane,
 --8<-- "devx-engineer/05-dora-metrics/fr/lead_time.sql"
 ```
 
-Limite de cette version : un déploiement contient souvent plusieurs commits, et la requête ne mesure que le dernier. Pour être exact, il faut relier chaque commit au premier déploiement qui le contient, en suivant l'historique Git. Je le signale en entretien : c'est précisément le genre de détail qui fausse un tableau de bord.
+Limite de cette version : un déploiement contient souvent plusieurs commits, et la requête ne mesure que le dernier. Exemple : un commit écrit lundi et un autre écrit jeudi partent ensemble en production vendredi. La requête voit un délai d'un jour (jeudi à vendredi), alors que le commit de lundi a attendu quatre jours. Le délai affiché est donc trop beau. Pour être exact, je relie chaque commit au premier déploiement qui le contient, en suivant l'historique Git. Je le signale en entretien : c'est précisément le genre de détail qui fausse un tableau de bord.
 
 #### 3. Taux d'échec des changements
 
@@ -462,6 +558,23 @@ Limite de cette version : un déploiement contient souvent plusieurs commits, et
 **À relire** : [Mesurer la livraison : DORA](../../knowledge/livraison.md#mesurer-la-livraison-dora), [Mesurer sans surveiller](../../knowledge/devx.md#mesurer-sans-surveiller), [Accelerate](../../knowledge/textes-fondateurs.md#forsgren-humble-et-kim-accelerate-2018)
 
 ## Exercice 6. Analyser une enquête développeurs sans exposer personne
+
+### En clair
+
+**La situation.** Chaque trimestre, les développeurs répondent à une enquête sur leur quotidien (CI, documentation, mise en route). J'écris le script qui résume les réponses par équipe et par question, et qui montre l'évolution. La règle absolue : personne ne doit pouvoir deviner qui a répondu quoi.
+
+**Les mots à connaître.**
+
+- **Part favorable** : le pourcentage de réponses à 4 ou 5 sur 5. Exemple : « 62 % sont satisfaits ».
+- **Seuil d'anonymat** : en dessous d'un nombre de répondants (ici 5), je n'affiche pas le résultat d'une équipe seule.
+- **Croisement** : combiner plusieurs critères (équipe, ancienneté, lieu). Trop de critères ensemble finissent par désigner une seule personne.
+- **Pseudonyme** : un identifiant qui remplace le nom, comme `r-042`. Il cache le nom, mais pas forcément la personne.
+- **Évolution en points** : l'écart entre deux pourcentages. De 29 % à 41 %, c'est +12 points.
+
+!!! noob "As noob"
+    C'est le vote à bulletin secret d'une association. Si un bureau de vote n'a que deux votants, publier son résultat révèle leurs votes. Donc je compte ces bulletins dans le total général, sans afficher le bureau seul. **Un résultat publié ne doit jamais permettre de pointer quelqu'un du doigt.**
+
+**Ce que le recruteur regarde.** Que je pose les règles d'anonymat avant d'écrire le code, que je les teste, et que la restitution mène à des actions.
 
 ### Énoncé
 
@@ -532,6 +645,24 @@ Lecture : la CI progresse nettement après le chantier du trimestre, la mise en 
 
 ## Exercice 7. Tester un template de service et suivre sa dérive
 
+### En clair
+
+**La situation.** L'équipe DevX fournit un modèle de projet (un template) d'où partent tous les nouveaux services. Une modification de ce modèle a produit des projets cassés, et personne ne sait quels services ont une vieille version. Je mets en place des tests qui génèrent un vrai projet, puis un rapport qui liste les services en retard.
+
+**Les mots à connaître.**
+
+- **Template** : un projet modèle avec des trous à remplir (nom du service, équipe, version de Python).
+- **Copier** : l'outil Python qui remplit ces trous et génère le projet. Il sait aussi appliquer plus tard les nouveautés du template (`copier update`).
+- **Dérive** : l'écart entre la version du template d'un service et la dernière version publiée.
+- **SemVer** : une façon de numéroter les versions, `majeure.mineure.correctif`, comme `4.2.0`. La majeure change quand quelque chose casse.
+- **Matrice** (`parallel: matrix`) : GitLab lance le même job plusieurs fois, une fois par combinaison de réglages.
+- **Renovate** : un robot qui ouvre tout seul des MR pour mettre à jour les dépendances.
+
+!!! noob "As noob"
+    Le template, c'est le plan type d'une maison qu'un promoteur réutilise. Pour savoir si le plan est bon, je ne le relis pas : je construis une maison témoin et je vérifie que les portes ferment. Et je tiens la liste des maisons construites avec un vieux plan, pour leur proposer les améliorations. Limite de l'image : un logiciel, lui, peut se mettre à jour après coup. **Je teste le template par ce qu'il produit, et je mesure qui est resté en arrière.**
+
+**Ce que le recruteur regarde.** Que je traite le template comme un produit testé, et que je réduise la dérive à la source au lieu de seulement la mesurer.
+
 ### Énoncé
 
 L'équipe DevX maintient un template <span class="term" data-term="copier">Copier</span> `python-service-template`, utilisé par 35 services. Deux problèmes : une modification du template a récemment généré des projets dont les tests ne passaient pas, et personne ne sait quels services utilisent une vieille version. Je propose la CI du template et un rapport de dérive.
@@ -563,7 +694,7 @@ La seule preuve qu'un template fonctionne, c'est un projet généré dont la CI 
 --8<-- "devx-engineer/07-template-drift/fr/template/.gitlab-ci.yml"
 ```
 
-Le `parallel: matrix` teste chaque combinaison de réponses qui change le résultat, ici la version de Python. Une option qui ajoute un fichier (base de données, worker) mérite aussi sa ligne dans la matrice.
+Avec `parallel: matrix`, GitLab lance le même job une fois par valeur listée : ici une fois avec Python 3.11 et une fois avec Python 3.12. Je n'y mets que les réponses qui changent les fichiers générés. Le nom du service, lui, ne change que du texte, donc une seule valeur suffit. Si plus tard le template propose une option qui ajoute des fichiers (une base de données, un worker), elle doit aussi avoir sa ligne dans la matrice, sinon ces fichiers ne sont jamais testés.
 
 #### 2. Mesurer la dérive
 
@@ -608,6 +739,24 @@ python drift_report.py ~/src/all-repos 4.2.0
 **À relire** : [Golden paths et templates](../../knowledge/devx.md#golden-paths-et-templates), [Composant de CI partagé et versionné](../../knowledge/devx.md#composant-de-ci-partage-et-versionne), [Mettre à jour les dépendances](../../knowledge/gestionnaires-paquets.md#mettre-a-jour-les-dependances), [Portail développeur et catalogue](../../knowledge/devx.md#portail-developpeur-et-catalogue)
 
 ## Exercice 8. Préparer le retrait d'une bibliothèque interne
+
+### En clair
+
+**La situation.** Une vieille bibliothèque interne n'a plus personne pour la maintenir, et elle empêche de passer à Python 3.12. Il faut la retirer de tous les services qui l'utilisent. Je compte d'abord précisément qui l'utilise et comment, puis je prépare le calendrier et le message aux équipes.
+
+**Les mots à connaître.**
+
+- **Bibliothèque interne** : du code partagé, écrit par l'entreprise, que les services importent (`import legacy_config`).
+- **Arbre syntaxique** (AST) : la structure du code telle que Python la comprend : ceci est un import, ceci est un appel de fonction. Plus fiable qu'une recherche de texte.
+- **Codemod** : un script qui modifie le code automatiquement dans beaucoup de dépôts, par exemple pour remplacer un import.
+- **Dépréciation** : annoncer qu'un outil va disparaître, avec une date, avant de le retirer.
+- **Règle de lint** : une vérification automatique du code, ici une règle ruff qui refuse le nouvel import.
+- **Loi de Hyrum** : quand assez de gens utilisent un outil, quelqu'un finit par dépendre de chacun de ses détails, même ceux qui n'étaient pas prévus pour.
+
+!!! noob "As noob"
+    C'est fermer une vieille route. Je compte d'abord les voitures qui l'empruntent et d'où elles viennent, j'annonce la date de fermeture, je pose un panneau qui interdit les nouveaux accès, et je guide moi-même les derniers riverains vers la nouvelle route. **On ne retire pas un outil : on accompagne ses utilisateurs vers le suivant.**
+
+**Ce que le recruteur regarde.** Un inventaire fiable (pas un simple `grep`), un calendrier réaliste, et le fait que l'équipe qui retire l'outil porte le gros du travail.
 
 ### Énoncé
 
@@ -655,7 +804,7 @@ Exemple de sortie (chiffres d'exemple) :
   _parse_env           3 usages
 ```
 
-La dernière ligne illustre la <span class="term" data-term="hyrum-law">loi de Hyrum</span> : trois dépôts utilisent une fonction privée que personne n'aurait pensé à remplacer.
+La dernière ligne illustre la <span class="term" data-term="hyrum-law">loi de Hyrum</span>. `_parse_env` commence par un tiret bas : en Python, c'est la convention pour dire « fonction interne, ne pas l'utiliser hors de la bibliothèque ». Trois dépôts l'utilisent quand même. Personne n'aurait pensé à lui prévoir un remplaçant, donc sans l'inventaire, ces trois services auraient cassé le jour du retrait.
 
 #### 2. Le plan de retrait
 
@@ -680,7 +829,7 @@ $ ruff check --output-format=concise .
 src/my_api/settings.py:3:8: TID251 `legacy_config` is banned: retirée le 30 avril, voir le guide de migration
 ```
 
-La règle refuse aussi les imports déjà présents : je les marque une fois avec `ruff check --add-noqa .`, qui ajoute `# noqa: TID251` sur chaque ligne existante, et seuls les nouveaux usages bloquent. Format exact du message à vérifier selon la version de ruff.
+Un problème : la règle refuse aussi les imports déjà présents, donc les 57 dépôts échoueraient d'un coup. Je lance une fois `ruff check --add-noqa .`, qui ajoute le commentaire `# noqa: TID251` (« ignorer cette règle ici ») au bout de chaque ligne existante. Les anciens usages passent, et seuls les nouveaux bloquent la CI. Format exact du message à vérifier selon la version de ruff.
 
 #### 3. Le message d'annonce
 
@@ -714,6 +863,23 @@ Questions : canal #devx
 **À relire** : [Migrations à grande échelle](../../knowledge/devx.md#migrations-a-grande-echelle), [Exemple de codemod](../../knowledge/devx.md#exemple-de-codemod-changer-un-import-dans-48-depots), [SemVer et dépréciation](../../knowledge/devx.md#semver-le-contrat-dune-bibliotheque-dune-cli-ou-dun-composant-interne), [Loi de Hyrum](../../knowledge/lois-et-principes.md#loi-de-hyrum), [Geler les nouveaux usages d'un module déprécié](../../knowledge/devx.md#geler-les-nouveaux-usages-dun-module-deprecie)
 
 ## Exercice 9. Mesurer l'usage d'une CLI interne sans surveiller les développeurs
+
+### En clair
+
+**La situation.** L'équipe DevX fournit un outil en ligne de commande, `devx`, et ne sait pas quelles commandes servent, lesquelles sont lentes ou plantent. Je veux que l'outil envoie quelques informations à chaque utilisation. Mais les développeurs ne doivent pas se sentir surveillés, et l'outil ne doit jamais devenir plus lent ou planter à cause de cette mesure.
+
+**Les mots à connaître.**
+
+- **CLI** : un programme qu'on utilise en tapant des commandes dans un terminal, comme `devx env-create`.
+- **Télémétrie d'usage** : les informations qu'un outil envoie sur la façon dont il est utilisé : quelle commande, combien de temps, succès ou échec.
+- **Donnée personnelle** : toute information qui permet de retrouver une personne : nom, e-mail, nom de la machine.
+- **Opt-out** : la collecte est active par défaut, mais chacun peut la couper simplement.
+- **p95** : la durée sous laquelle passent 95 % des exécutions. Elle montre les cas lents que la moyenne cache.
+
+!!! noob "As noob"
+    C'est un compteur de passages à l'entrée d'un parc : il compte combien de visiteurs prennent chaque allée et combien de temps ils y restent, sans prendre de photo de qui que ce soit. Et le portillon ne doit jamais se bloquer parce que le compteur est en panne. **Je mesure l'outil, pas les personnes, et la mesure ne gêne jamais l'utilisateur.**
+
+**Ce que le recruteur regarde.** Les règles de collecte posées avant le code, et un envoi qui ne peut ni faire échouer ni ralentir la commande.
 
 ### Énoncé
 
@@ -764,7 +930,7 @@ def env_create(service: str) -> int:
     return 0
 ```
 
-Le délai d'attente de 0,5 seconde reste perceptible si le serveur est lent. Une version plus robuste écrit l'événement dans un fichier local et l'envoie au lancement suivant, ou dans un processus séparé.
+Une limite de cette version : l'envoi attend au plus 0,5 seconde la réponse du serveur. Si le serveur est lent, chaque commande prend donc une demi-seconde de plus, et ça se sent. Une version plus robuste ne fait pas attendre l'utilisateur : elle écrit l'événement dans un fichier local et l'envoie au lancement suivant, ou elle confie l'envoi à un processus séparé qui tourne en arrière-plan.
 
 #### Ce qu'on en tire
 
@@ -800,6 +966,23 @@ Sur les 30 derniers jours. Exécutions : nombre de lancements de la commande. É
 
 !!! info "Exercice rédigé en novembre 2026"
     Les études citées et les outils compatibles évoluent vite : chiffres et noms à vérifier au moment de la lecture.
+
+### En clair
+
+**La situation.** La direction veut acheter un assistant de code IA pour 200 développeurs, et le vendeur promet 55 % de productivité en plus. Je dois proposer un essai sur un trimestre, dire comment je mesurerai si ça aide vraiment, et fixer à l'avance ce qui mènera à généraliser, ajuster ou arrêter.
+
+**Les mots à connaître.**
+
+- **Assistant de code IA** : un outil qui propose du code pendant que je tape, ou qui écrit et modifie du code à ma demande.
+- **Mode agent** : l'assistant ne se contente pas de proposer, il lance lui-même des commandes (tests, modifications de fichiers).
+- **Pilote** : un essai sur quelques équipes avant de décider pour tout le monde.
+- **Groupe de comparaison** : des équipes semblables qui n'ont pas l'outil, pour voir ce qui aurait changé de toute façon.
+- **Politique d'usage** : une page de règles : ce qu'on n'envoie pas à l'outil, qui relit le code produit, ce qu'un agent a le droit de faire.
+
+!!! noob "As noob"
+    C'est tester un nouvel engrais. Si je ne le mets que sur les plus belles parcelles, et que je ne regarde pas les parcelles voisines sans engrais, je ne sais pas si la récolte vient de l'engrais ou de la météo. Le chiffre écrit sur le sac ne vaut pas mon propre essai. **Je compare des équipes avec et sans l'outil, et je décide sur mes chiffres, pas sur ceux du vendeur.**
+
+**Ce que le recruteur regarde.** Le cadre posé d'abord (données, contrat, droits de l'agent), des mesures qui ne se limitent pas à la vitesse, et un regard critique sur le chiffre du vendeur.
 
 ### Énoncé
 
@@ -863,7 +1046,12 @@ Requête d'exemple pour la taille des MR :
 
 #### 4. Lire le chiffre du fournisseur
 
-Le chiffre de 55 % vient d'une expérience contrôlée sur une tâche courte (écrire un serveur HTTP en JavaScript), publiée en prépublication en 2023 par des chercheurs liés au fournisseur [À prendre avec précaution : une seule tâche, auteurs liés au fournisseur, pas de relecture par les pairs au moment de la publication]. Une étude de METR (juillet 2025) sur 16 développeurs open source expérimentés, dans leurs propres dépôts, a mesuré un ralentissement de 19 %, alors que les participants pensaient avoir gagné du temps [À prendre avec précaution : petit échantillon, outils du début de 2025]. Conclusion : aucun chiffre externe ne remplace une mesure sur notre propre flux.
+Deux études donnent des résultats opposés :
+
+- **Le chiffre du fournisseur, 55 %**, vient d'une expérience contrôlée sur une tâche courte : écrire un serveur HTTP en JavaScript. Elle a été publiée en prépublication en 2023 par des chercheurs liés au fournisseur [À prendre avec précaution : une seule tâche, auteurs liés au fournisseur, pas de relecture par les pairs au moment de la publication]. Une tâche courte et isolée ressemble peu au travail réel dans un gros dépôt existant.
+- **Une étude de METR (juillet 2025)** a suivi 16 développeurs open source expérimentés, dans leurs propres dépôts. Elle a mesuré un ralentissement de 19 %, alors que les participants pensaient avoir gagné du temps [À prendre avec précaution : petit échantillon, outils du début de 2025]. Donc le ressenti seul ne suffit pas non plus.
+
+Conclusion : aucun chiffre externe ne remplace une mesure sur notre propre flux.
 
 #### 5. La grille de décision
 

@@ -9,6 +9,8 @@
 
 Hands-on exercises with detailed worked answers. This page complements [the interview questions](questions.md): there is no single answer, but **concrete reference answers** (test cases, code, reports and oral phrasing) that I use as a structure.
 
+Each exercise starts with an **In plain words** part: the situation told simply, the words to know before reading the statement, an everyday picture, and what the interviewer is really looking for. If the topic is new to me, I read that part first.
+
 The target job asks to design and write tests, find and report bugs, automate at the right level and help the team decide to ship. The exercises therefore cover test design techniques, code (Playwright in TypeScript, <span class="term" data-term="pytest">pytest</span>, k6, SQL), reviews and decisions.
 
 ## How to use this page
@@ -25,6 +27,23 @@ In a live interview, the interviewer mostly watches **how** I search, not just w
 The code examples are deliberately small so they can be done in an interview. Service, URL and data names are made up. Tool syntax should be checked against their version.
 
 ## Exercise 1. Designing the tests of a booking period field
+
+### In plain words
+
+**The situation.** A bike rental site has a form with a start date and an end date, and three rules to respect. I must say which cases I would test, write the automated tests of the function that checks those rules, then say what I would test around it. The goal: find the cases that break, not only the ones that work.
+
+**Words to know.**
+
+- **Equivalence partition**: a group of values the system must treat the same way, so one value is enough to test the whole group. For example, a start at D+10 stands for every start between today and D+90.
+- **Boundary value**: the value right at the edge of a rule, and its two neighbours: D+89, D+90, D+91. That is where coding mistakes hide most often.
+- **Decision table**: a table that crosses the conditions (is the start in the past? is the length right?) and gives the expected result for each combination.
+- **State transition**: the booking moving from one state to another, for example from "draft" to "confirmed" once paid.
+- **Parametrized test**: a test written once, that pytest runs with several sets of values, with a separate result for each set.
+
+!!! noob "As noob"
+    Think of checking a car park barrier set for vehicles up to 1.90 m. I do not test a hundred cars of 1.50 m: one is enough, they all go through the same way. I mostly test 1.89 m, 1.90 m and 1.91 m, because a bad setting shows at the edge. **Few cases, but picked where the rule flips.**
+
+**What the interviewer looks at.** That I ask questions before testing (is the end date included? in which time zone?), that I name my techniques, and that I think of the date traps: clock change, 29 February, the user's time zone.
 
 ### Statement
 
@@ -104,7 +123,7 @@ Forbidden transition: a cancelled booking that receives a payment must stay canc
 
 #### 6. The tests of the validation function
 
-The function `validate_booking(start, end, today)` returns an empty list of errors when the period is valid. The classic mistake is to let the function read the real date: the test passes today and breaks the day D+90 lands on another boundary.
+The function `validate_booking(start, end, today)` returns an empty list of errors when the period is valid. The classic mistake is to let the test read the real date. Its dates then change on every run. The test passes today, then breaks on another day, when D+90 lands on another boundary (a clock change, a 29 February), without the code having changed.
 
 ``` { .python .ex-bad title="Avoid" }
 from datetime import date, timedelta
@@ -118,7 +137,7 @@ def test_booking_ninety_days_ahead():
     assert validate_booking(start, start) == []
 ```
 
-Passing `today` as a parameter makes the test independent of the real date. `@pytest.mark.parametrize` runs the same test function once per row of the list: here seven cases, seven separate results in the report, each named by its `id`.
+The fix: I pass `today` as a parameter. The test picks the current date itself, so it gives the same result whatever day it runs. `@pytest.mark.parametrize` runs the same test function once per row of the list: here seven cases, seven separate results in the report, each named by its `id`.
 
 ``` { .python .ex-good title="Recommended · test_booking.py" }
 --8<-- "qa-engineer/01-booking-dates/en/test_booking.py"
@@ -141,6 +160,24 @@ The last test checks that a rental from 20 February to 4 March 2028 lasts 14 day
 **Read next**: [Equivalence partitioning and boundary values](../../knowledge/conception-tests.md#equivalence-partitioning-and-boundary-values), [Decision table](../../knowledge/conception-tests.md#decision-table), [State transitions](../../knowledge/conception-tests.md#state-transitions), [pytest](../../knowledge/outils.md#pytest)
 
 ## Exercise 2. Writing a bug report from a complaint
+
+### In plain words
+
+**The situation.** A customer complains they were charged twice. While trying to reproduce it, I find that a quick double click on "Pay" creates two payments. I must write the bug report the developers will read, propose its severity, and say what I do besides.
+
+**Words to know.**
+
+- **Bug report**: the ticket that describes the problem so a developer can reproduce it without asking me anything: steps, expected result, actual result, evidence.
+- **Minimal reproduction**: the smallest number of steps that makes the bug appear every time.
+- **Isolation**: finding where the problem really is, for example in the browser or on the server.
+- **Severity**: how bad the impact is, here money charged twice. Priority, on the other hand, says in which order to fix, and the PO sets it.
+- **Idempotency key**: a unique identifier sent with a payment request. If the same key comes twice, the server knows it is the same request and pays only once.
+- **curl**: a command-line tool that sends an HTTP request without a browser. Here it shows the server accepts the same request twice.
+
+!!! noob "As noob"
+    Think of a witness describing a fender bender to the insurer. "It went wrong" allows nothing. "At the station crossroads, at 6 pm, the blue car ran the red light, here is the photo" allows action. A good bug report tells facts anyone can check again. **A useful report reproduces without me and points to the real cause.**
+
+**What the interviewer looks at.** That I turn a vague, angry message into checkable facts, that I find the server does not protect itself (the button is not the real problem), and that I warn the team right away, because money is at stake.
 
 ### Statement
 
@@ -203,10 +240,10 @@ Original complaint: customer support ticket, double charge last night.
 
 - The title says what and under which condition, without judgement.
 - The steps are minimal, with the exact data.
-- The "Isolation" section proves the real problem is on the server side, which guides the fix: an <span class="term" data-term="idempotency-key">idempotency key</span> or a unique constraint on the order, not just a disabled button.
+- The "Isolation" section proves the real problem is on the server side: even without a browser, two identical requests create two payments. So disabling the button is not enough. The fix must be on the server: an <span class="term" data-term="idempotency-key">idempotency key</span> (a unique identifier per payment attempt, that the server handles only once) or a unique constraint on the order (the database refuses a second successful payment for the same order).
 - The <span class="term" data-term="bug-severity">severity</span> is justified by the impact, and the link to the real customer lets support answer them.
 
-Severity measures the impact of the bug; <span class="term" data-term="bug-priority">priority</span> says in which order to fix it, and the PO sets it. A common four-level scale:
+Severity measures the impact of the bug: how much it hurts. <span class="term" data-term="bug-priority">Priority</span> says in which order to fix it, and the PO sets it. A common four-level scale:
 
 | Severity | What it means | Example |
 |---|---|---|
@@ -215,7 +252,10 @@ Severity measures the impact of the bug; <span class="term" data-term="bug-prior
 | Minor | annoying without blocking anyone | typo in a confirmation email |
 | Cosmetic | visual defect only | icon shifted by a few pixels |
 
-The two axes do not always go together: a crash in an admin screen used once a year is major but low priority; the brand name misspelled on the home page is cosmetic but high priority.
+The two axes do not always go together. Two examples:
+
+- a crash in an admin screen used once a year: major severity, but low priority, because almost nobody runs into it;
+- the brand name misspelled on the home page: cosmetic severity, but high priority, because every visitor sees it.
 
 #### What a QA Engineer should add
 
@@ -230,6 +270,24 @@ The two axes do not always go together: a crash in an admin screen used once a y
 **Read next**: [The bug report](../../knowledge/conception-tests.md#the-bug-report), [Severity and priority](../../knowledge/conception-tests.md#severity-and-priority), [HTTP methods](../../knowledge/api-rest-async.md#http-methods), [Idempotency](../../knowledge/architecture.md#idempotency)
 
 ## Exercise 3. Fixing a flaky Playwright test
+
+### In plain words
+
+**The situation.** An automated test that drives the browser fails about one time in five on the continuous integration server, and never on my machine. I must find out why, line by line, write a version that no longer flickers, and prove the fix holds.
+
+**Words to know.**
+
+- **Flaky test**: a test that passes or fails without the code having changed. After a few false alarms, nobody believes it any more.
+- **CI**: continuous integration, that is the server that runs all the tests on every code change. It is often slower than a developer's machine.
+- **Auto-waiting**: Playwright retries a check for a few seconds until it is true, instead of looking only once.
+- **Selector**: the way to point at an element of the page: "the Add to cart button", or a CSS class such as `.add-btn`.
+- **Isolated test data**: data the test creates itself, so it does not depend on what other teams add or remove.
+- **Trace**: the recording of a run (screenshots, network calls, steps), that I replay afterwards to see what happened.
+
+!!! noob "As noob"
+    Think of picking up a friend at the station and always leaving three minutes after the train's scheduled time. When the train is on time, it works. When it is late, I leave without my friend. Better to watch the platform until I see them step off, with a reasonable limit. **A reliable test waits for an observable fact, not a fixed duration.**
+
+**What the interviewer looks at.** That I spot every cause (fixed wait, shared data, result order, brittle selectors), that I do not "fix" it by adding seconds or automatic retries, and that I check the failure was not hiding a real bug.
 
 ### Statement
 
@@ -292,7 +350,7 @@ What changed:
 
 - The URL comes from `baseURL` in the configuration, so the test runs on any environment.
 - The test creates its own product through the API: it no longer depends on the catalogue or on result order (isolated <span class="term" data-term="test-data">test data</span>).
-- No fixed wait left: `expect(...).toHaveCount()` and `toHaveText()` retry until the configured timeout, this is Playwright's <span class="term" data-term="auto-wait">auto-waiting</span>.
+- No fixed wait left. `expect(...).toHaveCount()` and `toHaveText()` do not look only once: they retry until the condition is true, or until the configured timeout. So the test waits just as long as needed, whether the CI is slow or fast. This is Playwright's <span class="term" data-term="auto-wait">auto-waiting</span>.
 - The <span class="term" data-term="selector">selectors</span> use role and label, more stable and checking accessibility along the way.
 
 #### 3. Validating the fix
@@ -319,6 +377,23 @@ If the 50 runs pass, the test can leave <span class="term" data-term="test-quara
 **Read next**: [Strategy for a flaky test](../../knowledge/qualite.md#strategy-for-a-flaky-test), [Causes of flakiness that are not test bugs](../../knowledge/qualite.md#causes-of-flakiness-that-are-not-test-bugs), [Playwright, Cypress, Selenium](../../knowledge/outils.md#playwright-cypress-selenium), [Test vocabulary](../../knowledge/qualite.md#testing-vocabulary), [Test data: Builder, Object Mother, isolation](../../knowledge/conception-tests.md#test-data-builder-object-mother-isolation), [Quarantining without blocking](../../knowledge/qualite.md#quarantining-without-blocking)
 
 ## Exercise 4. Writing API tests with pytest
+
+### In plain words
+
+**The situation.** An API lets me create a user, then read it back. I write in Python the automated tests that check it does its job: the case that works, the expected errors, and the token protection.
+
+**Words to know.**
+
+- **API**: the entrance of a service for programs. I send it a request (`POST /users`), it answers with a code and data.
+- **Response code**: the number that sums up the answer: `201` created, `404` not found, `409` conflict (email already taken), `422` invalid data, `401` not authenticated.
+- **Token**: a kind of temporary badge, obtained with an identifier and a secret, then sent with every request.
+- **Fixture**: a pytest function that prepares what a test needs, such as a client or a token. The test receives it by naming it in its parameters.
+- **Environment variable**: a value given to the program from outside, at launch, instead of being written in the code. That is where secrets go.
+
+!!! noob "As noob"
+    Think of testing a town hall counter. I check that a complete file is accepted and can be found afterwards, that an incomplete file is refused with the right reason, that a file filed twice is refused the second time, and that I am not served without a ticket. I take the ticket once in the morning, not before every file. **Testing an API means checking the right answers and the right refusals.**
+
+**What the interviewer looks at.** How I organise the suite (shared fixtures, secrets out of the code, unique data to run tests in parallel), and whether I think of errors, boundary values and access rights, not only the case that works.
 
 ### Statement
 
@@ -361,7 +436,10 @@ def test_empty_cart_total_is_zero(cart):
     assert cart["total_cents"] == 0
 ```
 
-The classic mistake is to put the secret in the code and ask for a token in every test: the secret goes into Git history, and the suite calls the authentication server hundreds of times.
+The classic mistake makes two errors at once:
+
+- the secret is written in the code, so it goes into Git history, readable by everyone with access to the repository;
+- every test asks for a new token, so the suite calls the authentication server hundreds of times.
 
 ``` { .python .ex-bad title="Avoid" }
 import httpx
@@ -424,6 +502,24 @@ The suite's fixtures, put in `conftest.py` so every test file sees them:
 
 ## Exercise 5. Writing a load test with k6
 
+### In plain words
+
+**The situation.** On Black Friday, 300 people at once will browse the catalogue and add products to their cart. The team wants to know before that day whether the API will hold. I write a script that simulates those visitors and fails clearly if response times go over the target.
+
+**Words to know.**
+
+- **Load test**: simulating many users at once to see whether the service stays fast.
+- **k6**: a load testing tool whose scenarios are written in JavaScript.
+- **Virtual user**: (VU) a simulated visitor: a loop that goes from page to page non-stop. 300 VUs are 300 loops in parallel.
+- **Think time**: the pause between two pages, the time a real person reads the screen (`sleep` in the script).
+- **p95**: the time under which 95% of requests complete. If p95 is 400 ms, 5 requests out of 100 are slower than that.
+- **Threshold**: the target written in the script, for example "p95 under 400 ms". If it is not met, k6 ends with an error.
+
+!!! noob "As noob"
+    Think of the dress rehearsal before a shop opens on a sales day. I let the extras in gradually, they wander through different aisles, one in three goes to the till, and I time the queues. If they all ran to the same aisle without ever stopping, the rehearsal would not look like the real day. **A realistic load and a figure to meet, otherwise the result says nothing.**
+
+**What the interviewer looks at.** That the scenario looks like real traffic (journey, pauses, varied products), that the thresholds make the test fail, and that I know how to read the result alongside the server metrics.
+
 ### Statement
 
 The team wants to know whether the catalogue API holds the expected Black Friday peak: 300 simultaneous users, who browse the product list, open a product page, and a third of them add a product to the cart. Target: 95% of requests under 400 ms (600 ms for adding to the cart, which writes to the database), fewer than 1% errors.
@@ -445,7 +541,11 @@ The interviewer's answers are in parentheses: the worked answer relies on them.
 
 #### 2. The script
 
-The classic mistake: 300 virtual users looping on the same URL with no think time and no threshold. The test sends far more requests than 300 real people, only measures the cache of one page, and goes green whatever the result.
+The classic mistake: 300 virtual users looping on the same URL, with no think time and no threshold. Three consequences:
+
+- with no pause, each loop fires requests back to back, so the test sends far more requests than 300 real people;
+- always the same page, so it only measures the cache of that page;
+- with no threshold, nothing can make it fail, so it goes green whatever the result.
 
 ``` { .javascript .ex-bad title="Avoid" }
 import http from 'k6/http';
@@ -508,6 +608,23 @@ VU
 **Read next**: [Performance testing](../../knowledge/qualite.md#performance-test), [k6, JMeter, Locust](../../knowledge/outils.md#k6-jmeter-locust), [p95 latency](../../knowledge/observabilite.md#p95-latency)
 
 ## Exercise 6. Choosing what to automate
+
+### In plain words
+
+**The situation.** I have eight test cases the team replays by hand before each release, and two weeks to automate some of them. For each one, I must say whether I automate it, at which level and why, then in which order I go about it.
+
+**Words to know.**
+
+- **Automating a test**: writing a program that replays it on its own, instead of doing it by hand.
+- **Test level**: how much of the system the test goes through. Unit: one function alone. API: the whole service, without a screen. E2E (end to end): everything, through the browser.
+- **Test pyramid**: the idea of having many fast tests at the bottom (unit) and few slow tests at the top (E2E).
+- **Exploratory charter**: a time-boxed manual testing mission, where I look freely for problems instead of following a script.
+- **Sandbox**: a fake environment of the payment provider, where test cards charge nothing.
+
+!!! noob "As noob"
+    Think of choosing which chores to hand to a machine. The dishes come back every day: a dishwasher pays for itself quickly. Tidying the attic once a year does not justify buying a robot. Choosing the decoration needs a human eye. **I automate what comes back often, costs a lot if it breaks, and no longer changes every day.**
+
+**What the interviewer looks at.** My criteria (frequency, risk, stability, cost), the choice of the lowest possible level for each case, and that I own in writing what I do not automate.
 
 ### Statement
 
@@ -592,6 +709,24 @@ Duration     : 60 minutes, notes and screenshots as I go, 10-minute debrief
 
 ## Exercise 7. Test strategy for a new feature in 30 minutes
 
+### In plain words
+
+**The situation.** The team is about to build a monthly subscription to a coffee box, paid automatically every month. The code does not exist yet. In 30 minutes, I present how I will test it: what can go wrong, which tests at which level, and when I consider it ready.
+
+**Words to know.**
+
+- **Test strategy**: the plan that says what to test, how and in which order, based on the risks.
+- **Risk**: something that can go wrong, rated by its likelihood and by how serious its consequences are.
+- **Charge**: the automatic payment taken every month from the customer's card.
+- **Exit criteria**: measurable conditions, set in advance, that say when the version can ship.
+- **Idempotency**: running the same operation twice gives the same result as once. Here: rerunning the job of the 1st of the month charges nobody twice.
+- **Shift-right**: keeping on testing after the release, by watching what happens for real.
+
+!!! noob "As noob"
+    Think of preparing a group trip. Before booking, I list what would ruin the trip (expired passport, cancelled flight, full hotel), I deal first with what would cost the most, and I set in advance the moment I say "fine, we go". **I test first what would cost the most if it broke.**
+
+**What the interviewer looks at.** That I manage my time, that I rank the risks instead of listing everything, that I put each test at the right level, and that I also say what I do not test.
+
 ### Statement
 
 The team will build "the monthly subscription": a customer picks a coffee box delivered every month, paid automatically by card. They can pause, change box or cancel. The charge happens on the 1st of each month.
@@ -662,6 +797,24 @@ To test the 1st of the month without waiting for the calendar, the code must all
 
 ## Exercise 8. Checking data consistency with SQL
 
+### In plain words
+
+**The situation.** After the double payment bug, the team wants to know how many orders are affected in production. I write three SQL queries that look for inconsistencies in the database, and I say which precautions I take so I damage nothing.
+
+**Words to know.**
+
+- **SQL**: the language used to query a database.
+- **Join**: (`JOIN`) linking the rows of two tables, here each payment to its order. A `LEFT JOIN` also keeps the orders that have no payment.
+- **GROUP BY and HAVING**: `GROUP BY` makes one bundle of rows per order, `HAVING` keeps only the bundles that meet a condition, such as "more than one payment".
+- **NULL**: the value "nothing", for example the sum of payments of an order that has none.
+- **Foreign key**: a database rule that forbids storing a payment pointing to an order that does not exist.
+- **Read-only account**: an access that can read the database but not change it.
+
+!!! noob "As noob"
+    Think of a bank reconciliation. I put the invoices on one side, the transfers received on the other, and I look for invoices paid twice, invoices marked "paid" with no transfer at all, and transfers that match no invoice. **I look for what does not match between two lists, including what is missing.**
+
+**What the interviewer looks at.** That my queries do not hide the most serious cases (a "paid" order with no payment at all), and that I take precautions in production: read-only, limited period, no personal data in tickets.
+
 ### Statement
 
 After the double payment bug (exercise 2), I am asked to check production data in read-only mode. Simplified schema:
@@ -688,7 +841,7 @@ Amounts are in cents. `orders.status` is `pending`, `paid` or `cancelled`; `paym
 --8<-- "qa-engineer/08-sql-consistency/en/double_payments.sql"
 ```
 
-`GROUP BY` groups the payments by order, `HAVING` filters after grouping (`COUNT(*) > 1` cannot go in the `WHERE`).
+`GROUP BY` makes one bundle of payments per order. `HAVING` then filters those bundles, and keeps the ones with more than one payment. I cannot put `COUNT(*) > 1` in the `WHERE`: the `WHERE` sorts rows one by one, before grouping, when the count does not exist yet.
 
 #### 2. Total paid different from the order amount
 
@@ -702,9 +855,9 @@ The classic mistake is to filter the payment status in the `WHERE`: "paid" order
 --8<-- "qa-engineer/08-sql-consistency/en/amount_mismatch.sql"
 ```
 
-- The `LEFT JOIN` also keeps "paid" orders with **no** successful payment: a plain <span class="term" data-term="sql-join">join</span> would make them disappear, although it is a serious inconsistency.
-- The condition `p.status = 'succeeded'` is in the `ON`, not in the `WHERE`: in the `WHERE`, it would drop the rows without a payment and cancel the effect of the `LEFT JOIN`.
-- `COALESCE` replaces a missing payment (`NULL`) with 0.
+- The `LEFT JOIN` keeps every "paid" order, even those with **no** successful payment. A plain <span class="term" data-term="sql-join">join</span> keeps only the orders that have a matching payment, so it would make those orders disappear, although it is a serious inconsistency.
+- The condition `p.status = 'succeeded'` is in the `ON`, not in the `WHERE`. For an order with no payment, the `LEFT JOIN` fills the payment columns with `NULL`. A `WHERE p.status = 'succeeded'` would drop those rows, so it would cancel the effect of the `LEFT JOIN`. In the `ON`, the condition only chooses which payments to attach, and the order stays.
+- `COALESCE` replaces a missing payment (`NULL`) with 0. The sum is then 0 instead of "nothing", and the comparison with the order amount works.
 
 #### 3. Orphan payments
 
@@ -736,6 +889,24 @@ If the database has a <span class="term" data-term="foreign-key">foreign key</sp
 **Read next**: [SQL for QA](../../knowledge/sql.md#sql-for-qa), [HAVING: filtering after grouping](../../knowledge/sql.md#having-filtering-after-grouping), [Finding what is missing](../../knowledge/sql.md#finding-what-is-missing-left-join-is-null), [Joining tables](../../knowledge/sql.md#joining-tables), [Constraints: the database keeps the rules](../../knowledge/sql.md#constraints-the-database-keeps-the-rules)
 
 ## Exercise 9. Reviewing a test MR
+
+### In plain words
+
+**The situation.** A colleague proposes tests for a discount coupon function. I review their code before it enters the project. I must list the problems from most to least serious, propose a better version, and write two comments as I would post them.
+
+**Words to know.**
+
+- **MR**: (merge request) a request to add code to the project, that others review before accepting it.
+- **Code review**: reading that request to find mistakes and suggest improvements.
+- **Assertion**: the line that checks the result, such as `assert result == 9_000`. Too vague, it passes even when the code is wrong.
+- **Secret**: a password or an access key. Once pushed to Git, it stays in the history, even if I remove it afterwards.
+- **`pytest.raises`**: the pytest way to check that an error is really raised.
+- **Mutation testing**: breaking the code on purpose (changing `10` into `20`) to check the tests notice it.
+
+!!! noob "As noob"
+    Think of checking the smoke detector a colleague has just installed. If it stays silent when I bring smoke near it, it gives a false sense of safety, which is worse than no detector. And if the alarm code is stuck on the front door, anyone can read it. **A test that cannot fail protects nothing.**
+
+**What the interviewer looks at.** That I rank the problems by severity (the password first), that I show why each assertion checks almost nothing, and that my comments are useful and kind, with a concrete fix.
 
 ### Statement
 
@@ -819,6 +990,23 @@ And on `assert result`:
 
 ## Exercise 10. Go/no-go decision
 
+### In plain words
+
+**The situation.** The new version must go to production in three hours. There is still a red test, two bugs, a feature not fully tested, and a rollback never tried. I must recommend in writing whether to ship, and say on which conditions we could ship.
+
+**Words to know.**
+
+- **Go / no-go**: the decision to ship (go) or to wait (no-go).
+- **Rollback**: putting the old version back if the new one causes problems.
+- **Database migration**: a change to the structure of the database, shipped with the version. Here it deletes a column.
+- **Expand / contract**: doing a migration in two steps: first the new version stops using the column, then a later version deletes it.
+- **Feature flag**: a switch that lets me ship a feature turned off, then turn it on later without a new release.
+
+!!! noob "As noob"
+    Think of a pilot before take-off. A broken reading light in the cabin does not stop the flight: the pilot logs it for repair. But if told there will be no way to land again if something goes wrong, the pilot stays on the ground until it is fixed. **I block what removes the safety net, and accept in writing what has a workaround.**
+
+**What the interviewer looks at.** That I sort the facts by severity, that I spot the real blocker (the rollback), that I propose conditions to be able to ship, and that I leave the decision to the PO and the tech lead, in writing.
+
 ### Statement
 
 It is 3 pm, the release of version 5.0 is planned for 6 pm. The situation:
@@ -854,7 +1042,14 @@ The interviewer's answers are in parentheses: the worked answer relies on them.
 
 #### 2. The blocking point
 
-The migration drops a column. If version 5.0 must be withdrawn, the old 4.x version expects that column, which no longer exists: rollback breaks the application or loses data. It is the only point that makes the release dangerous whatever happens, because it removes the safety net.
+The migration drops a column. Here is what happens if version 5.0 causes problems in production:
+
+1. I must go back to the old version, 4.x.
+2. Version 4.x reads the column `orders.legacy_ref` every time an order is displayed.
+3. That column no longer exists, since the 5.0 migration deleted it.
+4. So the rollback breaks the application, or loses data.
+
+It is the only point that makes the release dangerous whatever happens, because it removes the safety net.
 
 Options to lift it:
 

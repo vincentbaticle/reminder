@@ -9,6 +9,8 @@
 
 This page gathers case studies with detailed worked answers. It complements [Product Manager interview: the questions](questions.md). There is no single right answer: what I have here are **concrete reference answers** (prioritisation tables, queries, calculations, framing documents) and an oral phrasing.
 
+Each exercise starts with an **In plain words** part: the situation told simply, the words to know before reading the statement, an everyday picture, and what the interviewer is really looking for. If the topic is new to me, I read that part first.
+
 The PM job is tested mostly out loud: the interviewer gives a short statement and watches how I structure, what I ask, what I choose and how I measure. Some interviews add a written exercise (a one-pager, a PR/FAQ) or a data exercise (a query, an A/B test calculation). The apps `recipe-app` (cooking recipes) and `bike-app` (bike rental), the people (ada the PM, grace the designer, alan the tech lead, katherine the sales director) and all numbers are made up.
 
 ## How to use these exercises
@@ -25,6 +27,24 @@ In an interview, the interviewer mostly watches **how** I reason, not only where
 Queries are in SQL (PostgreSQL), the statistical calculation in Python with no external library, acceptance criteria in Gherkin. The numbers are examples, to replace with those of the real case.
 
 ## Exercise 1. Design an app that helps students cook
+
+### In plain words
+
+**The situation.** The interviewer asks me to imagine an app that helps students cook, in 25 minutes, out loud. They do not expect screens. They expect me to choose who I build for, which problem I solve first, and how I will know it works.
+
+**Words to know.**
+
+- **Segment**: a group of users who live the same situation and have the same problem, like "first-year students living alone for the first time".
+- **Need** (*job to be done*): what the person is trying to get done in a precise situation, in their own words: "in the evening, I do not know what to make with what is left in my fridge".
+- **Scope**: what the first version contains, and above all what it does not contain.
+- **Prototype**: a fake version of the app, often a few clickable screens, to test the idea before building it.
+- **Main metric**: the number that says whether the product succeeds, here the share of new sign-ups who actually cook.
+- **Guardrail**: a number I watch to check I do not break anything else, like the rating given to recipes.
+
+!!! noob "As noob"
+    It is like opening a restaurant in a student neighbourhood. I do not start by picking the colour of the tablecloths: I decide who I cook for (students living alone, with little money and a single hob), which dish I serve first, and how I will know they come back. **For whom, which problem, which simple solution, which measure: in that order.**
+
+**What the interviewer looks at.** That I ask questions before answering, that I dare to pick a single segment and a single solution, and that I end with how I measure success and the limit of my choice.
 
 ### Statement
 
@@ -148,6 +168,23 @@ I pick the **first solution**: it answers the daily need, builds on the existing
 
 ## Exercise 2. Diagnose a drop in active users
 
+### In plain words
+
+**The situation.** On Monday morning, the dashboard says Sunday had 14% fewer active users. I must find out whether the drop is real, where it sits and why, by writing SQL queries on the events table. Then I say what to do and what to announce.
+
+**Words to know.**
+
+- **Active user**: a person who did the chosen action during the day, here opening at least one recipe. They count once, even if they open ten recipes.
+- **Event**: a row recorded for each action, like `recipe_opened` when someone opens a recipe.
+- **Segment** (as a verb): split the total number by groups (platform, version, country) to see which one dropped.
+- **Funnel**: the sequence of steps a user goes through, like opening the app, logging in, then opening a recipe. I look for the step where people get lost.
+- **Staged rollout**: a new app version sent first to a share of phones, then to all of them.
+
+!!! noob "As noob"
+    It is a doctor facing a patient with a fever. They first check the thermometer works (is the drop real?), then whether the whole family is ill or a single person (external or internal cause?), then which organ is affected (which step). They only prescribe after that. **Check the measurement, split, locate, and only then explain.**
+
+**What the interviewer looks at.** The order of the investigation, correct queries (distinct people, compared with the same weekday), and the reflex of proving the hypothesis before acting.
+
 ### Statement
 
 On Monday 16 November, the `recipe-app` dashboard shows: Sunday's active users down 14%. I have an `events` table (`user_id`, `event_name`, `event_time`, `platform`, `app_version`). `event_name` includes `app_opened`, `login_succeeded` and `recipe_opened`; `platform` is `android`, `ios` or `web`. The interviewer gives me the result of each query I write.
@@ -211,7 +248,11 @@ ios             30,100            30,300        -0.7
 web              6,300             6,250        +0.8
 ```
 
-The drop is real (all three platforms have data, web and iOS are stable) and concentrated on Android. As Android weighs about 55% of active users, its -25% alone explains the -14% overall.
+What I read in this result:
+
+- **The drop is real.** All three platforms do send data, so this is not a measurement outage. Web and iOS are stable.
+- **It comes from Android.** Android lost 25% of its usual active users.
+- **Android alone explains everything.** Android weighs about 55% of active users. Losing 25% of 55% of the total means losing about 14% of the total: exactly the drop shown.
 
 #### 3. Rule out external causes
 
@@ -233,11 +274,18 @@ Version 5.0 of the Android app shipped on Thursday, in a staged rollout in the a
 | login succeeded | 55,200 (92%) | 41,300 (70%) | 26,700 (92%) | 14,600 (49%) |
 | recipe opened | 44,200 (80%) | 33,000 (80%) | 21,400 (80%) | 11,600 (79%) |
 
-The loss is entirely at the "login" step, and only on version 5.0. Once logged in, users open recipes as before: this is not a rejection of the product, it is a technical block.
+I read the table row by row. Usually, 92% of the people who open the app manage to log in. With version 4.9, it is still 92%. With version 5.0, it is only 49%: half of them stay stuck at login. On the other hand, those who log in open recipes as before (80%). So the loss is entirely at the "login" step, and only on 5.0. This is not a rejection of the product, it is a technical block.
 
 #### 5. Hypothesis and check
 
-Hypothesis: 5.0 logs users out on update, and the login link sent by email opens the browser instead of the app on Android, because the file that associates the domain with the app (`assetlinks.json`) was not updated with the new signing key. Alan checks it in ten minutes on a test phone: the link does open the browser.
+My hypothesis, step by step:
+
+1. When a user installs 5.0, the app logs them out.
+2. To log back in, they get a link by email. On Android, this link must open the app.
+3. To know that a link on our domain must open our app, Android reads a small file published on our site, `assetlinks.json`, which associates the domain with the app through the fingerprint of its signing key.
+4. Version 5.0 is signed with a new key, but this file was not updated. So Android no longer recognises the app, and the link opens the browser. The user stays stuck outside the app.
+
+Alan checks this hypothesis in ten minutes on a test phone: the link does open the browser.
 
 #### 6. Action and communication
 
@@ -256,7 +304,7 @@ Hypothesis: 5.0 logs users out on update, and the login link sent by email opens
 | concluding on the average | a strong drop in one segment is diluted in the total | segment before concluding |
 | stopping at the first plausible cause | "it is the weather", and the bug stays in production | look for proof in the segments |
 
-<span class="term" data-term="simpson-paradox">Simpson's paradox</span> also reminds me that a total can drop while every segment goes up, when the weight of the segments changes: I always look at the segments and their weight.
+<span class="term" data-term="simpson-paradox">Simpson's paradox</span> also reminds me of a trap: a total can drop while every segment goes up, when the weight of the segments changes. For example, if many new sign-ups, less active than older users, arrive at once, the overall activity rate drops, even if new and older users each improve on their side. So I always look at the segments and their weight.
 
 #### What a PM adds
 
@@ -272,6 +320,24 @@ Hypothesis: 5.0 logs users out on update, and the login link sent by email opens
 **Read next**: [Investigating a metric drop](../../knowledge/product-management.md#investigating-a-metric-drop), [Funnel and activation](../../knowledge/product-management.md#funnel-and-activation), [Progressive deployment](../../knowledge/livraison.md#progressive-deployment), [Deciding with data](../../knowledge/donnees-decision.md#deciding-with-data)
 
 ## Exercise 3. Prioritize a backlog of eight items with RICE
+
+### In plain words
+
+**The situation.** The team has eight requests and no time to do them all this quarter. I must rank them with a well-known formula, RICE, then show I do not follow it blindly: one request has an imposed date, others do not serve the goal. I end with a plan that fits in the team's working time.
+
+**Words to know.**
+
+- **Backlog**: the list of pending requests for a product team.
+- **RICE**: a score computed for each request: reach (how many people affected) × impact (how much it helps them) × confidence (how sure I am of these numbers) ÷ effort (how much work).
+- **Person-month**: the work of one person for one month. Five developers for three months make 15 person-months.
+- **Cost of delay**: what I lose for each week a request is not done, like a partner who stops their service on a precise date.
+- **Fake door**: a button that announces a feature not built yet, to count how many people click it.
+- **Capacity**: the working time the team has over the period.
+
+!!! noob "As noob"
+    RICE is like ranking my expenses by "usefulness for the price". It helps, but it forgets that the rent is due on the 1st of the month: a dated expense comes first, whatever its score. **The score informs the decision, it does not make it for me.**
+
+**What the interviewer looks at.** That I can do the calculation, then critique it: reaches that do not compare, the imposed date, and uncertain bets turned into tests.
 
 ### Statement
 
@@ -302,7 +368,14 @@ The interviewer's answers are in parentheses: the worked answer relies on them.
 
 #### 1. The calculation
 
-The <span class="term" data-term="rice-score">RICE score</span> is reach × impact × confidence ÷ effort. Reach: people affected per quarter. Impact: 3 massive, 2 high, 1 medium, 0.5 low, 0.25 minimal. Effort: person-months.
+The <span class="term" data-term="rice-score">RICE score</span> is reach × impact × confidence ÷ effort. Each term has its unit:
+
+- **Reach**: the number of people affected per quarter.
+- **Impact**: how much the request helps each of them, on a fixed scale: 3 massive, 2 high, 1 medium, 0.5 low, 0.25 minimal.
+- **Confidence**: how sure I am of these estimates, as a percentage.
+- **Effort**: the work needed, in person-months.
+
+The higher the score, the more the request brings in for the work it costs.
 
 | Request | Reach | Impact | Confidence | Effort | RICE score |
 |---|---|---|---|---|---|
@@ -322,7 +395,7 @@ Example numbers. First row: 25,000 × 1 × 0.8 ÷ 0.5 = 40,000.
 - **The reaches do not measure the same population.** The "3 tastes" onboarding only affects the quarter's 12,000 new sign-ups, which is exactly the goal's population. Dark mode affects 60,000 people, but none in a way that helps the goal.
 - **Dark mode is third** because it is small, broad and safe: RICE favours that profile. It does not move the target outcome.
 - **The partner request has a date**: without the new format before 1 March, ingredient delivery stops. Its <span class="term" data-term="cost-of-delay">cost of delay</span> is huge, its RICE score does not see it. It goes first, outside the ranking.
-- **50% confidence calls for a test, not a refusal.** The "3 tastes" onboarding and the AI recipes are bets with a possibly high impact: I test the onboarding fast (one week of effort), and I test the AI with a <span class="term" data-term="fake-door-test">fake door</span> before six person-months.
+- **50% confidence calls for a test, not a refusal.** The "3 tastes" onboarding and the AI recipes could have a high impact, but nobody is sure. Rather than rejecting them, I check fast. The onboarding is cheap: I test it quickly (one week of effort). The AI costs six person-months: before building it, I measure the interest with a <span class="term" data-term="fake-door-test">fake door</span>, a button that announces the feature and counts the clicks.
 - **The impacts are one person's estimates.** I get the trio to score them separately, and I look at the gaps.
 
 #### 3. The quarter's plan
@@ -351,6 +424,24 @@ Not this quarter, and I write it down: dark mode, offline mode, recipe import. I
 **Read next**: [RICE](../../knowledge/product-management.md#rice), [WSJF and cost of delay](../../knowledge/product-management.md#wsjf-and-cost-of-delay), [Which method, and when it fails](../../knowledge/product-management.md#which-method-and-when-it-fails), [Saying no](../../knowledge/product-management.md#saying-no), [Cost of delay](../../knowledge/culture-entreprise.md#cost-of-delay)
 
 ## Exercise 4. Define the success metrics of a feature
+
+### In plain words
+
+**The situation.** A new feature ships soon: a button that adds a recipe's ingredients to a shopping list. Before launch, I must say how we will know whether it is a success: which numbers to follow, which events to record, and which decision to take depending on the result.
+
+**Words to know.**
+
+- **Vanity metric**: a number that always goes up and feels good, but does not say whether the product helps, like the number of lists created.
+- **Adoption**: the share of people who use the new feature.
+- **Guardrail**: a number that must not get worse, to check the novelty does not break anything else.
+- **Tracking plan**: the list of events the app must record (name, moment, attached information) to be able to measure.
+- **Feature flag**: a switch that turns a feature on for only part of the users.
+- **Control group**: the users who do not have the feature, to compare with those who do.
+
+!!! noob "As noob"
+    It is like judging a new aisle in a supermarket. Counting the people who walk through it is not enough: I want to know whether they buy, and check the aisle does not lower sales next to it. I also compare with a store without that aisle. **Measure the intended behaviour, watch for damage, and decide in advance what I will do with the result.**
+
+**What the interviewer looks at.** That I refuse the vanity metric, that I tie the feature to the team's outcome, and that I write the decision before seeing the numbers.
 
 ### Statement
 
@@ -389,7 +480,7 @@ Good: the share of users who create a list then cook the recipe within 7 days.
 
 #### 2. The metrics table
 
-I use the goals, signals, metrics approach of the <span class="term" data-term="heart-framework">HEART</span> framework, keeping only two categories: Adoption and Task success.
+I use the approach of the <span class="term" data-term="heart-framework">HEART</span> framework: I start from a goal, look for the signal that shows it is reached, then the number that measures that signal (goals, signals, metrics). HEART offers five categories; I keep only the two that matter for this feature: Adoption (do people use the list?) and Task success (does the list lead to cooking?).
 
 | Role | Metric | Baseline | Target at 8 weeks (example) |
 |---|---|---|---|
@@ -399,7 +490,7 @@ I use the goals, signals, metrics approach of the <span class="term" data-term="
 | guardrail | median duration of a recipe session | 4 min 10 s | not down by more than 10% |
 | guardrail | support tickets about lists | 0 | fewer than 20 a week |
 
-Why this guardrail: if the list button pulls people away from the recipe (they add and leave), sessions get shorter and cooking drops.
+Why this guardrail: the list button could pull people away from the recipe. They add the ingredients to their list, then leave the recipe without reading it. In that case, the recipe session gets shorter, and they cook less. The session duration tells me about this problem.
 
 #### 3. The tracking plan
 
@@ -438,6 +529,24 @@ If               adoption under 5%: the feature is removed, the lesson written d
 **Read next**: [HEART](../../knowledge/product-management.md#heart), [Guardrail metrics](../../knowledge/product-management.md#guardrail-metrics), [Outcomes over outputs](../../knowledge/product-management.md#outcomes-over-outputs), [Definition of done](../../knowledge/product-management.md#definition-of-done), [Avoiding the Goodhart trap](../../knowledge/culture-entreprise.md#avoiding-the-goodhart-trap)
 
 ## Exercise 5. Read the result of an A/B test
+
+### In plain words
+
+**The situation.** The app tested a new card on the home screen for two weeks: half of the users saw it, the other half did not. The tool shows "+8%, significant" and the manager wants to turn it on for everyone. I reread the numbers and say whether it is really a good idea.
+
+**Words to know.**
+
+- **A/B test**: an experiment where users are randomly split into two groups, A without the change and B with it, to measure the effect of the change alone.
+- **Significant**: the observed difference is too large to probably come from chance. It says neither that it is large nor that it will last.
+- **Point**: the difference between two percentages. Going from 20% to 22% is +2 points, that is +10% in relative terms.
+- **Confidence interval**: the range where the true effect probably lies, for example "from +1.7 to +3.3 points". If it contains 0, the effect may not be real.
+- **Novelty effect**: regular users click on something new because it is new, then the effect fades.
+- **Sample ratio mismatch**: the two groups do not have the expected size, a sign that a bug skews the random split.
+
+!!! noob "As noob"
+    It is a new shop window: in the first week, passers-by stop out of curiosity, in the second far fewer. The average of the two weeks says "it works". Looking week by week shows the effect melting. **I read the effect over time, with its range, before claiming victory.**
+
+**What the interviewer looks at.** That I check the split first, read the effect week by week with its interval, respect the guardrail, and explain my decision without jargon.
 
 ### Statement
 
@@ -498,14 +607,17 @@ Script output:
 | trend | the difference is divided by more than three in one week, on regulars | likely signature of a novelty effect |
 | guardrail | +0.3 point estimated, but the upper bound (+0.6) exceeds the threshold (+0.5) | I cannot rule out a degradation beyond the threshold |
 
-The tool's "+8% significant" is true for the average, but it hides what matters: the lasting effect, the second week's, is not demonstrated, and the guardrail is not reassuring yet.
+The tool's "+8% significant" is true for the average of the two weeks, but it hides what matters:
+
+- What counts is the effect that lasts, so the second week's. It is not demonstrated: its interval contains 0.
+- The guardrail is not reassuring yet: the rise in people switching off notifications could exceed the set threshold.
 
 #### 4. Decide
 
 - I do not roll out now. I extend the test by two weeks, changing nothing, as the "decreasing effect" case would have said had it been written down.
 - If the difference in weeks 3 and 4 settles above +0.5 point with an interval that excludes 0, and the guardrail passes, I roll out.
 - I may keep a small <span class="term" data-term="holdout-group">permanent holdout group</span> (5%) to measure the effect over three months.
-- I do not dig into segments to "find" the one where it works: with twenty segments tested, one comes out by chance.
+- I do not dig into segments to "find" the one where it works. With the usual 5% threshold, each segment tested has about a one-in-twenty chance of looking "significant" by pure chance. So with twenty segments tested, one comes out by chance on average, and I would believe in an effect that does not exist.
 
 #### What a PM adds
 
@@ -521,6 +633,24 @@ The tool's "+8% significant" is true for the average, but it hides what matters:
 **Read next**: [Experimenting with an A/B test](../../knowledge/product-management.md#experimenting-with-an-ab-test), [A/B testing](../../knowledge/donnees-decision.md#ab-testing), [Guardrail metrics](../../knowledge/product-management.md#guardrail-metrics)
 
 ## Exercise 6. Estimate a market and the economics of a subscription
+
+### In plain words
+
+**The situation.** The app is free, and leadership is thinking about a subscription at 4 € a month. Without a computer, I estimate how much it can bring in within three years, and whether a subscriber brings in more than it costs to attract them. Then I recommend building, testing or giving up.
+
+**Words to know.**
+
+- **Fermi estimate**: finding an order of magnitude by multiplying a few simple, reasonable numbers, said out loud.
+- **TAM, SAM, SOM**: three nested market sizes: everyone who has the need (TAM), those my product can serve (SAM), and the share I can really win (SOM).
+- **Churn**: the share of subscribers who stop each month. At 6% a month, a subscriber stays about 17 months on average.
+- **LTV** (customer lifetime value): the margin a subscriber brings in over the whole length of their subscription.
+- **CAC** (customer acquisition cost): what I spend, on advertising for example, to get one new subscriber.
+- **Payback period**: the number of months of margin needed to pay back the acquisition cost.
+
+!!! noob "As noob"
+    It is like opening a gym. I first count the people in the neighbourhood who could come, then the realistic share who will take a membership. Next, I check that a member brings in more, over the whole time they stay, than the leaflet that brought them in cost. Limit: every number is an assumption, not a measurement. **An estimate is worth its assumptions said out loud, and the weakest one gets tested before building.**
+
+**What the interviewer looks at.** A reasoning that can be checked step by step, a range rather than a single number, the weakest assumption named, and a recommendation to test.
 
 ### Statement
 
@@ -585,7 +715,13 @@ payback period                 20 ÷ 2.80                             ≈ 7 mont
 (example numbers)
 ```
 
-A <span class="term" data-term="customer-lifetime-value">customer lifetime value</span> of 47 € for an <span class="term" data-term="customer-acquisition-cost">acquisition cost</span> of 20 € gives a ratio of 2.3, under the widespread rule of 3 [Take with caution: an investors' rule of thumb, with no published study]. Conclusion: the subscription holds if it is sold mostly to our current users (acquisition cost close to zero) and not through paid advertising, and if churn drops below 5%.
+I read this calculation in three steps:
+
+- A subscriber brings in 47 € of margin on average over their whole subscription: that is their <span class="term" data-term="customer-lifetime-value">customer lifetime value</span>.
+- Attracting them through advertising would cost 20 €: that is the <span class="term" data-term="customer-acquisition-cost">acquisition cost</span>. The ratio between the two is therefore 2.3.
+- A widespread rule asks for a ratio of at least 3 [Take with caution: an investors' rule of thumb, with no published study]. I am below it.
+
+Conclusion: the subscription holds if it is sold mostly to our current users (acquisition cost close to zero) and not through paid advertising, and if churn drops below 5%.
 
 #### 4. What I recommend
 
@@ -606,6 +742,23 @@ A <span class="term" data-term="customer-lifetime-value">customer lifetime value
 **Read next**: [TAM, SAM, SOM](../../knowledge/product-management.md#market-size-tam-sam-som), [Estimating an order of magnitude](../../knowledge/product-management.md#estimating-an-order-of-magnitude), [LTV and CAC](../../knowledge/product-management.md#customer-value-and-acquisition-cost-ltv-and-cac), [Pricing basics](../../knowledge/product-management.md#pricing-basics)
 
 ## Exercise 7. Write a PR/FAQ for a new offer
+
+### In plain words
+
+**The situation.** The leadership of a bike rental app must decide whether the team explores a family subscription. In 30 minutes, I write the document that helps them decide. The interviewer judges the format I pick, the clarity of the text and the decision I ask for.
+
+**Words to know.**
+
+- **PR/FAQ**: a document that starts with the press release of launch day, as if the product already existed, then answers the questions of customers and of the team (FAQ).
+- **One-pager**: a single page that sums up a problem, a proposal and the expected decision.
+- **Discovery**: the period when the team checks, through interviews and tests, that the idea meets a real need, before building it.
+- **Internal FAQ**: the part kept for the team and leadership: what we know, what we do not know, the risks and the cost.
+- **Cannibalisation**: a new offer that takes customers from an existing offer that brought in more, like a couple moving from two subscriptions to a single family subscription.
+
+!!! noob "As noob"
+    It is like writing the back cover of a book before the book. If the blurb excites nobody, the book will not either. And the publisher's questions ("how much does it cost?", "which risk?") come out from the start. **I first write the result as the customer sees it, then I honestly list what remains to prove.**
+
+**What the interviewer looks at.** A text that starts from the customer, separates what we know from what we assume, and asks for a small, precise decision.
 
 ### Statement
 
@@ -695,6 +848,24 @@ Decision by 15 January.
 
 ## Exercise 8. Arbitrate the roadmap against a demanded date
 
+### In plain words
+
+**The situation.** In the middle of a meeting, the sales director demands a delivery date to sign a big customer. The team is already busy, and the feature needs more time than is left before the date. I answer without giving in and without refusing, by proposing a compromise the team can hold.
+
+**Words to know.**
+
+- **Roadmap**: the plan of what the team builds in the coming months, and in which order.
+- **Fixed date, variable scope**: I keep the date, but I cut what is delivered on that date down to the essentials.
+- **MoSCoW**: a ranking into four boxes: Must (essential), Should (important), Could (if time allows), Won't (not this time).
+- **Slice**: a piece of the feature that works on its own and can be delivered, like "link an employee and pay for their rides".
+- **Brooks's law**: adding people to a late project first makes it later, because they must be trained and coordinated.
+- **Confidence**: the probability, given as a percentage, that I hold the announced date.
+
+!!! noob "As noob"
+    It is a caterer asked for a full buffet for a wedding in two weeks, when they would need four. They say neither "yes" nor "no": they ask what really matters (that the guests eat), deliver the main course on the date, and the elaborate desserts later. **I keep the date, I cut the content, and I say clearly what it costs.**
+
+**What the interviewer looks at.** How I handle pressure: questions about the real need, the options compared, a date with its confidence and its condition, and what slips in exchange.
+
 ### Statement
 
 Katherine, `bike-app` sales director, announces in a meeting: "A big (fictitious) customer signs if we have **business accounts** on 1 March: the company pays its employees' rides. I need the date today." The team is committed to unlock reliability until the end of January, and alan estimates business accounts at 10 to 14 weeks. It is 1 December.
@@ -714,7 +885,10 @@ The interviewer's answers are in parentheses: the worked answer relies on them.
 
 #### Avoid, then recommended
 
-Avoid: giving in to the date under pressure, or refusing it without an alternative. In the first case, the date becomes a firm promise the team cannot keep; in the second, the sale goes over my head to leadership.
+Avoid: giving in to the date under pressure, or refusing it without offering anything else.
+
+- If I give in, the date becomes a firm promise the team cannot keep.
+- If I flatly refuse, katherine goes over my head: she asks leadership for her date, and the decision is made without me.
 
 ``` { .text .ex-bad title="Avoid" }
 "Fine, we ship on 1 March." (and the team discovers the commitment the next day)
@@ -780,6 +954,24 @@ gantt
 
 ## Exercise 9. Slice an epic into stories with Gherkin criteria
 
+### In plain words
+
+**The situation.** The team must build a meal planner, estimated at three months or more. I slice it into small stories that can ship one by one, write the acceptance criteria of the first one in Gherkin, and explain in which order I deliver them.
+
+**Words to know.**
+
+- **Epic**: a big feature, too large to be delivered in one block.
+- **Story**: a small piece of the epic, written from the user's point of view: "as a..., I want..., so that...".
+- **INVEST**: six qualities of a good story: independent, negotiable, valuable, estimable, small and testable.
+- **Vertical slice**: a story that goes through every layer (database, API, screen), so it works on its own for the user.
+- **Acceptance criterion**: the precise condition that says when a story is done.
+- **Gherkin**: a way to write these criteria as structured sentences: "Given..., When..., Then...".
+
+!!! noob "As noob"
+    It is like building a neighbourhood. If I pour all the foundations, then all the walls, then all the roofs, nothing is livable before the end. Instead, I build one small complete house first: people move in, and I see whether they like the neighbourhood before building the rest. **Every piece delivered must work on its own and teach me something.**
+
+**What the interviewer looks at.** Slicing along the user's journey rather than by technical layer, criteria that describe a behaviour rather than buttons, and an order that tests the main hypothesis as early as possible.
+
 ### Statement
 
 The `recipe-app` "meal planner" <span class="term" data-term="epic">epic</span>: the user picks their dinners for the week, and the app prepares the shopping list. Alan estimates it at "three months, maybe more".
@@ -825,7 +1017,7 @@ Slice 1 forms a complete journey, even a minimal one: it tells us whether people
 | ... I want a weekly shopping list grouped by aisle, so that I buy everything in one trip. | yes, builds on the existing list | 4 days |
 | ... I want a reminder at 6 pm with the evening's recipe, so that I do not forget what I planned. | yes | 2 days |
 
-Each story goes through database, API and screen: these are <span class="term" data-term="vertical-slice">vertical slices</span>. Avoid: slicing by layer ("the menus table", "the menus API", "the menus screen"); none ships alone, and nothing is measurable before the last one.
+Each story goes through every layer: the database, the API and the screen. These are <span class="term" data-term="vertical-slice">vertical slices</span>: each one gives the user something they can already use. Avoid: slicing by layer ("the menus table", "the menus API", "the menus screen"). None of these parts ships alone, so nothing is measurable before the last one.
 
 #### 3. Acceptance criteria of the first story
 

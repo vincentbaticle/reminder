@@ -360,19 +360,38 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 
 ### "How do you write a script that touches accounts safely?"
 
-**In plain words.** A leaver script receives a badly copied address and suspends the wrong person, a director, on a Monday morning. Each safeguard in the answer answers an accident like that one.
+**In plain words.** A script that touches accounts acts on hundreds of people in a few seconds, so a small mistake becomes a big outage. Three typical accidents: a badly copied address suspends a director instead of grace; the HRIS export comes back empty because of an outage, and the script believes all 800 employees have left; the script crashes halfway through a departure, and grace keeps half of her access. Each safeguard in the answer answers one of those accidents.
 
-- It takes its input from the HRIS, never from a copy-paste: a wrong address would delete the wrong person.
-- Each step is <span class="term" data-term="idempotency">idempotent</span>: I can rerun the script after a failure with no side effect.
-- A <span class="term" data-term="dry-run">dry-run</span> mode prints what it would do, and I run it that way first.
-- It suspends before deleting, logs every action, and an error opens a ticket instead of stopping silently.
-- A safety cap: beyond N accounts touched at once, it stops and asks for human approval.
+| Safeguard | The accident it prevents | Concretely |
+|---|---|---|
+| input comes from the HRIS, by employee ID | I type `ada.martin` instead of `ada.martini`, and suspend the wrong person | the script reads the HR departure record and takes its stable ID (`E1042`), never an address typed by hand |
+| input sanity check | the HRIS export comes back empty or half empty, and everyone looks gone | if the export holds fewer than 95% of yesterday's employees [example threshold], the script stops before touching anything |
+| <span class="term" data-term="dry-run">dry-run mode</span> first | I find out what the script does after it has done it | it prints the list of planned actions without changing anything, and a colleague reviews it before the real run |
+| cap on accounts touched | a wrong filter hits everyone before I understand | above 10 accounts in one run [example threshold], it stops and asks for human approval |
+| exclusion list | it suspends a service account or an emergency account, which have no HR record | those accounts are listed apart and the script never touches them |
+| suspend before deleting | a mistake erases data for good | suspending is undone in one click; deletion comes 30 to 90 days later, through another job |
+| <span class="term" data-term="idempotency">idempotent</span> steps | the script crashes at step 4 of 7: rerun, it fails on step 1 already done, or does it twice | each step checks the state first ("already suspended? skip"), so I rerun safely |
+| log and ticket on error | a silent failure: grace keeps her access and nobody knows | every action is written down (who, what, when, result), and an error opens a ticket instead of stopping the script silently |
+| service account with limited rights | a script bug has every right on the tenant | the script runs with an account that can suspend and revoke sessions, nothing more, and never with my admin account |
 
-**The answer to avoid**: "I test my script in production on one account." A loop bug can touch every account before I understand what happens.
+What dry-run mode prints before a departure:
+
+``` { .text .ex-illus title="Illustration · dry-run output" }
+$ offboard --employee E1042 --dry-run
+[dry-run] employee E1042: grace.durand@acme.example (HR record: leaves on 12/02 at 18:00)
+[dry-run] suspend account grace.durand@acme.example
+[dry-run] revoke 3 sessions and 2 OAuth tokens
+[dry-run] lock laptop C02Y (MDM)
+[dry-run] transfer files and mailbox to ada.martin@acme.example (manager)
+[dry-run] open 1 ticket: local account in the accounting tool
+[dry-run] 1 account touched, cap 10: OK. Nothing was changed.
+```
+
+**The answer to avoid**: "I test my script in production on one account, and if it works I run it on everyone." One account reveals neither the empty export, nor the wrong filter, nor the crash halfway: the first real run can suspend 800 people.
 
 **My 30-second answer**:
 
-> "My script takes its input from the HRIS, never from a copy-paste, because a wrong address would hit the wrong person. Each step can be rerun with no side effect, so I can replay it after a failure. It has a dry-run mode that shows what it would do, and I run it that way first. It suspends before deleting, logs every action, and an error opens a ticket instead of stopping silently. Finally, a cap: above, say, ten accounts touched at once, it stops and asks for human approval."
+> "I start from the possible accidents. To avoid touching the wrong person, the script reads the HRIS and takes the employee ID, never an address typed by hand. To stop an empty export from making it look like everyone left, it checks that the export holds roughly as many employees as yesterday, and it stops above a cap, for example ten accounts touched at once. I run it in dry-run mode first: it prints the list of actions, a colleague reviews it, and only then do I run it for real. It suspends before deleting, never touches service accounts or emergency accounts, and each step checks the state before acting, so I can rerun it after a crash. Finally, it runs with a limited-rights account, logs every action, and an error opens a ticket instead of going unnoticed."
 
 **Read next**: [Scripts against admin APIs](../../knowledge/workplace.md#scripts-against-admin-apis), [Idempotency](../../knowledge/architecture.md#idempotency), [Webhook](../../knowledge/api-rest-async.md#webhook), [Exercise 1: joiners and leavers](exercices.md#exercise-1-automating-joiners-and-leavers-from-the-hris)
 

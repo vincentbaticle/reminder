@@ -360,19 +360,38 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 
 ### « Comment écris-tu un script qui touche aux comptes sans risque ? »
 
-**En clair.** Un script de départ reçoit une adresse mal copiée et suspend la mauvaise personne, un directeur, un lundi matin. Chaque garde-fou de la réponse répond à un accident de ce genre.
+**En clair.** Un script qui touche aux comptes agit sur des centaines de personnes en quelques secondes, donc une petite erreur devient une grosse panne. Trois accidents typiques : une adresse mal copiée fait suspendre un directeur au lieu de grace ; l'export du SIRH revient vide à cause d'une panne, et le script croit que les 800 salariés sont partis ; le script plante à la moitié d'un départ, et grace garde la moitié de ses accès. Chaque garde-fou de la réponse répond à l'un de ces accidents.
 
-- Il prend son entrée du SIRH, jamais d'un copier-coller : une adresse fausse supprimerait la mauvaise personne.
-- Chaque étape est <span class="term" data-term="idempotency">idempotente</span> : je peux relancer le script après une panne sans effet de bord.
-- Un <span class="term" data-term="dry-run">mode simulation</span> affiche ce qu'il ferait, et je le lance ainsi d'abord.
-- Il suspend avant de supprimer, journalise chaque action, et une erreur ouvre un ticket au lieu de s'arrêter en silence.
-- Un plafond de sécurité : au-delà de N comptes touchés d'un coup, il s'arrête et demande une validation humaine.
+| Garde-fou | L'accident qu'il évite | Concrètement |
+|---|---|---|
+| l'entrée vient du SIRH, par identifiant de salarié | j'écris `ada.martin` au lieu de `ada.martini`, et je suspends la mauvaise personne | le script lit la fiche RH de départ et prend son identifiant stable (`E1042`), jamais une adresse tapée à la main |
+| contrôle de cohérence de l'entrée | l'export du SIRH revient vide ou à moitié, et tout le monde a l'air parti | si l'export compte moins de 95 % des salariés de la veille [seuil d'exemple], le script s'arrête avant de toucher quoi que ce soit |
+| <span class="term" data-term="dry-run">mode simulation</span> d'abord | je découvre ce que fait le script après qu'il l'a fait | il affiche la liste des actions prévues sans rien modifier, et un collègue la relit avant l'exécution réelle |
+| plafond de comptes touchés | un filtre faux touche tout le monde avant que je comprenne | au-delà de 10 comptes en une exécution [seuil d'exemple], il s'arrête et demande une validation humaine |
+| liste d'exclusion | il suspend un compte de service ou un compte de secours, qui n'ont pas de fiche RH | ces comptes sont listés à part et le script ne les touche jamais |
+| suspendre avant de supprimer | une erreur efface des données pour de bon | suspendre se défait en un clic ; la suppression vient 30 à 90 jours plus tard, par une autre tâche |
+| étapes <span class="term" data-term="idempotency">idempotentes</span> | le script plante à l'étape 4 sur 7 : relancé, il plante sur l'étape 1 déjà faite, ou la refait en double | chaque étape vérifie d'abord l'état (« déjà suspendu ? je passe »), donc je relance sans risque |
+| journal et ticket en cas d'erreur | un échec silencieux : grace garde ses accès et personne ne le sait | chaque action est écrite (qui, quoi, quand, résultat), et une erreur ouvre un ticket au lieu d'arrêter le script en silence |
+| compte de service aux droits limités | une erreur du script a tous les droits du tenant | le script tourne avec un compte qui peut suspendre et révoquer les sessions, rien de plus, et jamais avec mon compte d'administrateur |
 
-**La phrase à éviter** : « Je teste mon script en production sur un compte. » Une erreur de boucle peut toucher tous les comptes avant que je comprenne.
+Ce que le mode simulation affiche avant un départ :
+
+``` { .text .ex-illus title="Illustration · sortie du mode simulation" }
+$ offboard --employee E1042 --dry-run
+[simulation] salarié E1042 : grace.durand@acme.example (fiche RH : départ le 02/12 à 18:00)
+[simulation] suspendre le compte grace.durand@acme.example
+[simulation] révoquer 3 sessions et 2 jetons OAuth
+[simulation] verrouiller le portable C02Y (MDM)
+[simulation] transférer les fichiers et la boîte à ada.martin@acme.example (manager)
+[simulation] ouvrir 1 ticket : compte local dans l'outil de comptabilité
+[simulation] 1 compte touché, plafond 10 : OK. Rien n'a été modifié.
+```
+
+**La phrase à éviter** : « Je teste mon script en production sur un compte, et s'il marche je le lance sur tout le monde. » Un seul compte ne révèle ni l'export vide, ni le filtre faux, ni la panne à mi-chemin : la première vraie exécution peut suspendre 800 personnes.
 
 **Ma réponse en 30 secondes** :
 
-> « Mon script prend son entrée dans le SIRH, jamais dans un copier-coller, parce qu'une adresse fausse toucherait la mauvaise personne. Chaque étape peut être relancée sans effet de bord, donc je peux le rejouer après une panne. Il a un mode simulation qui affiche ce qu'il ferait, et je le lance d'abord ainsi. Il suspend avant de supprimer, journalise chaque action, et une erreur ouvre un ticket au lieu de s'arrêter en silence. Enfin, un plafond : au-delà de, par exemple, dix comptes touchés d'un coup, il s'arrête et demande une validation humaine. »
+> « Je pars des accidents possibles. Pour ne pas toucher la mauvaise personne, le script lit le SIRH et prend l'identifiant de salarié, jamais une adresse tapée à la main. Pour éviter qu'un export vide fasse croire que tout le monde est parti, il vérifie que l'export compte à peu près autant de salariés que la veille, et il s'arrête au-delà d'un plafond, par exemple dix comptes touchés d'un coup. Je le lance d'abord en mode simulation : il affiche la liste des actions, un collègue la relit, puis seulement je l'exécute. Il suspend avant de supprimer, ne touche jamais les comptes de service ni les comptes de secours, et chaque étape vérifie l'état avant d'agir, donc je peux le relancer après une panne. Enfin, il tourne avec un compte aux droits limités, il journalise chaque action, et une erreur ouvre un ticket au lieu de passer inaperçue. »
 
 **À relire** : [Scripts sur les API d'administration](../../knowledge/workplace.md#scripts-sur-les-api-dadministration), [Idempotence](../../knowledge/architecture.md#idempotence), [Webhook](../../knowledge/api-rest-async.md#webhook), [Exercice 1 : arrivées et départs](exercices.md#exercice-1-automatiser-arrivees-et-departs-depuis-le-sirh)
 

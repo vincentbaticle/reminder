@@ -439,7 +439,7 @@ Un <span class="term" data-term="mdm">MDM</span> est un service avec lequel chaq
 *JumpCloud : concurrent de Microsoft Intune, Jamf, Okta ; complémentaire de Google Workspace*
 { .tool-rel }
 
-Certains outils réunissent l'annuaire, le SSO et le MDM dans une seule console : JumpCloud, par exemple, gère des postes macOS, Windows et Linux et sert aussi de fournisseur d'identité. C'est pratique pour un parc mixte qui tourne sur Google Workspace, sans Microsoft 365 ; en contrepartie, la gestion des Mac va souvent moins loin qu'avec un outil spécialisé comme Jamf (à vérifier selon les versions).
+Certains outils réunissent l'annuaire, le SSO et le MDM dans une seule console : JumpCloud, par exemple, gère des postes macOS, Windows et Linux et sert aussi de fournisseur d'identité. C'est pratique pour un parc mixte qui tourne sur Google Workspace, sans Microsoft 365 ; en contrepartie, la gestion des Mac va souvent moins loin qu'avec un outil spécialisé comme Jamf (à vérifier selon les versions). Pour les Mac, JumpCloud reçoit les appareils comme n'importe quel MDM : c'est Apple Business Manager qui les lui envoie (voir [Enrôlement zero-touch](#enrolement-zero-touch)).
 
 Un <span class="term" data-term="configuration-profile">profil de configuration</span> est un paquet de réglages poussé sur l'appareil : longueur minimale du code, chiffrement obligatoire, réseau Wi-Fi, certificat, extension de sécurité autorisée. L'utilisateur ne peut pas le retirer sur un appareil supervisé.
 
@@ -456,29 +456,63 @@ Un <span class="term" data-term="configuration-profile">profil de configuration<
 
 Sans automatisation, quelqu'un du support déballe chaque portable, l'installe à la main pendant deux heures et le réemballe. L'<span class="term" data-term="zero-touch-enrollment">enrôlement zero-touch</span> fait l'inverse : l'appareil est livré directement chez ada, encore sous film ; à la première connexion à internet, il découvre tout seul qu'il appartient à `acme.example` et s'inscrit au MDM.
 
-| Plateforme | Service | Ce qu'il faut |
+Pour un Mac, trois outils entrent en jeu, et on les confond souvent. Chacun a un seul rôle :
+
+| Outil | Son rôle, en une phrase | Ce qu'il ne fait pas |
 |---|---|---|
-| Apple (Mac, iPhone, iPad) | Apple Business Manager (2018) avec l'Automated Device Enrollment (ex-DEP, 2014) | des appareils achetés chez Apple ou un revendeur agréé, rattachés au compte de l'entreprise par numéro de série |
-| Windows | Windows Autopilot (2017) avec Intune | l'empreinte matérielle des appareils déclarée par le fabricant ou le revendeur |
-| Android | zero-touch enrollment (Android Enterprise) | un revendeur partenaire qui déclare les appareils |
+| **<span class="term" data-term="apple-business-manager">Apple Business Manager</span>** (ABM) | le registre d'Apple qui dit « ce Mac appartient à acme.example, et il doit aller chez tel MDM » | il ne règle rien sur le Mac : ni Wi-Fi, ni application, ni chiffrement |
+| **MDM** (Jamf, Kandji, Intune, JumpCloud...) | la télécommande qui configure le Mac, et peut le verrouiller ou l'effacer | il ne sait pas tout seul qu'un Mac neuf, encore dans son carton, appartient à l'entreprise |
+| **JumpCloud** | un produit qui contient un MDM, plus l'annuaire des salariés et le SSO | il ne remplace pas ABM : c'est ABM qui lui envoie les Mac |
+
+**Apple Business Manager, concrètement.** C'est un site web gratuit d'Apple, sur lequel l'entreprise a un compte. Dedans, il y a surtout une liste : tous les appareils Apple que l'entreprise a achetés, avec leur numéro de série. Cette liste se remplit toute seule. Quand acme.example commande 50 Mac chez Apple ou chez un revendeur agréé, en donnant son numéro de client, le revendeur ajoute les 50 numéros de série au compte ABM d'acme. L'IT n'a rien à saisir. Ensuite, l'IT fait un seul réglage : vers quel MDM envoyer ces appareils. En général, c'est une règle posée une fois pour toutes : « tous nos Mac vont chez notre MDM ».
+
+!!! noob "As noob"
+    ABM, c'est le registre des cartes grises d'une flotte de voitures de société. Il dit « la voiture AB-123-CD appartient à acme.example, et c'est tel garage qui l'entretient ». Il ne change pas une seule ampoule : c'est le garage (le MDM) qui fait l'entretien. Différence avec une vraie voiture : ici, c'est la voiture elle-même qui consulte le registre au premier démarrage, pour savoir à quel garage se présenter. **ABM dit à qui appartient le Mac et où il doit aller ; le MDM le configure.**
+
+**L'arrivée d'ada, étape par étape.**
+
+1. acme.example commande un MacBook pour ada chez un revendeur agréé. Le revendeur rattache son numéro de série, `C02X`, au compte ABM d'acme.
+2. Dans ABM, la règle posée une fois pour toutes dit « tous nos Mac vont chez notre MDM », ici JumpCloud. `C02X` est donc attribué à JumpCloud, sans que personne de l'IT ne le touche.
+3. Le Mac part, encore sous film, directement chez ada, à Bordeaux.
+4. ada l'allume et se connecte à sa box. Le Mac demande à Apple : « à qui j'appartiens ? ». Apple consulte ABM et répond : « à acme.example, inscris-toi chez JumpCloud ». ada voit un écran « Gestion à distance » qui lui annonce que acme.example va configurer ce Mac.
+5. Le Mac s'inscrit au MDM de JumpCloud. L'IT a réglé cette inscription pour qu'ada ne puisse pas la retirer. JumpCloud pousse le chiffrement, le Wi-Fi du bureau et les applications de l'équipe.
+6. ada ouvre sa session avec son compte de l'annuaire JumpCloud, le même qui lui ouvre ensuite ses applications en SSO.
 
 ```mermaid
 sequenceDiagram
     participant R as Revendeur
     participant ABM as Apple Business Manager
-    participant MDM as MDM
-    participant P as Portable de ada
+    participant MDM as MDM (ici JumpCloud)
+    participant P as Mac de ada
     R->>ABM: numéro de série C02X rattaché à acme.example
     ABM->>MDM: C02X attribué à ce MDM
     P->>ABM: premier démarrage : à qui j'appartiens ?
     ABM-->>P: inscris-toi auprès de ce MDM
     P->>MDM: inscription supervisée, non retirable
     MDM-->>P: profils, applications, chiffrement
-    P->>P: ada se connecte avec son compte du fournisseur d'identité
+    P->>P: ada se connecte avec son compte de l'annuaire
 ```
 
-!!! noob "As noob"
-    C'est un colis qui connaît déjà son adresse de retour : où qu'on l'ouvre, le portable « rentre à la maison » au premier démarrage et se laisse configurer. Même effacé et revendu, il se réinscrit chez son propriétaire. La phrase à retenir : **le numéro de série est rattaché à l'entreprise avant même la livraison.**
+**Avec ou sans ABM.**
+
+| Situation | Sans ABM | Avec ABM |
+|---|---|---|
+| ada reçoit un Mac neuf | elle doit télécharger et installer elle-même un profil MDM, en suivant un tutoriel | le Mac s'inscrit seul au premier démarrage |
+| ada veut se débarrasser des réglages de l'entreprise | elle peut supprimer le profil MDM | elle ne peut pas retirer l'inscription |
+| le Mac est volé, effacé, puis rallumé par le voleur | il redémarre comme un Mac neuf, sans aucun lien avec l'entreprise | au redémarrage, il redemande à qui il appartient et se réinscrit au MDM de l'entreprise, qui peut le verrouiller |
+| l'IT veut savoir combien de Mac l'entreprise possède | elle recoupe les factures à la main | la liste est dans ABM, par numéro de série |
+
+**Et JumpCloud dans tout ça ?** ABM ne connaît pas JumpCloud en particulier. Il connaît « un serveur MDM », et l'IT y déclare celui qu'elle a choisi : JumpCloud, Jamf, Kandji ou Intune, c'est le même branchement. Si demain acme.example passe de JumpCloud à Jamf, elle change ce réglage dans ABM, et les Mac déjà en service doivent passer sur le nouveau MDM (la procédure dépend de la version de macOS, à vérifier). ABM, lui, reste. JumpCloud a une particularité : il est aussi l'annuaire et le SSO, d'où l'étape 6. Avec Jamf, l'annuaire serait ailleurs, par exemple dans Okta ou Google Workspace.
+
+Windows et Android ont le même mécanisme, sous d'autres noms :
+
+| Plateforme | Le registre qui dit à qui appartient l'appareil | Ce qu'il faut |
+|---|---|---|
+| Apple (Mac, iPhone, iPad) | Apple Business Manager (2018) avec l'Automated Device Enrollment (ex-DEP, 2014) | des appareils achetés chez Apple ou un revendeur agréé, rattachés au compte de l'entreprise par numéro de série |
+| Windows | Windows Autopilot (2017) avec Intune | l'empreinte matérielle des appareils déclarée par le fabricant ou le revendeur |
+| Android | zero-touch enrollment (Android Enterprise) | un revendeur partenaire qui déclare les appareils |
+
+Version courte : **ABM dit à qui appartient le Mac et vers quel MDM l'envoyer ; le MDM le configure ; JumpCloud est un MDM qui fait aussi annuaire et SSO.**
 
 **Risques.** Un portable acheté ailleurs (sur un site grand public) n'est pas rattaché : il faut le déclarer à la main, ce qui est plus limité. J'impose le circuit d'achat. Au départ d'un salarié, si l'appareil n'est pas libéré correctement, il reste rattaché et ne peut pas être revendu : la procédure de fin de vie fait partie du cycle.
 

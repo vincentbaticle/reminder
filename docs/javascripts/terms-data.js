@@ -7161,6 +7161,12 @@ window.REMINDER_TERMS = {
    "example": "L'équipe écrit la règle qui ajoute toute personne de team-core au bon groupe et le test qui vérifie qu'un départ coupe tout en une heure.",
    "example_is_code": false
   },
+  "apple-business-manager": {
+   "term": "Apple Business Manager",
+   "definition": "Site web gratuit d'Apple où l'entreprise retrouve tous les appareils Apple qu'elle a achetés, par numéro de série, et choisit vers quel MDM chacun doit aller. Il ne configure rien lui-même.",
+   "example": "Le revendeur ajoute le numéro de série du Mac de ada au compte de acme.example ; au premier démarrage, le Mac apprend qu'il doit s'inscrire chez le MDM de l'entreprise.",
+   "example_is_code": false
+  },
   "zero-touch-enrollment": {
    "term": "Enrôlement zero-touch",
    "definition": "L'appareil, rattaché à l'entreprise par son numéro de série dès l'achat, s'inscrit seul au MDM à son premier démarrage, sans passer par l'IT.",
@@ -15213,6 +15219,12 @@ window.REMINDER_TERMS = {
    "term": "Workplace engineering",
    "definition": "Role that builds and automates what employees use to work: identity, devices, SaaS tools, office network, support. Also called corporate engineering.",
    "example": "The team writes the rule that adds anyone in team-core to the right group and the test that checks a departure cuts everything within an hour.",
+   "example_is_code": false
+  },
+  "apple-business-manager": {
+   "term": "Apple Business Manager",
+   "definition": "A free Apple website where the company finds every Apple device it bought, by serial number, and chooses which MDM each one must go to. It configures nothing itself.",
+   "example": "The reseller adds the serial number of ada's Mac to acme.example's account; at first boot, the Mac learns it must enroll with the company's MDM.",
    "example_is_code": false
   },
   "zero-touch-enrollment": {

@@ -439,7 +439,7 @@ An <span class="term" data-term="mdm">MDM</span> is a service with which each en
 *JumpCloud: competes with Microsoft Intune, Jamf, Okta; complements Google Workspace*
 { .tool-rel }
 
-Some tools bring the directory, SSO and MDM together in a single console: JumpCloud, for example, manages macOS, Windows and Linux devices and also acts as an identity provider. It is handy for a mixed fleet running on Google Workspace without Microsoft 365; in return, Mac management often goes less far than with a specialized tool like Jamf (to check depending on versions).
+Some tools bring the directory, SSO and MDM together in a single console: JumpCloud, for example, manages macOS, Windows and Linux devices and also acts as an identity provider. It is handy for a mixed fleet running on Google Workspace without Microsoft 365; in return, Mac management often goes less far than with a specialized tool like Jamf (to check depending on versions). For Macs, JumpCloud receives devices like any MDM: Apple Business Manager is what sends them to it (see [Zero-touch enrollment](#zero-touch-enrollment)).
 
 A <span class="term" data-term="configuration-profile">configuration profile</span> is a bundle of settings pushed to the device: minimum passcode length, mandatory encryption, Wi-Fi network, certificate, allowed security extension. The user cannot remove it on a supervised device.
 
@@ -456,29 +456,63 @@ A <span class="term" data-term="configuration-profile">configuration profile</sp
 
 Without automation, someone from support unboxes each laptop, sets it up by hand for two hours and boxes it again. <span class="term" data-term="zero-touch-enrollment">Zero-touch enrollment</span> does the opposite: the device is shipped straight to ada, still in its wrapping; on its first internet connection, it finds out by itself that it belongs to `acme.example` and enrolls in the MDM.
 
-| Platform | Service | What it takes |
+For a Mac, three tools come into play, and they are often mixed up. Each one has a single job:
+
+| Tool | Its job, in one sentence | What it does not do |
 |---|---|---|
-| Apple (Mac, iPhone, iPad) | Apple Business Manager (2018) with Automated Device Enrollment (formerly DEP, 2014) | devices bought from Apple or an authorized reseller, attached to the company account by serial number |
-| Windows | Windows Autopilot (2017) with Intune | the devices' hardware hash registered by the manufacturer or reseller |
-| Android | zero-touch enrollment (Android Enterprise) | a partner reseller that registers the devices |
+| **<span class="term" data-term="apple-business-manager">Apple Business Manager</span>** (ABM) | Apple's register that says "this Mac belongs to acme.example, and it must go to this MDM" | it sets nothing on the Mac: no Wi-Fi, no app, no encryption |
+| **MDM** (Jamf, Kandji, Intune, JumpCloud...) | the remote control that configures the Mac, and can lock or wipe it | it does not know on its own that a new Mac, still in its box, belongs to the company |
+| **JumpCloud** | a product that contains an MDM, plus the employee directory and SSO | it does not replace ABM: ABM is what sends the Macs to it |
+
+**Apple Business Manager, concretely.** It is a free Apple website where the company has an account. Inside, there is mainly a list: every Apple device the company bought, with its serial number. That list fills itself. When acme.example orders 50 Macs from Apple or an authorized reseller, giving its customer number, the reseller adds the 50 serial numbers to acme's ABM account. IT has nothing to type. Then IT makes a single setting: which MDM to send those devices to. Usually it is one rule set once and for all: "all our Macs go to our MDM".
+
+!!! noob "As noob"
+    ABM is the vehicle registration file of a company car fleet. It says "car AB-123-CD belongs to acme.example, and this garage services it". It does not change a single light bulb: the garage (the MDM) does the servicing. Difference with a real car: here, the car itself checks the register at first start, to know which garage to drive to. **ABM says who owns the Mac and where it must go; the MDM configures it.**
+
+**ada's arrival, step by step.**
+
+1. acme.example orders a MacBook for ada from an authorized reseller. The reseller attaches its serial number, `C02X`, to acme's ABM account.
+2. In ABM, the rule set once and for all says "all our Macs go to our MDM", here JumpCloud. So `C02X` is assigned to JumpCloud, without anyone in IT touching it.
+3. The Mac ships, still in its wrapping, straight to ada's home in Bordeaux.
+4. ada turns it on and joins her home Wi-Fi. The Mac asks Apple: "who do I belong to?". Apple checks ABM and answers: "acme.example, enroll with JumpCloud". ada sees a "Remote Management" screen telling her that acme.example will configure this Mac.
+5. The Mac enrolls in JumpCloud's MDM. IT set this enrollment so that ada cannot remove it. JumpCloud pushes encryption, the office Wi-Fi and the team's apps.
+6. ada logs in with her JumpCloud directory account, the same one that then opens her apps through SSO.
 
 ```mermaid
 sequenceDiagram
     participant R as Reseller
     participant ABM as Apple Business Manager
-    participant MDM as MDM
-    participant P as ada's laptop
+    participant MDM as MDM (here JumpCloud)
+    participant P as ada's Mac
     R->>ABM: serial C02X attached to acme.example
     ABM->>MDM: C02X assigned to this MDM
     P->>ABM: first boot: who do I belong to?
     ABM-->>P: enroll with this MDM
     P->>MDM: supervised enrollment, not removable
     MDM-->>P: profiles, applications, encryption
-    P->>P: ada logs in with her identity provider account
+    P->>P: ada logs in with her directory account
 ```
 
-!!! noob "As noob"
-    It is a parcel that already knows its return address: wherever it is opened, the laptop "goes home" on first boot and lets itself be configured. Even wiped and resold, it enrolls again with its owner. The takeaway: **the serial number is attached to the company before the device is even delivered.**
+**With or without ABM.**
+
+| Situation | Without ABM | With ABM |
+|---|---|---|
+| ada receives a new Mac | she must download and install an MDM profile herself, following a tutorial | the Mac enrolls on its own at first boot |
+| ada wants to get rid of the company settings | she can delete the MDM profile | she cannot remove the enrollment |
+| the Mac is stolen, wiped, then turned on by the thief | it starts like a new Mac, with no link to the company | on restart, it asks again who it belongs to and re-enrolls in the company's MDM, which can lock it |
+| IT wants to know how many Macs the company owns | it cross-checks invoices by hand | the list is in ABM, by serial number |
+
+**And where does JumpCloud fit?** ABM does not know JumpCloud in particular. It knows "an MDM server", and IT declares the one it chose: JumpCloud, Jamf, Kandji or Intune, it is the same connection. If acme.example moves from JumpCloud to Jamf tomorrow, it changes that setting in ABM, and Macs already in use must move to the new MDM (the procedure depends on the macOS version, to check). ABM itself stays. JumpCloud has one particularity: it is also the directory and SSO, hence step 6. With Jamf, the directory would be elsewhere, for example in Okta or Google Workspace.
+
+Windows and Android have the same mechanism, under other names:
+
+| Platform | The register that says who owns the device | What it takes |
+|---|---|---|
+| Apple (Mac, iPhone, iPad) | Apple Business Manager (2018) with Automated Device Enrollment (formerly DEP, 2014) | devices bought from Apple or an authorized reseller, attached to the company account by serial number |
+| Windows | Windows Autopilot (2017) with Intune | the devices' hardware hash registered by the manufacturer or reseller |
+| Android | zero-touch enrollment (Android Enterprise) | a partner reseller that registers the devices |
+
+In short: **ABM says who owns the Mac and which MDM to send it to; the MDM configures it; JumpCloud is an MDM that is also a directory and SSO.**
 
 **Risks.** A laptop bought elsewhere (on a consumer website) is not attached: it must be added by hand, with more limits. I enforce the purchasing channel. When an employee leaves, if the device is not released properly, it stays attached and cannot be resold: the end-of-life procedure is part of the cycle.
 

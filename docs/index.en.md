@@ -225,7 +225,7 @@ hide:
 
     Identity and SSO, SCIM, phishing-resistant MFA, joiners and leavers driven by the HRIS, MDM and zero-touch enrollment, endpoint security, Google Workspace in depth (OUs, DMARC, Vault, hardening), workplace as code, no-code workflows, SaaS and shadow IT, ITSM, compliance.
 
-    *:material-calendar-check: Updated on 2026-11-23*
+    *:material-calendar-check: Updated on 2026-12-02*
 
     [:octicons-arrow-right-24: Open](knowledge/workplace.md)
 

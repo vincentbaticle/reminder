@@ -223,7 +223,7 @@ hide:
 
     ---
 
-    Identité et SSO, SCIM, MFA résistante au phishing, arrivées et départs pilotés par le SIRH, MDM et enrôlement zero-touch, sécurité des postes, Google Workspace en profondeur (UO, DMARC, Vault, durcissement), workplace as code, workflows no-code, SaaS et shadow IT, ITSM, conformité.
+    Identité et SSO, SCIM, MFA résistante au phishing, arrivées et départs pilotés par le SIRH, MDM et enrôlement zero-touch, sécurité des postes, Google Workspace en profondeur (UO, DMARC, Vault, durcissement), workplace as code, workflows no-code, SaaS et shadow IT, ITSM, réseau du bureau (DNS, Wi-Fi, TLS, segmentation), parc matériel, fournisseurs et contrats, continuité d'activité, conformité.
 
     *:material-calendar-check: Mis à jour le 02/12/2026*
 

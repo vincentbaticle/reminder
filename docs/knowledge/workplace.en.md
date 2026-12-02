@@ -1438,20 +1438,176 @@ For a developer, what comes next (running her first project, first change in pro
 
 ## Office network
 
-<a class="pill pill-scope pill-scope-infra" href="../architecture/#map-of-scales">Scale · Infrastructure</a> <span class="pill pill-status pill-status-ok" title="Still valid, checked November 2026">Current · 11/2026</span>
+<a class="pill pill-scope pill-scope-infra" href="../architecture/#map-of-scales">Scale · Infrastructure</a>
 
-The office network matters less than before, since access now depends on identity and device; three topics remain.
+The office network matters less than before, since access to applications now depends on identity and device. But when ada arrives in the morning and "nothing works", the cause is still very often the network: a name that no longer turns into an address, a saturated Wi-Fi, a refused certificate. This section gives the notions I use to diagnose these cases, then to decide how the network is split and how employees reach internal applications.
 
-| Topic | What it is | Example |
+| Topic | The question it asks | Example |
 |---|---|---|
-| <span class="term" data-term="ieee-8021x">802.1X</span> | the device authenticates to the Wi-Fi or network port with a certificate pushed by the MDM, not with a shared password (IEEE 802.1X standard, 2020 revision) | a managed laptop connects on its own; an unknown device does not get in |
-| guest Wi-Fi | a separate network, with no access to the internal network, that only goes out to the internet | visitors and personal devices |
-| ZTNA or VPN | how an employee reaches an internal application from outside | see below |
+| DNS | which address goes with this name? | `wiki.acme.example` stops answering |
+| DHCP | which address does my laptop get when it arrives? | grace's laptop has an address in `169.254.x.x` |
+| Wi-Fi and <span class="term" data-term="ieee-8021x">802.1X</span> | does my device get a good signal, and is it allowed in? | the back room drops during video calls |
+| VPN, ZTNA, proxy | which way does my traffic go, and who controls it? | the HR intranet from home |
+| TLS certificates | is this site really the one it claims to be? | the developers' tool refuses a certificate |
+| split DNS | why does the same address work outside and not at the office? | the status page reachable over 4G, not over Wi-Fi |
+| segmentation | who can talk to whom on the network? | the meeting room screen cannot see the laptops |
 
-The classic <span class="term" data-term="vpn">VPN</span> puts the computer "inside" the company network: once connected, it often sees much more than the application it needs. <span class="term" data-term="ztna">ZTNA</span> (*Zero Trust Network Access*) publishes each application separately behind an access point that checks the person and the device on every request, in the spirit of [BeyondCorp](#device-trust-and-conditional-access). Example offerings: Cloudflare Access with the WARP client installed on laptops, Zscaler Private Access, Tailscale (list to check).
+### DNS: how I diagnose an outage
+<span class="pill pill-status pill-status-ok" title="Still valid, checked December 2026; protocol stable since 1987">Current · 12/2026</span>
+
+<span class="term" data-term="dns">DNS</span> (*Domain Name System*, described in RFC 1034 and 1035, published in November 1987) is the directory that turns a name, like `wiki.acme.example`, into an IP address, like `10.20.4.15`. My laptop does not know the whole directory: it asks a <span class="term" data-term="dns-resolver">DNS resolver</span>, a server that fetches the answer for it and keeps it in memory for a while. That while is the <span class="term" data-term="ttl">TTL</span> of the <span class="term" data-term="dns-record">DNS record</span>.
+
+!!! noob "As noob"
+    DNS is directory enquiries: I give a name, I get a number back. If the service is wrong or stops answering, my phone works perfectly well, but I cannot call anyone by name. **When "the internet is down" but an IP address answers, it is almost always DNS.**
+
+```mermaid
+sequenceDiagram
+    participant P as ada's laptop
+    participant R as Office DNS resolver
+    participant A as Authoritative server for acme.example
+    P->>R: which address for wiki.acme.example?
+    alt answer already in memory (TTL not elapsed)
+        R-->>P: 10.20.4.15
+    else unknown answer
+        R->>A: which address for wiki.acme.example?
+        A-->>R: 10.20.4.15, valid 300 s
+        R-->>P: 10.20.4.15
+    end
+```
+
+**When** I think of DNS: one site does not open but another does; the message says "address not found"; the problem affects a single name, or a single place (the office, not home). **Why** I check it first: it is quick (one command) and it cuts the problem in two, name or network. **How**: I ask the same question to two different resolvers, the office one and a public one, and I compare.
+
+``` { .text .ex-ref title="Reference · dig, normal answer (excerpt)" }
+$ dig wiki.acme.example
+
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 41872
+;; QUESTION SECTION:
+;wiki.acme.example.          IN      A
+
+;; ANSWER SECTION:
+wiki.acme.example.   300     IN      A       10.20.4.15
+
+;; Query time: 3 msec
+;; SERVER: 10.20.0.53#53(10.20.0.53) (UDP)
+```
+
+I read three lines: `status` (NOERROR means the name exists), the ANSWER section (the address, and a 300-second TTL) and `SERVER` (which resolver answered: here the office one). The same name, asked at the office and then to a public resolver:
+
+``` { .text .ex-ref title="Reference · dig, the name does not exist for this resolver (excerpt)" }
+$ dig @1.1.1.1 wiki.acme.example
+
+;; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 5120
+;; AUTHORITY SECTION:
+acme.example.        900     IN      SOA     ns1.acme.example. hostmaster.acme.example. 2026120101 7200 3600 1209600 900
+
+;; SERVER: 1.1.1.1#53(1.1.1.1) (UDP)
+```
+
+`NXDOMAIN`: the name does not exist for this resolver. Here it is expected, the wiki is internal. On a Windows laptop without `dig`, `nslookup` gives the same information:
+
+``` { .text .ex-ref title="Reference · nslookup on Windows (excerpt)" }
+C:\> nslookup wiki.acme.example
+Server:  dns1.acme.example
+Address:  10.20.0.53
+
+Name:    wiki.acme.example
+Address:  10.20.4.15
+```
+
+| What I see | What it means | What I do |
+|---|---|---|
+| `NOERROR` with the right address, but the site does not answer | DNS is fine, the problem is further along (firewall, application, certificate) | I test the IP address directly, then the port |
+| `NXDOMAIN` at the office, `NOERROR` over 4G | the office DNS does not know this name | see [Split DNS](#split-dns-reachable-from-the-internet-not-from-the-office) |
+| `SERVFAIL` or timeout | the resolver cannot answer or no longer answers | I test another resolver, I check whether the whole office is affected |
+| old address after a change | the answer is still in memory, the TTL has not elapsed | I wait for the TTL, or flush the resolver and laptop caches |
+
+**Risks.** Changing an address with a one-day TTL leaves half the laptops on the old one for 24 hours: before a migration, I lower the TTL a few days ahead, for example to 300 seconds [example figure]. A single resolver at the office is a <span class="term" data-term="spof">single point of failure</span>: if it goes down, nothing opens any more, even though the internet works; I plan two.
+
+:material-book-open-variant: Reference docs: [RFC 1034, Domain Names: Concepts and Facilities](https://www.rfc-editor.org/rfc/rfc1034) (November 1987); [BIND 9, manual pages (including dig)](https://bind9.readthedocs.io/en/latest/manpages.html) (accessed December 2026); [Microsoft Learn, nslookup](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/nslookup) (accessed December 2026)
+{ .doc-ref }
+
+### DNS or DHCP: who does what
+<span class="pill pill-status pill-status-ok" title="Still valid, checked December 2026">Current · 12/2026</span>
+
+People mix them up because they work together at the moment the laptop joins the network. <span class="term" data-term="dhcp">DHCP</span> (*Dynamic Host Configuration Protocol*, RFC 2131, published in March 1997) **gives** the laptop its network configuration: its IP address, the gateway to go out through, and the address of the DNS resolvers to use. DNS then **answers** the "which address for this name?" questions. DHCP lends the address for a limited time, the <span class="term" data-term="dhcp-lease">DHCP lease</span>.
+
+| | DHCP | DNS |
+|---|---|---|
+| question | "I just arrived, what is my configuration?" | "which address for this name?" |
+| when | on joining the network, then when the lease renews | on every name opened (unless the answer is in memory) |
+| what breaks | no address: the laptop takes a `169.254.x.x` address and cannot get out | no names: IP addresses work, names do not |
+| example | the DHCP server has no free address left, the last 20 people to arrive have no network | the resolver is down, every site looks offline |
+
+``` { .text .ex-illus title="Illustration · the morning addresses ran out" }
+8:40 a.m.  guest Wi-Fi and employee Wi-Fi share the same range of 254 addresses
+9:10 a.m.  a seminar brings 60 visitors: phones, laptops, watches
+9:25 a.m.  the range is full; grace's laptop arrives and gets nothing
+           it gives itself 169.254.23.7: connected to Wi-Fi, but no internet
+9:30 a.m.  ticket "Wi-Fi connected but no internet"
+cause      a range too small, and guests and employees on the same network
+fix        one network and one range per population, a shorter lease on guest Wi-Fi
+```
+
+**When** I think of DHCP: the laptop is "connected" but has no internet, or has a `169.254` address. **When** I think of DNS: the laptop has a normal address, but names do not work. **Why** the distinction matters: it tells me whom to call and what to look at, the address range or the resolver. **How** I check: the laptop's address first (`ipconfig` on Windows, network settings on macOS), then a `dig` query.
+
+**Risks.** An address range shared by guests and employees runs dry on busy days: I separate the populations ([Segmenting](#segmenting-employees-guests-and-connected-devices)). A very long lease on guest Wi-Fi keeps addresses for visitors who left days ago; a very short lease on the employee network multiplies renewals. A misconfigured DHCP that hands out a wrong resolver breaks DNS for the whole office in one morning.
+
+:material-book-open-variant: Reference docs: [RFC 2131, Dynamic Host Configuration Protocol](https://www.rfc-editor.org/rfc/rfc2131) (March 1997); [Microsoft Learn, DHCP](https://learn.microsoft.com/en-us/windows-server/networking/technologies/dhcp/dhcp-top) (accessed December 2026)
+{ .doc-ref }
+
+### Office Wi-Fi: coverage, channels and 802.1X
+<span class="pill pill-status pill-status-ok" title="Still valid, checked December 2026; Wi-Fi standards evolve, settings to check per hardware">Current · 12/2026</span>
+
+"The Wi-Fi is slow" hides three different problems, which I always separate. **Coverage**: does the signal arrive strong enough where people sit? **Channels**: do neighbouring <span class="term" data-term="access-point">access points</span> get in each other's way by transmitting on the same <span class="term" data-term="wifi-channel">Wi-Fi channel</span>? **Authentication**: is the device allowed in, and by which method?
+
+| Symptom | Likely cause | What I check |
+|---|---|---|
+| it drops only in the back room | coverage: a load-bearing wall, an access point too far away | the signal strength measured at that spot |
+| it crawls everywhere at 10 a.m., not at 8 a.m. | saturation: too many devices per access point, overlapping channels | the number of clients per access point, the channels in use |
+| a single laptop can no longer get in | authentication: expired certificate, missing profile | the authentication server logs |
+| everyone loses Wi-Fi at once | a change: MDM profile, server certificate, access point update | what changed yesterday |
+
+On the 2.4 GHz band, only three channels do not overlap (1, 6 and 11): two neighbouring access points on channels 1 and 2 interfere. The 5 GHz band offers many more channels but reaches less far; the 6 GHz band (Wi-Fi 6E and later) even more channels, with an even shorter range. In a company, I let the access point controller pick channels automatically and I check the result.
+
+``` { .text .ex-ref title="Reference · netsh wlan show interfaces on Windows (excerpt, made-up values)" }
+C:\> netsh wlan show interfaces
+
+    Name                   : Wi-Fi
+    State                  : connected
+    SSID                   : acme-corp
+    Radio type             : 802.11ax
+    Authentication         : WPA2-Enterprise
+    Channel                : 6
+    Receive rate (Mbps)    : 72
+    Signal                 : 38%
+```
+
+Three clues here: a weak signal (38%), the 2.4 GHz band (channel 6) while the access point also offers 5 GHz, and a low rate. I look at coverage at that spot first.
+
+802.1X authentication (IEEE 802.1X standard, 2020 revision) replaces the shared Wi-Fi password: each managed device presents a certificate pushed by the MDM, and a <span class="term" data-term="radius">RADIUS</span> server (RFC 2865, June 2000) says yes or no. When grace leaves, her returned laptop loses its certificate; there is no password to change for the whole office.
+
+**When** I invest in Wi-Fi: more video calls than wired desks, complaints concentrated on some rooms or hours. **Why** 802.1X: a shared password cannot be taken back from anyone in particular. **How**: a coverage survey (a signal map taken room by room) before buying access points, channels on automatic, 802.1X with certificates for managed devices, a separate guest network for the rest.
+
+**Risks.** Adding access points without measuring often makes things worse: they interfere with each other on the same channels. The RADIUS server certificate expires one day, and on that day no device gets in: its due date goes in the [renewal calendar](#renewal-calendar). A wrong Wi-Fi profile pushed to the whole fleet cuts everyone's network, and the fix can no longer reach them without a network: I test on a pilot ring ([Rollout rings](#rollout-rings)).
+
+:material-book-open-variant: Reference docs: [Apple, "Recommended settings for Wi-Fi routers and access points"](https://support.apple.com/en-us/102766) (accessed December 2026); [Microsoft Learn, "Network access" (802.1X and EAP)](https://learn.microsoft.com/en-us/windows-server/networking/technologies/extensible-authentication-protocol/network-access) (accessed November 2026); [RFC 2865, RADIUS](https://www.rfc-editor.org/rfc/rfc2865) (June 2000)
+{ .doc-ref }
+
+### VPN, ZTNA or proxy
+<span class="pill pill-status pill-status-ok" title="Still valid, checked December 2026; market offerings to check">Current · 12/2026</span>
+
+All three send traffic through a checkpoint, but they do not meet the same need. The classic <span class="term" data-term="vpn">VPN</span> puts the computer "inside" the company network: once connected, it often sees much more than the application it needs. <span class="term" data-term="ztna">ZTNA</span> (*Zero Trust Network Access*) publishes each application separately behind an access point that checks the person and the device on every request, in the spirit of [BeyondCorp](#device-trust-and-conditional-access). The <span class="term" data-term="forward-proxy">forward proxy</span> controls the other direction: the internet sites employees open (filtering, logging, sometimes content inspection). Not to be confused with the [reverse proxy](outils.md#reverse-proxies-nginx-caddy-traefik-envoy), placed in front of an application to receive visitors.
+
+| I want... | The right tool | Example |
+|---|---|---|
+| grace, working from home, to open the HR intranet and only that, from her managed laptop | ZTNA | a gatekeeper in front of the HR intranet that checks her passkey and the state of her Mac |
+| an old accounting program that talks to a server over a home-grown protocol to work outside the office | VPN, limited to that server | a tunnel that only opens that server's address and port |
+| to block pirated software sites and keep a trace of downloads | forward proxy | a filtering rule by site category, on every laptop, even at home |
 
 *Cloudflare WARP: competes with Zscaler Client Connector, Tailscale; complements Okta, CrowdStrike Falcon*
 { .tool-rel }
+
+Example offerings: Cloudflare Access with the WARP client installed on laptops, Zscaler Private Access, Tailscale (list to check). Several vendors sell ZTNA and forward proxy in a single offering, often called SASE; the name matters less than the need it covers.
 
 ```mermaid
 flowchart LR
@@ -1465,22 +1621,583 @@ flowchart LR
         A2["Laptop"] --> P["Access point<br/>identity and device"]
         P -- "allowed" --> Y1["Wiki only"]
     end
+    subgraph PX["Forward proxy"]
+        A3["Laptop"] --> F["Proxy<br/>filtering and log"]
+        F --> W["Internet sites"]
+    end
 ```
 
-**Risks.** A shared Wi-Fi password still circulates two years after the people who knew it left: 802.1X with certificates solves this. A VPN to ZTNA migration always forgets an old application that only works on the internal network: I inventory the flows before turning off the VPN.
+**When**: ZTNA by default for internal applications; VPN reduced to what cannot go behind a ZTNA; forward proxy when an obligation (security, compliance) requires filtering or tracing browsing. **Why**: the VPN grants too many rights at once, ZTNA cuts each access down to the strict need, the proxy protects against what comes from the internet. **How**: I inventory the flows (who reaches what, on which port), I move applications to ZTNA one by one, and I turn off the VPN when the last application has left it.
 
-:material-book-open-variant: Reference docs: [NIST SP 800-207, Zero Trust Architecture](https://csrc.nist.gov/pubs/sp/800/207/final) (2020); [Microsoft Learn, "Network access" (802.1X and EAP)](https://learn.microsoft.com/en-us/windows-server/networking/technologies/extensible-authentication-protocol/network-access) (accessed November 2026)
+**Risks.** A VPN to ZTNA migration always forgets an old application that only works on the internal network: I inventory the flows before turning off the VPN. A forward proxy that decrypts traffic breaks applications (see [TLS certificates](#tls-certificates-and-the-chain-of-trust)) and sees personal data: I limit what it decrypts and I tell employees. A ZTNA or proxy client failing on laptops cuts everyone off: it is one of the outages to prepare for ([Business continuity](#business-continuity)).
+
+:material-book-open-variant: Reference docs: [NIST SP 800-207, Zero Trust Architecture](https://csrc.nist.gov/pubs/sp/800/207/final) (August 2020); [NIST SP 800-215, "Guide to a Secure Enterprise Network Landscape"](https://csrc.nist.gov/pubs/sp/800/215/final) (November 2022)
+{ .doc-ref }
+
+### TLS certificates and the chain of trust
+<span class="pill pill-status pill-status-ok" title="Still valid, checked December 2026; maximum lifetime of public certificates going down, to check">Current · 12/2026</span>
+
+When ada opens `https://wiki.acme.example`, her browser wants two guarantees: nobody reads the exchange, and the server really is acme's wiki, not an impostor. <span class="term" data-term="tls">TLS</span> (version 1.3, RFC 8446, August 2018) provides both. The second guarantee rests on a <span class="term" data-term="x509-certificate">certificate</span>: an identity card for the server, signed by a <span class="term" data-term="certificate-authority">certificate authority</span>. The browser does not know that authority directly: it walks up the <span class="term" data-term="chain-of-trust">chain of trust</span>, from the server's certificate to an intermediate certificate, then to a root certificate it already has in its trust store (provided by the operating system or by the browser itself).
+
+!!! noob "As noob"
+    It is a referral through acquaintances: I do not know the server, but it shows me a letter signed by someone, who has a letter signed by a person I know and trust. If a link is missing, or if the person at the end is not in my address book, I refuse. **A certificate is accepted only if the chain goes all the way up to a root my device already knows.**
+
+``` { .text .ex-ref title="Reference · openssl s_client, the chain sent by the server (excerpt, made-up names)" }
+$ openssl s_client -connect wiki.acme.example:443 -servername wiki.acme.example
+
+Certificate chain
+ 0 s:CN = wiki.acme.example
+   i:C = US, O = Example Trust, CN = Example Intermediate R2
+ 1 s:C = US, O = Example Trust, CN = Example Intermediate R2
+   i:C = US, O = Example Trust, CN = Example Root X1
+---
+Verify return code: 0 (ok)
+```
+
+The `s:` line is the subject, the `i:` line is who signed it. I check that each `i:` matches the `s:` of the next link, and that `Verify return code` is 0. The usual errors: expired certificate, name different from the requested address, intermediate forgotten by the server, root unknown to the laptop.
+
+**TLS inspection, a frequent cause of outages.** A forward proxy that wants to read encrypted traffic performs <span class="term" data-term="tls-inspection">TLS inspection</span>: it sits in the middle, decrypts, then re-encrypts with a certificate it makes on the fly, signed by a company root. The MDM installs that root in the system store, so the browser notices nothing. But many developer tools do not read the system store: Node.js, Python with `requests` or `pip`, Git, Docker carry their own list of roots. The result on the Monday inspection is switched on:
+
+``` { .text .ex-illus title="Illustration · what a developer sees the day TLS inspection is switched on" }
+$ npm install
+npm ERR! code SELF_SIGNED_CERT_IN_CHAIN
+npm ERR! request to https://registry.npmjs.org/... failed: self-signed certificate in certificate chain
+
+$ pip install requests
+... SSL: CERTIFICATE_VERIFY_FAILED ... unable to get local issuer certificate
+```
+
+Applications that check the expected certificate themselves (certificate pinning, common in mobile apps and some video call or backup clients) simply refuse to connect. The CISA alert "HTTPS Interception Weakens TLS Security" (March 2017) also points out that some inspection products weaken the security they claim to strengthen, for example by checking the real server's certificate poorly.
+
+**When** I switch on TLS inspection: only if a precise obligation requires it, and with an exclusion list (health, banking, tools that pin, developers' package registries). **Why** the chain of trust matters day to day: half of the "it works in the browser but not in my tool" cases come from a root missing from that tool's store. **How**: I read the chain with `openssl s_client`, I compare the system store and the tool's store, and I push the company root to the right places (`NODE_EXTRA_CA_CERTS` for Node.js, `REQUESTS_CA_BUNDLE` for Python `requests`) through the MDM.
+
+**Risks.** A certificate that expires cuts a service all at once, at a fixed time: I watch due dates and I automate renewal when I can (ACME protocol). The maximum lifetime of public certificates goes down in steps over the coming years (CA/Browser Forum decision, to check): a manual renewal once a year will no longer be enough. Installing the inspection root without telling employees raises a trust and GDPR problem: I announce it and document what gets decrypted.
+
+:material-book-open-variant: Reference docs: [RFC 8446, TLS 1.3](https://www.rfc-editor.org/rfc/rfc8446) (August 2018); [RFC 5280, X.509 certificates on the internet](https://www.rfc-editor.org/rfc/rfc5280) (May 2008); [CISA, "HTTPS Interception Weakens TLS Security"](https://www.cisa.gov/news-events/alerts/2017/03/16/https-interception-weakens-tls-security) (March 2017)
+{ .doc-ref }
+
+### Split DNS: reachable from the internet, not from the office
+<span class="pill pill-status pill-status-ok" title="Still valid, checked December 2026">Current · 12/2026</span>
+
+The classic case: grace opens `status.acme.example` on her phone over 4G, it works; on her laptop at the office, "address not found". The service is not down: the office and the internet do not get the same DNS answer. This is <span class="term" data-term="split-dns">split DNS</span> (also called *split-horizon*, defined in RFC 9499, published in March 2024): acme's internal DNS answers for `acme.example` with internal addresses, and the public DNS with public addresses. If a name only exists in the public version, the internal DNS answers that it does not exist.
+
+```mermaid
+flowchart LR
+    T["grace's phone<br/>over 4G"] --> PUB["Public DNS<br/>acme.example"]
+    PUB -- "status.acme.example = 203.0.113.10" --> OK["the page opens"]
+    L["grace's laptop<br/>at the office"] --> INT["Internal DNS<br/>acme.example (internal copy)"]
+    INT -- "status.acme.example unknown: NXDOMAIN" --> KO["address not found"]
+```
+
+!!! noob "As noob"
+    It is the company's internal phone list versus the public phone book: at reception, I get the internal extension; outside, the public switchboard. If a new service was only added to the public phone book, reception answers "unknown". **When an address works outside and not at the office, I first compare the two directories.**
+
+The causes, from the most to the least frequent:
+
+| Cause | How I recognise it | Fix |
+|---|---|---|
+| the name only exists in the public DNS, and the internal DNS is authoritative for the whole `acme.example` zone | `NXDOMAIN` at the office, `NOERROR` with `dig @1.1.1.1` | add the name to the internal zone, or keep internally only the truly internal subzones (`corp.acme.example`) |
+| the internal DNS gives an old private address | `NOERROR` but different addresses between the two resolvers | fix the internal record |
+| the application is hosted at the office, and the router does not send back inside a public address requested from inside (no <span class="term" data-term="hairpin-nat">hairpin NAT</span>) | the name gives the right public address, but the connection fails, only from the office | an internal answer that gives the private address, or enable hairpinning on the router |
+| the office proxy or firewall blocks the site's category, or TLS inspection breaks the connection | DNS correct, certificate error or block page | an exception in the proxy |
+
+The version to avoid, then the recommended version, for the internal zone:
+
+``` { .text .ex-bad title="Avoid" }
+; Avoid: the internal DNS is authoritative for the whole public zone
+; every new public name must be copied here by hand, otherwise NXDOMAIN at the office
+acme.example.           SOA   dns1.acme.example. ...
+wiki.acme.example.      A     10.20.4.15
+; status.acme.example is missing: it only exists in the public DNS
+```
+
+What happens: the day marketing publishes `status.acme.example` with a hosting provider, the whole internet sees it, except the office.
+
+``` { .text .ex-good title="Recommended" }
+; Good: the internal DNS is authoritative only for a truly internal subzone
+; every other acme.example name is resolved by the public DNS
+corp.acme.example.        SOA   dns1.corp.acme.example. ...
+wiki.corp.acme.example.   A     10.20.4.15
+```
+
+**When** split DNS is useful: one address must lead to the internal address at the office and to the public address elsewhere. **Why** it is a trap: two directories to keep up to date, and nothing flags a gap in one of them. **How** I diagnose: `dig` on the office resolver then on a public resolver, I compare status and address, then I test the connection to the address obtained.
+
+**Risks.** Two directories kept by hand diverge sooner or later: I reduce the internal part to the strict minimum and put both zones in Git, with review ([Configuration in Git](#configuration-in-git)). With a ZTNA or a VPN, the laptop can use the internal DNS even at home, and the same problem then shows up when working remotely.
+
+:material-book-open-variant: Reference docs: [RFC 9499, DNS Terminology (definition of "split DNS")](https://www.rfc-editor.org/rfc/rfc9499) (March 2024); [RFC 4787, NAT Behavioral Requirements (hairpinning)](https://www.rfc-editor.org/rfc/rfc4787) (January 2007)
+{ .doc-ref }
+
+### Segmenting: employees, guests and connected devices
+<span class="pill pill-status pill-status-ok" title="Still valid, checked December 2026">Current · 12/2026</span>
+
+At acme's office, employees' laptops connect, visitors' phones too, and <span class="term" data-term="iot-device">connected devices</span>: printers, meeting room screens, badge readers, cameras. These devices are rarely updated. If a vulnerable camera sits on the same network as the laptops, an attacker who takes it can reach every laptop. <span class="term" data-term="network-segmentation">Network segmentation</span> separates these populations, and a <span class="term" data-term="vlan">VLAN</span> (virtual local area network, IEEE 802.1Q standard) is the usual means: several separate networks that share the same cables and access points, each with its own address range and rules.
+
+| Segment | Who connects to it | What it can reach |
+|---|---|---|
+| employees | managed laptops, through 802.1X | the internet and the allowed internal applications |
+| guests | visitors, personal devices, with a welcome page | the internet only, isolated from each other |
+| connected devices | printers, screens, badges, cameras | only the servers they need (printing, badge management) |
+| administration | management interfaces of access points and switches | reachable only from the IT team's laptops |
+
+Rules between segments are written in the firewall. The version to avoid, then the recommended one:
+
+``` { .yaml .ex-bad title="Avoid" }
+# Avoid: the segments exist, but everyone talks to everyone
+rules:
+  - from: any
+    to: any
+    action: allow
+```
+
+What happens: a compromised camera reaches the laptops, and a visitor's laptop sees the HR printer.
+
+``` { .yaml .ex-good title="Recommended" }
+# Good: each segment sees only what it needs, the rest is denied
+rules:
+  - from: employees
+    to: printers
+    ports: [631]          # IPP printing
+    action: allow
+  - from: iot
+    to: badge-server
+    ports: [443]
+    action: allow
+  - from: guests
+    to: internet
+    action: allow
+  - from: any
+    to: any
+    action: deny
+```
+
+**When**: as soon as a connected device or a visitor enters the office, so almost always. **Why**: to limit what a compromised device reaches, and to stop a visitor from using up the employees' addresses. **How**: I list the populations, create one segment per population, write the rules starting from "everything denied", then add the flows really needed, recorded during a week of observation.
+
+**Risks.** A meeting room screen that must receive screen sharing from laptops needs a discovery flow between segments: without it, nobody can present any more, and the team opens everything to "fix" it. I list these flows before cutting. Too many segments make the rules unreadable: four or five are enough in an office of 300 people [example figure].
+
+:material-book-open-variant: Reference docs: [NIST SP 800-215, "Guide to a Secure Enterprise Network Landscape"](https://csrc.nist.gov/pubs/sp/800/215/final) (November 2022); IEEE 802.1Q standard (2022 revision, IEEE site that blocks automated checks, to check in a browser)
 { .doc-ref }
 
 !!! maturity "Measuring maturity"
     | Level | What I see in the team |
     |---|---|
-    | N1 | the guest Wi-Fi is separated from the internal network |
-    | N2 | managed devices connect through 802.1X with a certificate pushed by the MDM; no more shared Wi-Fi password |
-    | N3 | internal applications are published through ZTNA and a non-compliant device is refused with no human action |
-    | N4 | the team tracks the number of applications still reachable only through VPN and network incidents, and retires the VPN application by application |
+    | N1 | the guest Wi-Fi is separated from the internal network, and someone can read a `dig` answer |
+    | N2 | managed devices connect through 802.1X with a certificate pushed by the MDM; employees, guests and connected devices are in separate segments; DNS zones are in Git |
+    | N3 | internal applications are published through ZTNA, a non-compliant device is refused with no human action, and certificates renew on their own |
+    | N4 | the team tracks the number of applications still reachable only through VPN, network tickets by cause (DNS, Wi-Fi, certificate) and certificate due dates, and deals with the most frequent cause first |
 
-    **I measure**: the number of internal applications still reachable only through VPN (inventory) and the share of internal Wi-Fi connections made with a certificate (read in the network authentication server).
+    **I measure**: the number of network tickets per cause and per month (ticketing tool, detailed "network" category) and the number of days before the next critical certificate expires (certificate monitoring, alert at 30 days).
+
+## Hardware fleet and lifecycle
+
+<a class="pill pill-scope pill-scope-enterprise" href="../architecture/#map-of-scales">Scale · Enterprise</a>
+
+At acme.example, 300 employees each have a laptop, often a screen and a headset, sometimes a phone. Each device has a life: bought, stored, assigned, repaired, reassigned, then wiped and retired from the fleet. If I lose track of a single one of these moments, I pay for a laptop sleeping in a drawer, I reassign a laptop still tied to its former user, or I cannot prove that a stolen laptop was encrypted. This section follows that life in order. Automatic MDM enrollment is described in [Zero-touch enrollment](#zero-touch-enrollment).
+
+```mermaid
+stateDiagram-v2
+    state "Ordered" as Commande
+    state "In stock" as Stock
+    state "Assigned" as Attribue
+    state "In repair" as Reparation
+    state "Returned" as Retour
+    state "Wiped" as Efface
+    state "Retired" as Sortie
+    state "Lost" as Perdu
+    [*] --> Commande
+    Commande --> Stock: received, tagged, inventoried
+    Stock --> Attribue: handed to ada
+    Attribue --> Reparation: failure
+    Reparation --> Attribue: repaired
+    Attribue --> Retour: departure or renewal
+    Retour --> Efface: secure wipe
+    Efface --> Stock: reassignable
+    Efface --> Sortie: too old or broken
+    Attribue --> Perdu: loss or theft
+    Perdu --> Sortie: locked, wiped, reported
+    Sortie --> [*]
+```
+
+### Stock, inventory and assignment
+<span class="pill pill-status pill-status-ok" title="Still valid, checked December 2026">Current · 12/2026</span>
+
+The <span class="term" data-term="asset-inventory">asset inventory</span> is the list of every company device, with for each one: serial number, model, purchase date, end of warranty, status (in stock, assigned, in repair, retired) and, if assigned, to whom. The MDM knows the technical state of enrolled devices, but not the ones sleeping in a box, nor the screens, nor the end-of-warranty date: the asset inventory is therefore a separate tool, linked to the MDM and the HRIS. An <span class="term" data-term="asset-tag">asset tag</span> stuck on each device links the object to its row.
+
+*Snipe-IT: complements Jamf, Microsoft Intune, Kandji*
+{ .tool-rel }
+
+Example tools: Snipe-IT (open source), or the asset module of the ticketing tool (to check per tool). The rule I set: **an inventory row changes status at every action**, and every assignment points to a person in the HRIS, not to a name typed by hand.
+
+``` { .text .ex-illus title="Illustration · an inventory row and its history" }
+tag         ACME-0412
+serial      C02XK1ABCDEF          model    14-inch laptop, 2025
+purchase    2025-03-04            warranty until 2028-03-03
+status      assigned              to       ada (HRIS 10234, team-core)
+history
+  2025-03-10  received, tagged, enrolled in the MDM
+  2025-03-14  assigned to grace
+  2026-11-30  returned by grace (departure), wiped, back in stock
+  2026-12-01  assigned to ada
+```
+
+The **buffer stock** is the small number of laptops ready to go: a last-minute joiner, a laptop that broke the day before a business trip. I size it on planned arrivals and failure rate, for example 5% of the fleet [example figure].
+
+**When**: from a few dozen devices, or at the first audit (ISO 27001 requires an asset inventory). **Why**: without an inventory, I know neither what I have, nor what is missing after a departure, nor what reaches the end of warranty. **How**: an inventory tool, a tag per device, an automatic monthly reconciliation between inventory, MDM and HRIS.
+
+**Risks.** An inventory kept in a spreadsheet with no reconciliation drifts within months: laptops "assigned" to people who left. The monthly reconciliation flags three cases: device in the MDM but not in the inventory, device assigned to a person missing from the HRIS, device that has not connected for 30 days [example threshold]. A buffer stock that is too big ties up money and ages on the shelf.
+
+:material-book-open-variant: Reference docs: [Snipe-IT, documentation](https://snipe-it.readme.io/docs) (accessed December 2026); [ISO/IEC 27001:2022](https://www.iso.org/standard/27001) (2022, control 5.9 "inventory of information and other associated assets", number to check; site that blocks automated checks)
+{ .doc-ref }
+
+### Purchasing and renewal
+<span class="pill pill-status pill-status-ok" title="Still valid, checked December 2026">Current · 12/2026</span>
+
+Hardware <span class="term" data-term="procurement">procurement</span> follows a short catalogue: two or three laptop models (standard, powerful for developers, light for sales), a screen, a headset. A short catalogue means fewer spare parts, fewer support cases and tested configuration images. The <span class="term" data-term="device-refresh-cycle">refresh cycle</span> sets at what age a device is replaced, for example 3 years for a developer laptop and 4 years for a standard one [example durations].
+
+| Situation | Choice | Why |
+|---|---|---|
+| a developer laptop is 3 years old and compiles twice as slowly as new ones | renew on schedule | the time lost costs more than the laptop |
+| a standard laptop is 3 years old, works fine and is still under warranty | extend by a year | renewing brings the person nothing |
+| a model no longer gets updates from its operating system | renew before patches end | a laptop without security patches is no longer compliant |
+| the company wants to smooth spending | long-term leasing rather than buying | fixed monthly cost, devices taken back at the end of the contract |
+
+I reason in <span class="term" data-term="total-cost-ownership">total cost of ownership</span>: purchase price, plus warranty, plus support time, plus resale or trade-in value. I order early enough: delivery times range from a few days to several weeks depending on models and season [to check with the reseller].
+
+**When** I review the catalogue and the cycle: once a year, and when a model leaves operating system support. **Why**: a uniform fleet costs less to run than a fleet where each purchase was made case by case. **How**: a catalogue published in the request portal, orders placed with a reseller that registers serial numbers in Apple Business Manager or Windows Autopilot, and a list of the quarter's renewals pulled from the inventory.
+
+**Risks.** Buying "the cheapest" gives different models with every order and multiplies support cases. A fixed renewal that ignores the real state throws away laptops that are still good; a renewal postponed forever keeps slow laptops, sometimes without patches. A purchase made outside the usual reseller does not land in Apple Business Manager or Autopilot, and the laptop does not enroll in the MDM on its own.
+
+:material-book-open-variant: Reference docs: [Apple, "Apple Platform Deployment"](https://support.apple.com/guide/deployment/welcome/web) (accessed December 2026); [Microsoft Learn, Windows Autopilot](https://learn.microsoft.com/en-us/autopilot/overview) (accessed November 2026)
+{ .doc-ref }
+
+### Warranty and repair
+<span class="pill pill-status pill-status-ok" title="Still valid, checked December 2026">Current · 12/2026</span>
+
+The manufacturer's <span class="term" data-term="hardware-warranty">warranty</span> covers failures for a fixed period, and an extension can add accidental damage or on-site service. What matters to ada is not the warranty, it is the time without a laptop. So I aim first for an **immediate swap** from the buffer stock, then the repair of the broken laptop, which goes back to stock.
+
+``` { .text .ex-illus title="Illustration · ada's laptop screen cracks on a Tuesday" }
+10:00 a.m.  ada opens a ticket "cracked screen"; her inventory row says: warranty with damage until 2028
+10:30 a.m.  support hands her a laptop from the buffer stock, already enrolled in the MDM
+10:45 a.m.  ada logs in, her files are on the drive: she gets back to work
+11:00 a.m.  the damaged laptop moves to "in repair", its session is closed
+D+1         pickup by the manufacturer; if the disk must be replaced, it is wiped first
+D+6         back repaired, returned to stock
+```
+
+**When** I take a warranty extension: when the price of an out-of-warranty repair (a screen, a logic board) comes close to the extension's price over the planned lifetime. **Why**: the warranty costs less than a repair, and a swap from stock costs less than a lost day. **How**: the end-of-warranty date in the inventory, an alert before it, a buffer stock, and data that lives in the drive, not on the disk, so changing laptops loses nothing.
+
+**Risks.** Sending a laptop to repair with its data exposes that data to the repairer: the disk is encrypted, the session closed, and if the disk is replaced, the old one is wiped or kept ([Secure wipe](#secure-wipe-before-reassignment)). A repaired laptop sometimes comes back unrecognised by the MDM after a logic board change: I check its enrollment before putting it back in stock.
+
+:material-book-open-variant: Reference docs: [Apple, "Apple Platform Deployment"](https://support.apple.com/guide/deployment/welcome/web) (accessed December 2026)
+{ .doc-ref }
+
+### Secure wipe before reassignment
+<span class="pill pill-status pill-status-ok" title="Still valid, checked December 2026; NIST SP 800-88 revised in September 2025">Current · 12/2026</span>
+
+When grace leaves, her laptop will soon go to ada. In between, it must be emptied of everything that belongs to grace: files, sessions, saved accounts. Deleting files is not enough, they stay readable with a recovery tool. A <span class="term" data-term="secure-wipe">secure wipe</span> makes data unrecoverable. NIST SP 800-88 (revision 2, September 2025) distinguishes three levels: clear, purge (resists a laboratory) and destroy (the physical medium).
+
+On a recent laptop with an encrypted disk, the fastest and safest wipe is a **cryptographic erase**: destroying the encryption key makes the whole disk unreadable in seconds. That is what "Erase All Content and Settings" on a recent Mac and the MDM's erase command do (to check per model and operating system version).
+
+Before reassigning, I also check Apple's <span class="term" data-term="activation-lock">Activation Lock</span>: a device still tied to grace's personal Apple Account refuses to start up for ada. A device supervised by the MDM lets me lift that lock with a bypass code kept by the MDM.
+
+``` { .text .ex-bad title="Avoid" }
+Avoid: reassigning after a simple clean-up
+1. delete grace's account in the laptop settings
+2. empty the trash
+3. hand the laptop to ada
+```
+
+What happens: grace's files stay recoverable, so do her passwords saved in the browser, and Activation Lock can block the laptop at the first restart.
+
+``` { .text .ex-good title="Recommended" }
+Good: wipe through the MDM, check, record
+1. lift Activation Lock through the MDM (bypass code)
+2. send the MDM erase command (cryptographic erase)
+3. check the laptop restarts on the setup assistant
+4. inventory: status "wiped", date, author, method
+5. the laptop re-enrolls on its own in the MDM for ada (zero-touch)
+```
+
+On iPhone and iPad, Apple offers "Return to Service": the MDM erases the device and re-enrolls it with no manual step (iOS 17 and later, to check). On Windows, Windows Autopilot Reset resets the laptop while keeping its enrollment. For a device leaving the fleet for good, I require from the recycling provider a wipe or destruction certificate per serial number.
+
+**When**: at every change of hands, every retirement, and before sending a disk to repair. **Why**: grace's data must not follow her laptop, and an auditor asks for proof of the wipe. **How**: the MDM erase command, a check, a row in the inventory.
+
+**Risks.** A wipe with no trace proves nothing to the auditor: each wipe leaves a dated row. Wiping too early the laptop of an employee involved in litigation destroys data that had to be kept: I check with legal before wiping a laptop under legal hold ([Vault](#vault-retention-and-legal-holds)). A forgotten Activation Lock turns a laptop into a paperweight until the former user, who has left, answers.
+
+:material-book-open-variant: Reference docs: [NIST SP 800-88 Rev. 2, "Guidelines for Media Sanitization"](https://csrc.nist.gov/pubs/sp/800/88/r2/final) (September 2025); [Apple, "Erase Apple devices"](https://support.apple.com/guide/deployment/erase-devices-dep0a819891e/web) (accessed December 2026); [Apple, "Activation Lock on Apple devices"](https://support.apple.com/guide/deployment/activation-lock-depf4ab94ef1/web) (accessed December 2026); [Apple, "Use Return to Service for Apple devices"](https://support.apple.com/guide/deployment/use-return-to-service-for-apple-devices-dep17cb455a0/web) (accessed December 2026); [Microsoft Learn, Windows Autopilot Reset](https://learn.microsoft.com/en-us/autopilot/windows-autopilot-reset) (accessed December 2026)
+{ .doc-ref }
+
+### Loss and theft
+<span class="pill pill-status pill-status-ok" title="Still valid, checked December 2026">Current · 12/2026</span>
+
+On a Friday evening, ada leaves her laptop on a train. What matters is not the laptop's price, it is what it can reach: her mailbox, her documents, open sessions. I follow a procedure written in advance, in order:
+
+``` { .text .ex-illus title="Illustration · ada's laptop is lost, the first hour" }
+T+0     ada reports it through the portal or by phone (number shown in the welcome guide)
+T+5     identity provider: revoke ada's sessions and tokens
+T+10    MDM: lock the laptop remotely, with a message "call +33 1 00 00 00 00"
+T+15    inventory: status "lost", date, place, circumstances
+T+20    check in the MDM that the disk was encrypted (dated evidence for what follows)
+T+30    hand ada a laptop from the buffer stock; she logs in and finds her files in the drive
+D+7     not found: remote wipe, theft or loss report for the insurance
+```
+
+The <span class="term" data-term="remote-lock">remote lock</span> comes before the wipe: if it is found, a locked laptop is usable again; wiped, everything must be reinstalled. If the theft is certain or the laptop held sensitive data outside the drive, I wipe right away. Both commands only go out when the device connects to the internet: revoking sessions, on the other hand, acts immediately on the server side.
+
+On the GDPR side, losing a device holding personal data is a data breach to assess. If the disk was encrypted and the key not compromised, the risk to people is usually low and informing the data subjects is not required (GDPR article 34); notifying the authority (article 33) depends on the risk assessment. To check with the data protection officer, who keeps the breach register.
+
+**When**: at every loss or theft, without waiting to know whether the laptop will be found. **Why**: open sessions are the real danger, not the hardware. **How**: a number and a form everyone knows, a procedure that revokes, locks, records and replaces, and the encryption evidence exported.
+
+**Risks.** A procedure that depends on a single reachable person fails on Friday evening: anyone on call can run it, and it fits on one page. An employee afraid of being blamed waits before reporting: I say clearly that reporting fast costs nothing. A lost unencrypted laptop turns a hardware incident into a data breach: conditional access already refuses unencrypted laptops ([Disk encryption](#disk-encryption)).
+
+:material-book-open-variant: Reference docs: [Apple, "Lock and locate Apple devices"](https://support.apple.com/guide/deployment/lock-and-locate-devices-depb980a0be4/web) (accessed December 2026); [Regulation (EU) 2016/679 (GDPR), articles 33 and 34](https://eur-lex.europa.eu/eli/reg/2016/679/oj) (April 2016, site that filters automated checks, to check in a browser)
+{ .doc-ref }
+
+!!! maturity "Measuring maturity"
+    | Level | What I see in the team |
+    |---|---|
+    | N1 | an inventory exists, even in a spreadsheet, with the serial number and holder of each laptop |
+    | N2 | each device has a tag, the inventory is reconciled each month with the MDM and the HRIS, wipes go through the MDM and leave a trace |
+    | N3 | a departure or a loss triggers the tasks on its own (collection, lock, wipe), and a returned laptop re-enrolls on its own for the next person |
+    | N4 | the team tracks the time to replace a broken laptop, the failure rate per model and the total cost per laptop, and picks the catalogue and the cycle from these figures |
+
+    **I measure**: the median time between a failure report and the handover of a replacement laptop (ticketing tool) and the number of gaps in the monthly inventory, MDM and HRIS reconciliation.
+
+## Vendors and contracts
+
+<a class="pill pill-scope pill-scope-enterprise" href="../architecture/#map-of-scales">Scale · Enterprise</a>
+
+Almost everything I administer belongs to someone else: the identity provider, the collaboration suite, the MDM, the ticketing tool, the laptop reseller, the office internet provider. The quality of my service therefore depends on my vendors and on what their contracts say. <span class="term" data-term="vendor-management">Vendor management</span> covers choosing, following up, renewing and leaving. I do not negotiate prices or legal clauses alone (procurement and legal handle that), but I provide the technical requirements and I read what concerns me.
+
+### Choosing a vendor
+<span class="pill pill-status pill-status-ok" title="Still valid, checked December 2026">Current · 12/2026</span>
+
+Before the demos, I write down what I need, otherwise I pick the best-presented tool. I sort my criteria into two groups: **deal-breakers** (without them, no discussion) and **comparative** ones (scored).
+
+| Criterion | Deal-breaker or comparative | Example for a ticketing tool |
+|---|---|---|
+| SSO and SCIM included in the targeted plan | deal-breaker | SCIM reserved for the most expensive plan: real cost to recompute |
+| data hosted in the EU, or transfer safeguards | deal-breaker if an obligation requires it | GDPR processing agreement and listed sub-processors |
+| full data export, in an open format | deal-breaker | tickets, attachments and history as JSON or CSV |
+| admin API | comparative | creating a category with Terraform rather than by hand |
+| price over 3 years, with the planned increase | comparative | discounted first-year price, then list price |
+| quality of the vendor's support | comparative | response time measured during the trial |
+
+**When**: for every new tool, and at every major renewal (the moment I can switch). **Why**: a tool is chosen in a month and kept for years; the cost of leaving, the <span class="term" data-term="vendor-lock-in">vendor lock-in</span>, is decided at selection time. **How**: criteria written before the demos, a two- to four-week trial with real users, the security questionnaire, then a short decision document (the format of an ADR, see [Presenting to a technical committee](#presenting-to-a-technical-committee-or-an-architecture-review)).
+
+**Risks.** A trial run only by IT misses the real users' needs; a trial with no written criteria ends with "we keep the one we tested". A single vendor for identity, mail and laptops simplifies everything, and makes the whole company depend on its health: I choose it knowingly and I prepare for its outage ([Business continuity](#business-continuity)).
+
+:material-book-open-variant: Reference docs: [NIST SP 800-161 Rev. 1, "Cybersecurity Supply Chain Risk Management Practices for Systems and Organizations"](https://csrc.nist.gov/pubs/sp/800/161/r1/upd1/final) (May 2022, November 2024 update)
+{ .doc-ref }
+
+### SLA: a service level commitment
+<span class="pill pill-status pill-status-ok" title="Still valid, checked December 2026; Google Workspace SLA last modified August 31, 2026">Current · 12/2026</span>
+
+An <span class="term" data-term="sla">SLA</span> is a service level commitment written in the contract: a figure (availability, support response time), a way to measure it, and what the customer gets if the figure is missed. What the customer gets is not always a cash penalty. Most often it is a <span class="term" data-term="service-credit">service credit</span>: free days or a discount on a future invoice, which I must claim myself within a set deadline. Some contracts add a termination right after repeated misses; others provide nothing at all.
+
+A real example: the Google Workspace SLA (version last modified August 31, 2026) promises at least 99.9% monthly availability. Below that, the customer is entitled to 3 days of service added (between 99% and 99.9%), 7 days (between 95% and 99%) or 15 days (below 95%), provided they request them. The text states that these credits are the customer's "sole and exclusive remedy" for a miss.
+
+``` { .text .ex-illus title="Illustration · what a miss is worth, in example figures" }
+contract        300 licences at 15 € per month, i.e. 4,500 € per month
+March           a 9-hour outage: availability 98.8%
+credit due      7 days of service, i.e. about 1,000 € of value
+real cost       300 people half blocked for 9 hours: far more than the credit
+conclusion      the SLA does not pay back my loss; my preparation is what reduces it
+```
+
+[Take with caution: example price and outage duration; real amounts depend on the contract]
+
+**When** I read an SLA: before signing, to know what is measured (does a partial outage count?), and after an outage, to claim the credit within the deadline. **Why**: the SLA says what the vendor commits to aim for, not what the company loses; it shapes my preparation, it does not replace it. **How**: I note the figure, the definition of downtime, the exclusions (announced maintenance, force majeure), the remedy and the deadline to claim it, and I measure availability myself, on my side, with a probe.
+
+**Risks.** Believing a 99.9% SLA protects the company: over a 30-day month, it already allows about 43 minutes of downtime with no remedy at all. Forgetting to claim the credit within the deadline means giving it up. Mixing up the vendor's SLA and my own internal SLO: my SLO can be stricter for the service delivered to employees, but I cannot promise more than my vendors allow without a degraded mode.
+
+:material-book-open-variant: Reference docs: [Google Workspace Service Level Agreement](https://workspace.google.com/terms/sla.html) (last modified August 31, 2026)
+{ .doc-ref }
+
+### Renewal calendar
+<span class="pill pill-status pill-status-ok" title="Still valid, checked December 2026">Current · 12/2026</span>
+
+Many SaaS contracts renew on their own, that is <span class="term" data-term="auto-renewal">automatic renewal</span>: if I say nothing before a date, often 30 to 90 days before the end date [to check in each contract], the contract restarts for a year at the same price or higher. Missing that date means losing the only window where I can negotiate, reduce the number of licences or switch tools. The same calendar holds the other due dates that cut a service when forgotten: certificates, domain names, the certificate linking the MDM to Apple.
+
+``` { .text .ex-illus title="Illustration · excerpt of acme's renewal calendar" }
+due date     item                                     notice     alert       owner
+2027-01-31   ticketing tool, 40 agent licences        60 days    2026-11-15  grace
+2027-02-14   RADIUS server certificate (Wi-Fi)        n/a        2027-01-15  ada
+2027-03-01   MDM's Apple push certificate             n/a        2027-02-01  ada
+2027-04-30   collaboration suite, 300 licences        90 days    2026-12-15  grace
+2027-06-12   domain name acme.example                 n/a        2027-05-12  team-core
+```
+
+**When**: from the first contract, not after the first missed renewal. **Why**: each forgotten due date costs money (licences paid for nothing) or cuts a service (expired certificate). **How**: a single list (in the SaaS management tool, or a file in Git), an alert before each notice date, an owner per row, and before each renewal a check of real usage (licences active in the last 30 days) to adjust the count.
+
+**Risks.** A calendar kept by a single person disappears when they leave: it is shared, and alerts go to a team list, not to a personal mailbox. Renewing without checking real usage pays for licences of people who left.
+
+:material-book-open-variant: Reference docs: [NIST SP 800-161 Rev. 1](https://csrc.nist.gov/pubs/sp/800/161/r1/upd1/final) (May 2022, November 2024 update)
+{ .doc-ref }
+
+### Exit clauses and data export
+<span class="pill pill-status pill-status-ok" title="Still valid, checked December 2026; Data Act applicable since September 2025, details to check">Current · 12/2026</span>
+
+The day I want to leave a tool, I no longer negotiate anything: the vendor has no interest in helping me. The <span class="term" data-term="exit-clause">exit clause</span> is therefore negotiated at signature: how fast and in which format I get my data back, how long the service stays reachable after the contract ends, and when the vendor deletes the data, with a certificate. The <span class="term" data-term="data-processing-agreement">GDPR data processing agreement</span> (GDPR article 28) already sets some of these points for personal data.
+
+| Question to ask before signing | The answer I want | Example of a bad surprise |
+|---|---|---|
+| which export, in which format? | all data and its history, in an open format, at no cost | export limited to open tickets, without attachments |
+| how long after the contract ends? | at least 30 to 90 days of read-only access [example duration] | account closed on the end date |
+| deletion and proof? | deletion on a set date, written certificate | no date, no proof for the auditor |
+| migration help? | documented export API, assistance planned | manual export page by page |
+
+In the EU, the Data Act (Regulation (EU) 2023/2854, applicable since September 12, 2025) requires providers of data processing services, which includes many SaaS, to make switching providers easier and to reduce then remove switching charges (exact scope and timeline to check with legal).
+
+**When**: at signature, and I test the export during the trial, not on the day I leave. **Why**: without recoverable data, leaving a tool becomes impossible, and the vendor knows it at renewal time. **How**: the list of questions above in the purchase file, a real export made during the trial and opened in another tool, then a control export once a year.
+
+**Risks.** An export that is "possible" but never tested arrives incomplete on the day. A full export in a proprietary format is useless without the tool that reads it. An exit with no deletion certificate leaves personal data at a former vendor, which the auditor flags.
+
+:material-book-open-variant: Reference docs: [Regulation (EU) 2023/2854 (Data Act)](https://eur-lex.europa.eu/eli/reg/2023/2854/oj) (December 2023, site that filters automated checks, to check in a browser); [Regulation (EU) 2016/679 (GDPR), article 28](https://eur-lex.europa.eu/eli/reg/2016/679/oj) (April 2016)
+{ .doc-ref }
+
+### Security questionnaires
+<span class="pill pill-status pill-status-ok" title="Still valid, checked December 2026; CAIQ at version 4.1">Current · 12/2026</span>
+
+Before handing data to a vendor, the security team wants to know how the vendor protects it. The <span class="term" data-term="security-questionnaire">security questionnaire</span> asks those questions: encryption, MFA for its admins, incident handling, sub-processors, hosting location. Standard templates exist, like the Cloud Security Alliance CAIQ (version 4.1). I do not ask 300 questions to a survey tool that only sees first names: I match the depth to the risk.
+
+| What the vendor will see | Depth | Example |
+|---|---|---|
+| no sensitive personal data, no link to identity | short: 10 questions, public security page | a diagramming tool |
+| employee data, connected to SSO | standard: SOC 2 Type II report or ISO 27001 certificate, plus targeted questions | a ticketing tool |
+| sensitive data or admin access to my systems | full: detailed questionnaire, interview, audit clauses | an MDM, an identity provider |
+
+**When**: before signing, then at each renewal for critical vendors. **Why**: a leak at a vendor is a leak of my data, and the auditor asks me how I chose them. **How**: I first ask for the evidence that already exists (a recent SOC 2 Type II report, an ISO 27001 certificate and its scope), then I only ask the questions it does not cover, and I rank each vendor by risk level.
+
+**Risks.** A questionnaire filled with "yes" everywhere by a salesperson proves nothing: I prefer a third-party audit report and I check that its scope really covers the product bought. A questionnaire that is too long for every tool blocks teams, who then buy through <span class="term" data-term="shadow-it">shadow IT</span>: I keep a fast lane for low-risk tools ([SaaS sprawl](#saas-sprawl-and-shadow-it)).
+
+:material-book-open-variant: Reference docs: [Cloud Security Alliance, "STAR Level 1: Security Questionnaire (CAIQ v4.1)"](https://cloudsecurityalliance.org/artifacts/star-level-1-security-questionnaire-caiq-v4) (accessed December 2026); [NIST SP 800-161 Rev. 1](https://csrc.nist.gov/pubs/sp/800/161/r1/upd1/final) (May 2022, November 2024 update)
+{ .doc-ref }
+
+!!! maturity "Measuring maturity"
+    | Level | What I see in the team |
+    |---|---|
+    | N1 | the list of vendors and their due dates exists, even in a spreadsheet |
+    | N2 | each vendor has an owner, a risk level, a questionnaire or an audit report, and notice dates trigger an alert |
+    | N3 | real licence usage is collected automatically before each renewal, and the export of critical data is tested every year |
+    | N4 | the team tracks licences paid for but unused, credits claimed after an outage and the cost per employee, and renegotiates or replaces based on these figures |
+
+    **I measure**: the share of licences with no login in the last 30 days (admin consoles or SaaS management tool) and the number of renewals passed without a review before the notice date (renewal calendar).
+
+## Business continuity
+
+<a class="pill pill-scope pill-scope-enterprise" href="../architecture/#map-of-scales">Scale · Enterprise</a>
+
+On a Monday at 9 a.m., the identity provider stops answering. Nobody can open mail, chat or the ticketing tool, so nobody can even report the outage. <span class="term" data-term="business-continuity">Business continuity</span> prepares for these moments: which services are vital, how long the company can do without them, how to work in the meantime, and how to reach everyone when the usual tools are precisely the ones that are down. The full framework (plan, impact analysis, tests) is described by the ISO 22301 standard (2019 edition) and NIST SP 800-34 (revision 1, May 2010); handling the incident itself follows [The lifecycle of an incident](incidents.md#the-lifecycle-of-an-incident).
+
+### RTO and RPO in workplace terms
+<span class="pill pill-status pill-status-ok" title="Still valid, checked December 2026">Current · 12/2026</span>
+
+Two figures sum up what the company accepts to lose. The <span class="term" data-term="rto">RTO</span> (*Recovery Time Objective*): how long it can do without a service. The <span class="term" data-term="rpo">RPO</span> (*Recovery Point Objective*): how much recent work it accepts to lose, counted as a duration before the outage. These figures are not technical: the business sets them, with me, based on what an outage costs it.
+
+| Service | Example RTO | Example RPO | What it means for ada |
+|---|---|---|---|
+| sign-in (identity provider) | 1 h | n/a | beyond an hour without sign-in, payroll and support stop |
+| mail and documents (suite) | 4 h | a few minutes | her documents are saved continuously in the drive |
+| one person's laptop | 4 business hours | last drive sync | a laptop from the buffer stock, and she loses at most what was not synced |
+| office internet | 15 min | n/a | failover to a second link, or phone tethering |
+| ticketing tool | 1 day | 1 h | requests go through a fallback form |
+
+[Take with caution: example values, to set with the business after an impact analysis]
+
+!!! noob "As noob"
+    The RTO is how long the bakery can stay closed before losing its customers; the RPO is how many batches it accepts to throw away if the oven dies mid-bake. The first is handled with a spare oven, the second with smaller batches. **The RTO says how long without the service, the RPO how much work lost.**
+
+**When**: once a year for vital services, and for every new critical tool. **Why**: without a figure, every outage becomes a debate; with a figure, I know what I must prepare and what is not worth it. **How**: I list the services, I ask the business what one hour, then one day without each costs, I set RTO and RPO, then I check that my preparation meets them (a test, not an assumption).
+
+**Risks.** An RTO set without asking the business is either too ambitious (and costly) or too loose (and the outage stops payroll). A 4-hour RTO for the suite while the vendor only promises 99.9% a month and I have no degraded mode is just a wish. For SaaS data, the RPO also depends on human error: a mass deletion by mistake is not covered by the vendor's availability, which raises the question of backing up suite data (to study per tool).
+
+:material-book-open-variant: Reference docs: [NIST SP 800-34 Rev. 1, "Contingency Planning Guide for Federal Information Systems"](https://csrc.nist.gov/pubs/sp/800/34/r1/upd1/final) (May 2010, updated November 2010); [ISO 22301:2019](https://www.iso.org/standard/75106.html) (2019, site that blocks automated checks, to check in a browser)
+{ .doc-ref }
+
+### Three outages to prepare for: identity, suite, office internet
+<span class="pill pill-status pill-status-ok" title="Still valid, checked December 2026; session behaviour to check per vendor">Current · 12/2026</span>
+
+Three outages hit everyone at once. Each has its own effects, and I prepare for each differently.
+
+| Outage | What the 300 employees go through | What I prepared |
+|---|---|---|
+| identity provider | grace, logged in since yesterday, keeps going until her sessions expire; ada, arriving, cannot open any SSO application | a sign-in probe, non-federated [emergency accounts](#emergency-accounts-break-glass) in the critical consoles, a channel outside the suite, a runbook |
+| Google Workspace (or Microsoft 365) | no mail, calendar, video calls or online documents; chat too if it is in the suite | the vendor's [status page](https://www.google.com/appsstatus/dashboard/), a channel outside the suite, offline access to documents enabled in advance, a fallback video room on another tool |
+| office internet | nothing works at the office, while everything works from home | a second internet link from another provider, or a 4G or 5G backup router, with automatic failover; instruction "work from home or tether" |
+
+``` { .text .ex-illus title="Illustration · emergency accounts, what works during an identity provider outage" }
+Google Workspace console   emergency super admin, signs in directly at Google
+                           (third-party SSO does not apply to super admins: to check per SSO profile)
+MDM console                local emergency account, outside SSO, physical key in the safe
+identity provider console  emergency account excluded from conditional access rules
+log                        every sign-in of an emergency account triggers an alert
+```
+
+**When** I prepare: before the first outage, starting with the most likely and most costly (usually the suite and identity, since everything depends on them). **Why**: during the outage, it is too late to create a channel, an account or a second internet link. **How**: for each outage, I describe what employees go through, prepare the workaround, and write it in a tested runbook.
+
+**Risks.** Emergency accounts never tested have a forgotten password or a lost key on outage day: I test them every quarter. A second internet link on the same cable or in the same cabinet as the first goes down with it: I check that the two lines enter the building separately (to check with the provider). Offline access to documents syncs data onto laptops: those laptops must be encrypted.
+
+:material-book-open-variant: Reference docs: [Google Workspace Status Dashboard](https://www.google.com/appsstatus/dashboard/) (accessed December 2026); [NIST SP 800-34 Rev. 1](https://csrc.nist.gov/pubs/sp/800/34/r1/upd1/final) (May 2010)
+{ .doc-ref }
+
+### Degraded mode and a channel outside the suite
+<span class="pill pill-status pill-status-ok" title="Still valid, checked December 2026">Current · 12/2026</span>
+
+<span class="term" data-term="degraded-mode">Degraded mode</span> is the reduced but useful way of working while a vital service is down: payroll still goes out, support still receives urgent requests. And to announce that mode, I need an <span class="term" data-term="out-of-band-channel">out-of-band channel</span>: a way to reach employees that depends neither on the identity provider, nor on mail, nor on chat.
+
+| Channel outside the suite | What it allows | What it needs in advance |
+|---|---|---|
+| <span class="term" data-term="status-page">status page</span> hosted elsewhere | a single place, updated every 30 minutes | a known address, shown in the welcome guide and at the office |
+| bulk SMS | reaching everyone in a minute, even without a computer | work phone numbers, exported regularly from the HRIS |
+| phone tree | each manager calls their team | an up-to-date list, printed or offline |
+| signs at the office | people on site, if the office internet is down | a board and a named person |
+
+Examples of degraded mode, to write with each team concerned:
+
+- HR keep an encrypted offline export of the employee list and emergency contacts, updated every week;
+- support publishes a phone number and a form hosted outside the suite for urgent requests;
+- management knows a video meeting point on a tool that does not depend on the main identity provider.
+
+**When**: prepared in advance, triggered by the incident commander as soon as the outage passes a threshold, for example 30 minutes [example threshold]. **Why**: without a channel, the outage comes with a second outage, the information one: everyone searches on their own, and support drowns in calls. **How**: a chosen channel, tested twice a year with a real message, and a degraded mode written per vital service.
+
+**Risks.** A fallback channel that goes through SSO goes down with it: I check it depends on none of the services it is meant to replace. Exports of personal data "for continuity" are personal data like any other: encrypted, limited to what is needed, kept for a short time. A channel never used is forgotten: I also use it for maintenance announcements, so employees know it.
+
+:material-book-open-variant: Reference docs: [NIST SP 800-34 Rev. 1](https://csrc.nist.gov/pubs/sp/800/34/r1/upd1/final) (May 2010); [Communicating during an incident](incidents.md#communicating)
+{ .doc-ref }
+
+### Tested runbooks
+<span class="pill pill-status pill-status-ok" title="Still valid, checked December 2026">Current · 12/2026</span>
+
+A <span class="term" data-term="runbook">runbook</span> is the step-by-step procedure an on-call person follows during the outage, without needing its author. A runbook never run is wrong: a button moved, an emergency account expired, the vendor's number changed. I test them with a <span class="term" data-term="tabletop-exercise">tabletop exercise</span>: the team sits down, someone announces "9 a.m., the identity provider stops answering", and each person says what they do, in order, with the runbook in front of them.
+
+``` { .text .ex-illus title="Illustration · runbook 'identity provider down', short version" }
+owner          team-core        last test      2026-10-14 (tabletop exercise)
+1. confirm     the probe is red, the vendor's status page is too
+2. announce    SMS to everyone + internal status page: "sign-in impossible, do not reset
+               your password, next update at 9:30 a.m."
+3. act         urgent departures: suite console emergency account to suspend
+4. wait        do not change the SSO configuration during the outage
+5. restore     check successful sign-ins, conditional access rules, alerts
+6. learn       postmortem within 5 business days
+copy           printed in the on-call binder, and offline on two phones
+```
+
+**When**: one tabletop exercise per major outage and per year, and after every significant change (new vendor, new on-call team). **Why**: it is the only way to find the expired emergency account before the real outage, not during it. **How**: a scenario, one hour, the team and an observer who notes the blockers, then the fixes in the runbook.
+
+**Risks.** A runbook stored in the suite's drive is out of reach when the suite is down: an offline copy exists. An exercise that always goes well is too easy: I add a surprise (the usual lead is on leave, the SMS does not go out). Lessons noted and never applied come back at the next exercise: each blocker becomes a task with an owner.
+
+:material-book-open-variant: Reference docs: [NIST SP 800-84, "Guide to Test, Training, and Exercise Programs for IT Plans and Capabilities"](https://csrc.nist.gov/pubs/sp/800/84/final) (September 2006); [Runbooks and playbooks](incidents.md#runbooks-and-playbooks)
+{ .doc-ref }
+
+!!! maturity "Measuring maturity"
+    | Level | What I see in the team |
+    |---|---|
+    | N1 | the list of vital services exists, and a channel outside the suite is chosen, even untested |
+    | N2 | RTO and RPO are set with the business for each vital service, runbooks are written, emergency accounts are tested every quarter |
+    | N3 | a probe detects the outage and alerts on its own, the second internet link fails over with no human action, and a prepared message goes out in a few clicks |
+    | N4 | the team tracks the time between the start of an outage and the first message to employees, and the share of runbooks tested in the year, and corrects after each exercise |
+
+    **I measure**: the time between the probe's first alert and the first message sent through the out-of-band channel (probe and SMS tool logs) and the share of critical runbooks tested in the last 12 months (exercise register).
 
 ## Compliance and evidence
 
@@ -1607,6 +2324,9 @@ I know my work helps when employees lose less time and access is right, not when
 
 Typical questions:
 
+- "An internal site no longer answers from the office, but works from home. How do you investigate?" How to answer: I separate name, network and application, compare the DNS answer on both sides, and think of split DNS and the proxy's TLS inspection ([DNS: how I diagnose an outage](#dns-how-i-diagnose-an-outage), [Split DNS](#split-dns-reachable-from-the-internet-not-from-the-office)).
+- "A laptop is stolen on a train, what do you do?", "How do you reassign a laptop?" How to answer: MDM lock, revoked sessions, proof of encryption for insurance and GDPR, then a verified wipe and an up-to-date inventory before any reassignment ([Loss and theft](#loss-and-theft), [Secure wipe before reassignment](#secure-wipe-before-reassignment)).
+- "Google Workspace is down for the whole company, what had you prepared?" How to answer: a channel outside the suite, a written degraded mode, emergency accounts and a tested runbook, and I read the provider's SLA to know which remedy it offers ([Business continuity](#business-continuity), [SLA: a service level commitment](#sla-a-service-level-commitment)).
 - "Someone leaves the company tonight at 6 p.m. Walk me through everything that happens." How to answer: the HRIS triggers, the identity provider suspends and revokes sessions, SCIM deactivates accounts, the MDM locks, data is transferred, applications without SSO are handled, everything is logged; I mention the contentious departure case ([Joiner, mover, leaver](#joiner-mover-leaver-the-lifecycle-driven-by-the-hris), [Departure: retaining and transferring](#departure-retaining-and-transferring-data)).
 - "What is the difference between SSO and SCIM? Between SAML and OIDC?" How to answer: SSO says who logs in, SCIM creates and closes accounts; SAML is an XML assertion from 2005, OIDC a JWT token on top of OAuth 2.0 ([Identity provider and SSO](#identity-provider-and-sso), [SCIM](#automatic-provisioning-scim)).
 - "How would you get 50 new hires ready on the same Monday?" How to answer: zero-touch enrollment, accounts created from the HRIS ten days before, computed groups, a promise measured at 9 a.m. ([Zero-touch enrollment](#zero-touch-enrollment), [Joining and leaving as a product](#joining-and-leaving-as-a-product)).

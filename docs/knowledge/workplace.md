@@ -1438,20 +1438,176 @@ Pour une développeuse, la suite (lancer son premier projet, premier changement 
 
 ## Réseau du bureau
 
-<a class="pill pill-scope pill-scope-infra" href="../architecture/#carte-des-echelles">Échelle · Infrastructure</a> <span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span>
+<a class="pill pill-scope pill-scope-infra" href="../architecture/#carte-des-echelles">Échelle · Infrastructure</a>
 
-Le réseau du bureau compte moins qu'avant, puisque l'accès dépend désormais de l'identité et de l'appareil ; il reste trois sujets.
+Le réseau du bureau compte moins qu'avant, puisque l'accès aux applications dépend désormais de l'identité et de l'appareil. Mais quand ada arrive le matin et que « rien ne marche », la cause est encore très souvent réseau : un nom qui ne se traduit plus en adresse, un Wi-Fi saturé, un certificat refusé. Cette section donne les notions que j'utilise pour diagnostiquer ces cas, puis pour décider comment le réseau est découpé et comment les salariés atteignent les applications internes.
 
-| Sujet | Ce que c'est | Exemple |
+| Sujet | La question qu'il pose | Exemple |
 |---|---|---|
-| <span class="term" data-term="ieee-8021x">802.1X</span> | l'appareil s'authentifie au Wi-Fi ou au port réseau avec un certificat poussé par le MDM, pas avec un mot de passe partagé (norme IEEE 802.1X, révision 2020) | un portable géré se connecte seul ; un appareil inconnu n'entre pas |
-| Wi-Fi invité | un réseau séparé, sans accès au réseau interne, qui sort seulement vers internet | les visiteurs et les appareils personnels |
-| ZTNA ou VPN | comment un salarié atteint une application interne depuis l'extérieur | voir ci-dessous |
+| DNS | quelle adresse correspond à ce nom ? | `wiki.acme.example` ne répond plus |
+| DHCP | quelle adresse mon portable reçoit-il en arrivant ? | le portable de grace a une adresse en `169.254.x.x` |
+| Wi-Fi et <span class="term" data-term="ieee-8021x">802.1X</span> | mon appareil capte-t-il bien, et a-t-il le droit d'entrer ? | la salle du fond décroche pendant les visios |
+| VPN, ZTNA, proxy | par où passe mon trafic, et qui le contrôle ? | l'intranet RH depuis la maison |
+| certificats TLS | ce site est-il bien celui qu'il prétend être ? | l'outil des développeurs refuse un certificat |
+| split DNS | pourquoi la même adresse marche dehors et pas au bureau ? | la page de statut joignable en 4G, pas sur le Wi-Fi |
+| segmentation | qui peut parler à qui sur le réseau ? | l'écran de la salle de réunion ne voit pas les portables |
 
-Le <span class="term" data-term="vpn">VPN</span> classique met l'ordinateur « dans » le réseau de l'entreprise : une fois connecté, il voit souvent bien plus que l'application dont il a besoin. Le <span class="term" data-term="ztna">ZTNA</span> (*Zero Trust Network Access*) publie chaque application séparément derrière un point d'accès qui vérifie la personne et l'appareil à chaque requête, dans l'esprit de [BeyondCorp](#confiance-de-lappareil-et-acces-conditionnel). Exemples d'offres : Cloudflare Access avec le client WARP installé sur les postes, Zscaler Private Access, Tailscale (liste à vérifier).
+### DNS : comment je diagnostique une panne
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en décembre 2026 ; protocole stable depuis 1987">Valable · 12/2026</span>
+
+Le <span class="term" data-term="dns">DNS</span> (*Domain Name System*, décrit dans les RFC 1034 et 1035, publiées en novembre 1987) est l'annuaire qui traduit un nom, comme `wiki.acme.example`, en adresse IP, comme `10.20.4.15`. Mon portable ne connaît pas cet annuaire en entier : il pose la question à un <span class="term" data-term="dns-resolver">résolveur DNS</span>, un serveur qui va chercher la réponse pour lui et la garde un moment en mémoire. Ce moment est le <span class="term" data-term="ttl">TTL</span> de l'<span class="term" data-term="dns-record">enregistrement DNS</span>.
+
+!!! noob "As noob"
+    Le DNS, c'est le service de renseignements téléphoniques : je donne un nom, on me rend un numéro. Si le service se trompe ou ne répond plus, mon téléphone marche très bien, mais je ne peux appeler personne par son nom. **Quand « internet ne marche plus » mais qu'une adresse IP répond, c'est presque toujours le DNS.**
+
+```mermaid
+sequenceDiagram
+    participant P as Portable d'ada
+    participant R as Résolveur DNS du bureau
+    participant A as Serveur qui fait autorité pour acme.example
+    P->>R: quelle adresse pour wiki.acme.example ?
+    alt réponse déjà en mémoire (TTL pas écoulé)
+        R-->>P: 10.20.4.15
+    else réponse inconnue
+        R->>A: quelle adresse pour wiki.acme.example ?
+        A-->>R: 10.20.4.15, valable 300 s
+        R-->>P: 10.20.4.15
+    end
+```
+
+**Quand** je pense au DNS : un site ne s'ouvre pas, mais un autre oui ; le message dit « adresse introuvable » ; le problème touche un seul nom, ou un seul lieu (le bureau, pas la maison). **Pourquoi** je le vérifie en premier : c'est rapide (une commande) et ça coupe le problème en deux, nom ou réseau. **Comment** : je pose la même question à deux résolveurs différents, celui du bureau et un résolveur public, et je compare.
+
+``` { .text .ex-ref title="Référence · dig, réponse normale (extrait)" }
+$ dig wiki.acme.example
+
+;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 41872
+;; QUESTION SECTION:
+;wiki.acme.example.          IN      A
+
+;; ANSWER SECTION:
+wiki.acme.example.   300     IN      A       10.20.4.15
+
+;; Query time: 3 msec
+;; SERVER: 10.20.0.53#53(10.20.0.53) (UDP)
+```
+
+Je lis trois lignes : `status` (NOERROR veut dire que le nom existe), la section ANSWER (l'adresse, et 300 secondes de TTL) et `SERVER` (quel résolveur m'a répondu : ici celui du bureau). Le même nom, demandé au bureau puis à un résolveur public :
+
+``` { .text .ex-ref title="Référence · dig, le nom n'existe pas pour ce résolveur (extrait)" }
+$ dig @1.1.1.1 wiki.acme.example
+
+;; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 5120
+;; AUTHORITY SECTION:
+acme.example.        900     IN      SOA     ns1.acme.example. hostmaster.acme.example. 2026120101 7200 3600 1209600 900
+
+;; SERVER: 1.1.1.1#53(1.1.1.1) (UDP)
+```
+
+`NXDOMAIN` : le nom n'existe pas pour ce résolveur. Ici c'est normal, le wiki est interne. Sur un poste Windows sans `dig`, `nslookup` donne la même information :
+
+``` { .text .ex-ref title="Référence · nslookup sous Windows (extrait)" }
+C:\> nslookup wiki.acme.example
+Server:  dns1.acme.example
+Address:  10.20.0.53
+
+Name:    wiki.acme.example
+Address:  10.20.4.15
+```
+
+| Ce que je vois | Ce que ça veut dire | Ce que je fais |
+|---|---|---|
+| `NOERROR` avec la bonne adresse, mais le site ne répond pas | le DNS va bien, le problème est plus loin (pare-feu, application, certificat) | je teste l'adresse IP directement, puis le port |
+| `NXDOMAIN` au bureau, `NOERROR` en 4G | le DNS du bureau ne connaît pas ce nom | voir [Split DNS](#split-dns-joignable-depuis-internet-pas-depuis-le-bureau) |
+| `SERVFAIL` ou délai dépassé | le résolveur ne sait pas répondre ou ne répond plus | je teste un autre résolveur, je regarde si tout le bureau est touché |
+| ancienne adresse après un changement | la réponse est encore en mémoire, le TTL n'est pas écoulé | j'attends le TTL, ou je vide le cache du résolveur et du poste |
+
+**Risques.** Changer une adresse avec un TTL d'un jour laisse la moitié des postes sur l'ancienne pendant 24 h : avant une migration, je baisse le TTL quelques jours avant, par exemple à 300 secondes [chiffre d'exemple]. Un seul résolveur au bureau est un <span class="term" data-term="spof">point unique de défaillance</span> : s'il tombe, plus rien ne s'ouvre, même si internet marche ; j'en prévois deux.
+
+:material-book-open-variant: Doc de référence : [RFC 1034, Domain Names: Concepts and Facilities](https://www.rfc-editor.org/rfc/rfc1034) (novembre 1987) ; [BIND 9, pages de manuel (dont dig)](https://bind9.readthedocs.io/en/latest/manpages.html) (consultée en décembre 2026) ; [Microsoft Learn, nslookup](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/nslookup) (consultée en décembre 2026)
+{ .doc-ref }
+
+### DNS ou DHCP : qui fait quoi
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en décembre 2026">Valable · 12/2026</span>
+
+On les confond parce qu'ils travaillent ensemble au moment où le portable arrive sur le réseau. Le <span class="term" data-term="dhcp">DHCP</span> (*Dynamic Host Configuration Protocol*, RFC 2131, publiée en mars 1997) **donne** au portable sa configuration réseau : son adresse IP, la passerelle par laquelle sortir, et l'adresse des résolveurs DNS à utiliser. Le DNS **répond** ensuite aux questions « quelle adresse pour ce nom ? ». Le DHCP prête l'adresse pour une durée limitée, le <span class="term" data-term="dhcp-lease">bail DHCP</span>.
+
+| | DHCP | DNS |
+|---|---|---|
+| question | « je viens d'arriver, quelle est ma configuration ? » | « quelle adresse pour ce nom ? » |
+| quand | à la connexion au réseau, puis au renouvellement du bail | à chaque nom ouvert (sauf réponse en mémoire) |
+| ce qui casse | plus d'adresse : le poste prend une adresse `169.254.x.x` et ne sort plus | plus de nom : les adresses IP marchent, les noms non |
+| exemple | le serveur DHCP n'a plus d'adresse libre, les 20 derniers arrivés n'ont pas de réseau | le résolveur est en panne, tous les sites semblent hors ligne |
+
+``` { .text .ex-illus title="Illustration · le matin où les adresses manquent" }
+8 h 40   le Wi-Fi invité et le Wi-Fi salarié partagent la même plage de 254 adresses
+9 h 10   un séminaire amène 60 visiteurs : téléphones, portables, montres
+9 h 25   la plage est pleine ; le portable de grace arrive et ne reçoit rien
+         il se donne lui-même 169.254.23.7 : connecté au Wi-Fi, mais sans internet
+9 h 30   ticket « Wi-Fi connecté mais pas d'internet »
+cause    une plage trop petite, et invités et salariés sur le même réseau
+solution un réseau et une plage par population, un bail plus court sur le Wi-Fi invité
+```
+
+**Quand** je pense au DHCP : le poste est « connecté » mais n'a pas d'internet, ou a une adresse en `169.254`. **Quand** je pense au DNS : le poste a une adresse normale, mais les noms ne marchent pas. **Pourquoi** cette distinction compte : elle dit qui appeler et quoi regarder, la plage d'adresses ou le résolveur. **Comment** je vérifie : l'adresse du poste d'abord (`ipconfig` sous Windows, réglages réseau sous macOS), puis une requête `dig`.
+
+**Risques.** Une plage d'adresses partagée par les invités et les salariés se vide les jours d'affluence : je sépare les populations ([Segmenter](#segmenter-salaries-invites-et-objets-connectes)). Un bail très long sur un Wi-Fi invité garde des adresses pour des visiteurs partis depuis des jours ; un bail très court sur le réseau salarié multiplie les renouvellements. Un DHCP mal réglé qui distribue un mauvais résolveur casse le DNS de tout le bureau en une matinée.
+
+:material-book-open-variant: Doc de référence : [RFC 2131, Dynamic Host Configuration Protocol](https://www.rfc-editor.org/rfc/rfc2131) (mars 1997) ; [Microsoft Learn, DHCP](https://learn.microsoft.com/en-us/windows-server/networking/technologies/dhcp/dhcp-top) (consultée en décembre 2026)
+{ .doc-ref }
+
+### Wi-Fi du bureau : couverture, canaux et 802.1X
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en décembre 2026 ; les normes Wi-Fi évoluent, réglages à vérifier selon le matériel">Valable · 12/2026</span>
+
+« Le Wi-Fi est lent » cache trois problèmes différents, que je sépare toujours. La **couverture** : le signal arrive-t-il assez fort là où les gens s'assoient ? Les **canaux** : les <span class="term" data-term="access-point">bornes Wi-Fi</span> voisines se gênent-elles en émettant sur le même <span class="term" data-term="wifi-channel">canal Wi-Fi</span> ? L'**authentification** : l'appareil a-t-il le droit d'entrer, et par quelle méthode ?
+
+| Symptôme | Cause probable | Ce que je vérifie |
+|---|---|---|
+| ça décroche seulement dans la salle du fond | couverture : un mur porteur, une borne trop loin | la force du signal mesurée à cet endroit |
+| ça rame partout à 10 h, pas à 8 h | saturation : trop d'appareils par borne, canaux qui se chevauchent | le nombre de clients par borne, les canaux utilisés |
+| un seul portable n'entre plus | authentification : certificat expiré, profil manquant | les journaux du serveur d'authentification |
+| tout le monde perd le Wi-Fi d'un coup | un changement : profil MDM, certificat du serveur, mise à jour des bornes | ce qui a changé hier |
+
+Sur la bande 2,4 GHz, seuls trois canaux ne se chevauchent pas (1, 6 et 11) : deux bornes voisines sur les canaux 1 et 2 se gênent. La bande 5 GHz offre beaucoup plus de canaux mais porte moins loin ; la bande 6 GHz (Wi-Fi 6E et suivants) encore plus de canaux, avec une portée encore plus courte. En entreprise, je laisse le contrôleur des bornes choisir les canaux automatiquement et je vérifie le résultat.
+
+``` { .text .ex-ref title="Référence · netsh wlan show interfaces sous Windows (extrait, valeurs inventées)" }
+C:\> netsh wlan show interfaces
+
+    Name                   : Wi-Fi
+    State                  : connected
+    SSID                   : acme-corp
+    Radio type             : 802.11ax
+    Authentication         : WPA2-Enterprise
+    Channel                : 6
+    Receive rate (Mbps)    : 72
+    Signal                 : 38%
+```
+
+Ici, trois indices : un signal faible (38 %), la bande 2,4 GHz (canal 6) alors que la borne propose aussi le 5 GHz, et un débit bas. Je regarde d'abord la couverture à cet endroit.
+
+L'authentification 802.1X (norme IEEE 802.1X, révision 2020) remplace le mot de passe Wi-Fi partagé : chaque appareil géré présente un certificat poussé par le MDM, et un serveur <span class="term" data-term="radius">RADIUS</span> (RFC 2865, juin 2000) dit oui ou non. Quand grace part, son portable rendu perd son certificat ; il n'y a pas de mot de passe à changer pour tout le bureau.
+
+**Quand** j'investis dans le Wi-Fi : plus de visios que de postes filaires, des plaintes concentrées sur des salles ou des heures. **Pourquoi** 802.1X : un mot de passe partagé ne se retire à personne en particulier. **Comment** : une mesure de couverture (une carte du signal relevée pièce par pièce) avant d'acheter des bornes, les canaux en automatique, 802.1X avec certificats pour les appareils gérés, un réseau invité séparé pour le reste.
+
+**Risques.** Ajouter des bornes sans mesurer aggrave souvent le problème : elles se gênent entre elles sur les mêmes canaux. Le certificat du serveur RADIUS expire un jour, et ce jour-là plus aucun appareil n'entre : son échéance va dans le [calendrier des renouvellements](#calendrier-des-renouvellements). Un profil Wi-Fi faux poussé à tout le parc coupe le réseau de tout le monde, et la correction ne leur parvient plus faute de réseau : je teste sur un anneau pilote ([Déploiement par anneaux](#deploiement-par-anneaux)).
+
+:material-book-open-variant: Doc de référence : [Apple, « Recommended settings for Wi-Fi routers and access points »](https://support.apple.com/en-us/102766) (consultée en décembre 2026) ; [Microsoft Learn, « Network access » (802.1X et EAP)](https://learn.microsoft.com/en-us/windows-server/networking/technologies/extensible-authentication-protocol/network-access) (consultée en novembre 2026) ; [RFC 2865, RADIUS](https://www.rfc-editor.org/rfc/rfc2865) (juin 2000)
+{ .doc-ref }
+
+### VPN, ZTNA ou proxy
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en décembre 2026 ; offres du marché à vérifier">Valable · 12/2026</span>
+
+Les trois font passer le trafic par un point de contrôle, mais ne répondent pas au même besoin. Le <span class="term" data-term="vpn">VPN</span> classique met l'ordinateur « dans » le réseau de l'entreprise : une fois connecté, il voit souvent bien plus que l'application dont il a besoin. Le <span class="term" data-term="ztna">ZTNA</span> (*Zero Trust Network Access*) publie chaque application séparément derrière un point d'accès qui vérifie la personne et l'appareil à chaque requête, dans l'esprit de [BeyondCorp](#confiance-de-lappareil-et-acces-conditionnel). Le <span class="term" data-term="forward-proxy">proxy sortant</span> contrôle l'autre sens : les sites d'internet que les salariés ouvrent (filtrage, journalisation, parfois inspection du contenu). Ne pas le confondre avec le [reverse proxy](outils.md#reverse-proxies-nginx-caddy-traefik-envoy), placé devant une application pour recevoir les visiteurs.
+
+| Je veux... | Le bon outil | Exemple |
+|---|---|---|
+| que grace, en télétravail, ouvre l'intranet RH et seulement lui, depuis son portable géré | ZTNA | un portier devant l'intranet RH, qui vérifie sa passkey et l'état de son Mac |
+| qu'un vieux logiciel de comptabilité qui parle à un serveur par un protocole maison marche hors du bureau | VPN, limité à ce serveur | un tunnel qui n'ouvre que l'adresse et le port de ce serveur |
+| bloquer les sites de logiciels piratés et garder une trace des téléchargements | proxy sortant | une règle de filtrage par catégorie de sites, sur tous les postes, même à la maison |
 
 *Cloudflare WARP : concurrent de Zscaler Client Connector, Tailscale ; complémentaire de Okta, CrowdStrike Falcon*
 { .tool-rel }
+
+Exemples d'offres : Cloudflare Access avec le client WARP installé sur les postes, Zscaler Private Access, Tailscale (liste à vérifier). Plusieurs éditeurs vendent ZTNA et proxy sortant dans une même offre, souvent appelée SASE ; le nom compte moins que le besoin couvert.
 
 ```mermaid
 flowchart LR
@@ -1465,22 +1621,579 @@ flowchart LR
         A2["Portable"] --> P["Point d'accès<br/>identité et appareil"]
         P -- "autorisé" --> Y1["Wiki seulement"]
     end
+    subgraph PX["Proxy sortant"]
+        A3["Portable"] --> F["Proxy<br/>filtrage et journal"]
+        F --> W["Sites d'internet"]
+    end
 ```
 
-**Risques.** Un mot de passe Wi-Fi partagé circule encore deux ans après le départ des personnes qui le connaissaient : 802.1X avec certificats règle le problème. Une migration VPN vers ZTNA oublie toujours une application ancienne qui ne marche qu'en réseau interne : j'inventorie les flux avant de couper le VPN.
+**Quand** : ZTNA par défaut pour les applications internes ; VPN réduit à ce qui ne peut pas passer derrière un ZTNA ; proxy sortant quand une obligation (sécurité, conformité) demande de filtrer ou de tracer la navigation. **Pourquoi** : le VPN donne trop de droits d'un coup, le ZTNA réduit chaque accès au strict besoin, le proxy protège contre ce qui vient d'internet. **Comment** : j'inventorie les flux (qui atteint quoi, par quel port), je passe les applications au ZTNA une par une, et je coupe le VPN quand la dernière application l'a quitté.
 
-:material-book-open-variant: Doc de référence : [NIST SP 800-207, Zero Trust Architecture](https://csrc.nist.gov/pubs/sp/800/207/final) (2020) ; [Microsoft Learn, « Network access » (802.1X et EAP)](https://learn.microsoft.com/en-us/windows-server/networking/technologies/extensible-authentication-protocol/network-access) (consultée en novembre 2026)
+**Risques.** Une migration VPN vers ZTNA oublie toujours une application ancienne qui ne marche qu'en réseau interne : j'inventorie les flux avant de couper le VPN. Un proxy sortant qui déchiffre le trafic casse des applications (voir [Certificats TLS](#certificats-tls-et-chaine-de-confiance)) et voit des données personnelles : je limite ce qu'il déchiffre et je l'annonce aux salariés. Un client ZTNA ou proxy en panne sur les postes coupe tout le monde : il fait partie des pannes à préparer ([Continuité d'activité](#continuite-dactivite)).
+
+:material-book-open-variant: Doc de référence : [NIST SP 800-207, Zero Trust Architecture](https://csrc.nist.gov/pubs/sp/800/207/final) (août 2020) ; [NIST SP 800-215, « Guide to a Secure Enterprise Network Landscape »](https://csrc.nist.gov/pubs/sp/800/215/final) (novembre 2022)
+{ .doc-ref }
+
+### Certificats TLS et chaîne de confiance
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en décembre 2026 ; durée de vie maximale des certificats publics en baisse, à vérifier">Valable · 12/2026</span>
+
+Quand ada ouvre `https://wiki.acme.example`, son navigateur veut deux garanties : personne ne lit l'échange, et le serveur est bien le wiki d'acme, pas un imposteur. <span class="term" data-term="tls">TLS</span> (version 1.3, RFC 8446, août 2018) apporte les deux. La deuxième garantie repose sur un <span class="term" data-term="x509-certificate">certificat</span> : une carte d'identité du serveur, signée par une <span class="term" data-term="certificate-authority">autorité de certification</span>. Le navigateur ne connaît pas cette autorité directement : il remonte la <span class="term" data-term="chain-of-trust">chaîne de confiance</span>, du certificat du serveur à un certificat intermédiaire, puis à un certificat racine qu'il a déjà dans son magasin de confiance (fourni par le système ou par le navigateur lui-même).
+
+!!! noob "As noob"
+    C'est la recommandation par relations : je ne connais pas le serveur, mais il me montre une lettre signée par quelqu'un, qui lui-même a une lettre signée par une personne que je connais et en qui j'ai confiance. Si un maillon manque, ou si la personne du bout n'est pas dans mon carnet, je refuse. **Un certificat est accepté seulement si la chaîne remonte jusqu'à une racine que mon appareil connaît déjà.**
+
+``` { .text .ex-ref title="Référence · openssl s_client, la chaîne présentée par le serveur (extrait, noms inventés)" }
+$ openssl s_client -connect wiki.acme.example:443 -servername wiki.acme.example
+
+Certificate chain
+ 0 s:CN = wiki.acme.example
+   i:C = US, O = Example Trust, CN = Example Intermediate R2
+ 1 s:C = US, O = Example Trust, CN = Example Intermediate R2
+   i:C = US, O = Example Trust, CN = Example Root X1
+---
+Verify return code: 0 (ok)
+```
+
+La ligne `s:` est le titulaire, la ligne `i:` celui qui a signé. Je vérifie que chaque `i:` correspond au `s:` du maillon suivant, et que `Verify return code` vaut 0. Les erreurs classiques : certificat expiré, nom différent de l'adresse demandée, intermédiaire oublié par le serveur, racine inconnue du poste.
+
+**L'inspection TLS, cause fréquente de pannes.** Un proxy sortant qui veut lire le trafic chiffré pratique l'<span class="term" data-term="tls-inspection">inspection TLS</span> : il se place au milieu, déchiffre, puis rechiffre avec un certificat qu'il fabrique à la volée, signé par une racine de l'entreprise. Le MDM installe cette racine dans le magasin du système, donc le navigateur ne voit rien. Mais beaucoup d'outils de développeurs ne lisent pas le magasin du système : Node.js, Python avec `requests` ou `pip`, Git, Docker ont leur propre liste de racines. Résultat le lundi où l'inspection est activée :
+
+``` { .text .ex-illus title="Illustration · ce que voit une développeuse le jour où l'inspection TLS est activée" }
+$ npm install
+npm ERR! code SELF_SIGNED_CERT_IN_CHAIN
+npm ERR! request to https://registry.npmjs.org/... failed: self-signed certificate in certificate chain
+
+$ pip install requests
+... SSL: CERTIFICATE_VERIFY_FAILED ... unable to get local issuer certificate
+```
+
+Les applications qui vérifient elles-mêmes le certificat attendu (l'épinglage de certificat, fréquent dans les applications mobiles et certains clients de visio ou de sauvegarde) refusent tout simplement de se connecter. L'alerte de la CISA « HTTPS Interception Weakens TLS Security » (mars 2017) rappelle aussi que des produits d'inspection affaiblissent la sécurité qu'ils prétendent renforcer, par exemple en vérifiant mal le certificat du vrai serveur.
+
+**Quand** j'active l'inspection TLS : seulement si une obligation précise le demande, et avec une liste d'exclusions (santé, banque, outils qui épinglent, registres de paquets des développeurs). **Pourquoi** la chaîne de confiance compte au quotidien : la moitié des « ça marche dans le navigateur mais pas dans mon outil » viennent d'une racine absente du magasin de cet outil. **Comment** : je lis la chaîne avec `openssl s_client`, je compare le magasin du système et celui de l'outil, et je pousse la racine de l'entreprise aux bons endroits (variables `NODE_EXTRA_CA_CERTS` pour Node.js, `REQUESTS_CA_BUNDLE` pour Python `requests`) par le MDM.
+
+**Risques.** Un certificat qui expire coupe un service d'un coup, à heure fixe : je surveille les échéances et j'automatise le renouvellement quand je peux (protocole ACME). La durée de vie maximale des certificats publics diminue par étapes dans les années à venir (décision du CA/Browser Forum, à vérifier) : un renouvellement manuel une fois par an ne suffira plus. Installer la racine d'inspection sans prévenir les salariés pose un problème de confiance et de RGPD : je l'annonce et je documente ce qui est déchiffré.
+
+:material-book-open-variant: Doc de référence : [RFC 8446, TLS 1.3](https://www.rfc-editor.org/rfc/rfc8446) (août 2018) ; [RFC 5280, certificats X.509 sur internet](https://www.rfc-editor.org/rfc/rfc5280) (mai 2008) ; [CISA, « HTTPS Interception Weakens TLS Security »](https://www.cisa.gov/news-events/alerts/2017/03/16/https-interception-weakens-tls-security) (mars 2017)
+{ .doc-ref }
+
+### Split DNS : joignable depuis internet, pas depuis le bureau
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en décembre 2026">Valable · 12/2026</span>
+
+Le cas classique : grace ouvre `status.acme.example` sur son téléphone en 4G, ça marche ; sur son portable au bureau, « adresse introuvable ». Le service n'est pas en panne : le bureau et internet ne reçoivent pas la même réponse DNS. C'est le <span class="term" data-term="split-dns">split DNS</span> (on dit aussi *split-horizon*, défini dans la RFC 9499, publiée en mars 2024) : le DNS interne d'acme répond pour `acme.example` avec les adresses internes, et le DNS public avec les adresses publiques. Si un nom n'existe que dans la version publique, le DNS interne répond qu'il n'existe pas.
+
+```mermaid
+flowchart LR
+    T["Téléphone de grace<br/>en 4G"] --> PUB["DNS public<br/>acme.example"]
+    PUB -- "status.acme.example = 203.0.113.10" --> OK["la page s'ouvre"]
+    L["Portable de grace<br/>au bureau"] --> INT["DNS interne<br/>acme.example (copie interne)"]
+    INT -- "status.acme.example inconnu : NXDOMAIN" --> KO["adresse introuvable"]
+```
+
+!!! noob "As noob"
+    C'est l'annuaire interne de l'entreprise et les Pages Jaunes : à l'accueil, on me donne le numéro de poste interne ; dehors, le standard public. Si un nouveau service n'a été ajouté qu'aux Pages Jaunes, l'accueil répond « inconnu ». **Quand une adresse marche dehors et pas au bureau, je compare d'abord les deux annuaires.**
+
+Les causes, de la plus fréquente à la plus rare :
+
+| Cause | Comment je la reconnais | Correction |
+|---|---|---|
+| le nom n'existe que dans le DNS public, et le DNS interne fait autorité pour toute la zone `acme.example` | `NXDOMAIN` au bureau, `NOERROR` avec `dig @1.1.1.1` | ajouter le nom dans la zone interne, ou ne garder en interne que les sous-zones vraiment internes (`corp.acme.example`) |
+| le DNS interne donne une ancienne adresse privée | `NOERROR` mais adresse différente entre les deux résolveurs | corriger l'enregistrement interne |
+| l'application est hébergée au bureau, et le routeur ne renvoie pas vers l'intérieur une adresse publique demandée depuis l'intérieur (<span class="term" data-term="hairpin-nat">hairpin NAT</span> absent) | le nom donne la bonne adresse publique, mais la connexion n'aboutit pas, seulement depuis le bureau | une réponse interne qui donne l'adresse privée, ou activer le hairpin sur le routeur |
+| le proxy ou le pare-feu du bureau bloque la catégorie du site, ou l'inspection TLS casse la connexion | DNS correct, erreur de certificat ou page de blocage | exception dans le proxy |
+
+La version à éviter, puis la version recommandée, pour la zone interne :
+
+``` { .text .ex-bad title="À éviter" }
+; À éviter : le DNS interne fait autorité pour toute la zone publique
+; chaque nouveau nom public doit être recopié ici à la main, sinon NXDOMAIN au bureau
+acme.example.           SOA   dns1.acme.example. ...
+wiki.acme.example.      A     10.20.4.15
+; status.acme.example manque : il existe seulement dans le DNS public
+```
+
+Ce qui se passe : le jour où le marketing publie `status.acme.example` chez un hébergeur, tout internet le voit, sauf le bureau.
+
+``` { .text .ex-good title="Recommandé" }
+; Bien : le DNS interne fait autorité seulement pour une sous-zone vraiment interne
+; tous les autres noms d'acme.example sont résolus par le DNS public
+corp.acme.example.        SOA   dns1.corp.acme.example. ...
+wiki.corp.acme.example.   A     10.20.4.15
+```
+
+**Quand** le split DNS est utile : une même adresse doit mener à l'adresse interne au bureau et à l'adresse publique ailleurs. **Pourquoi** il piège : deux annuaires à tenir à jour, et rien ne signale l'oubli dans l'un d'eux. **Comment** je diagnostique : `dig` sur le résolveur du bureau puis sur un résolveur public, je compare statut et adresse, puis je teste la connexion à l'adresse obtenue.
+
+**Risques.** Deux annuaires tenus à la main divergent tôt ou tard : je réduis la partie interne au strict nécessaire et je mets les deux zones dans Git, avec revue ([La configuration dans Git](#la-configuration-dans-git)). Avec un ZTNA ou un VPN, le poste peut utiliser le DNS interne même à la maison, et le même problème apparaît alors en télétravail.
+
+:material-book-open-variant: Doc de référence : [RFC 9499, DNS Terminology (définition de « split DNS »)](https://www.rfc-editor.org/rfc/rfc9499) (mars 2024) ; [RFC 4787, NAT Behavioral Requirements (hairpinning)](https://www.rfc-editor.org/rfc/rfc4787) (janvier 2007)
+{ .doc-ref }
+
+### Segmenter : salariés, invités et objets connectés
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en décembre 2026">Valable · 12/2026</span>
+
+Au bureau d'acme se branchent les portables des salariés, les téléphones des visiteurs, et des <span class="term" data-term="iot-device">objets connectés</span> : imprimantes, écrans des salles de réunion, lecteurs de badges, caméras. Ces objets sont rarement mis à jour. Si une caméra vulnérable est sur le même réseau que les portables, un attaquant qui la prend peut atteindre tous les postes. La <span class="term" data-term="network-segmentation">segmentation réseau</span> sépare ces populations, et un <span class="term" data-term="vlan">VLAN</span> (réseau local virtuel, norme IEEE 802.1Q) est le moyen courant : plusieurs réseaux séparés qui partagent les mêmes câbles et les mêmes bornes, chacun avec sa plage d'adresses et ses règles.
+
+| Segment | Qui s'y connecte | Ce qu'il peut atteindre |
+|---|---|---|
+| salariés | portables gérés, par 802.1X | internet et les applications internes autorisées |
+| invités | visiteurs, appareils personnels, avec une page d'accueil | internet seulement, isolés les uns des autres |
+| objets connectés | imprimantes, écrans, badges, caméras | seulement les serveurs dont ils ont besoin (impression, gestion des badges) |
+| administration | interfaces de gestion des bornes et des commutateurs | joignable seulement depuis les postes de l'équipe IT |
+
+Les règles entre segments sont écrites dans le pare-feu. La version à éviter, puis la version recommandée :
+
+``` { .yaml .ex-bad title="À éviter" }
+# À éviter : les segments existent, mais tout le monde parle à tout le monde
+rules:
+  - from: any
+    to: any
+    action: allow
+```
+
+Ce qui se passe : une caméra compromise atteint les portables, et le portable d'un visiteur voit l'imprimante des RH.
+
+``` { .yaml .ex-good title="Recommandé" }
+# Bien : chaque segment ne voit que ce dont il a besoin, le reste est refusé
+rules:
+  - from: employees
+    to: printers
+    ports: [631]          # impression IPP
+    action: allow
+  - from: iot
+    to: badge-server
+    ports: [443]
+    action: allow
+  - from: guests
+    to: internet
+    action: allow
+  - from: any
+    to: any
+    action: deny
+```
+
+**Quand** : dès qu'un objet connecté ou un visiteur entre au bureau, donc presque toujours. **Pourquoi** : limiter ce qu'un appareil compromis atteint, et éviter qu'un visiteur épuise les adresses des salariés. **Comment** : je liste les populations, je crée un segment par population, j'écris les règles en partant de « tout refusé », puis j'ajoute les flux réellement nécessaires, relevés pendant une semaine d'observation.
+
+**Risques.** Un écran de salle de réunion qui doit recevoir le partage d'écran des portables a besoin d'un flux de diffusion entre segments : sans ce flux, plus personne ne projette, et l'équipe ouvre tout pour « réparer ». Je liste ces flux avant de couper. Trop de segments rendent les règles illisibles : quatre ou cinq suffisent dans un bureau de 300 personnes [chiffre d'exemple].
+
+:material-book-open-variant: Doc de référence : [NIST SP 800-215, « Guide to a Secure Enterprise Network Landscape »](https://csrc.nist.gov/pubs/sp/800/215/final) (novembre 2022) ; norme IEEE 802.1Q (révision 2022, site de l'IEEE qui bloque les vérifications automatiques, à vérifier dans un navigateur)
 { .doc-ref }
 
 !!! maturity "Mesurer la maturité"
     | Niveau | Ce que j'observe dans l'équipe |
     |---|---|
-    | N1 | le Wi-Fi invité est séparé du réseau interne |
-    | N2 | les appareils gérés se connectent par 802.1X avec un certificat poussé par le MDM ; plus de mot de passe Wi-Fi partagé |
-    | N3 | les applications internes sont publiées par ZTNA et un appareil non conforme est refusé sans geste humain |
-    | N4 | l'équipe suit le nombre d'applications encore accessibles seulement par VPN et les incidents réseau, et retire le VPN application par application |
+    | N1 | le Wi-Fi invité est séparé du réseau interne, et quelqu'un sait lire une réponse `dig` |
+    | N2 | les appareils gérés se connectent par 802.1X avec un certificat poussé par le MDM ; salariés, invités et objets connectés sont dans des segments séparés ; les zones DNS sont dans Git |
+    | N3 | les applications internes sont publiées par ZTNA, un appareil non conforme est refusé sans geste humain, et les certificats se renouvellent seuls |
+    | N4 | l'équipe suit le nombre d'applications encore accessibles seulement par VPN, les tickets réseau par cause (DNS, Wi-Fi, certificat) et les échéances de certificats, et traite d'abord la cause la plus fréquente |
 
-    **Je mesure** : le nombre d'applications internes encore joignables uniquement par VPN (inventaire) et la part des connexions Wi-Fi internes faites par certificat (lue dans le serveur d'authentification réseau).
+    **Je mesure** : le nombre de tickets réseau par cause et par mois (outil de tickets, catégorie « réseau » détaillée) et le nombre de jours avant l'expiration du prochain certificat critique (surveillance des certificats, alerte à 30 jours).
+
+## Parc matériel et cycle de vie
+
+<a class="pill pill-scope pill-scope-enterprise" href="../architecture/#carte-des-echelles">Échelle · Entreprise</a>
+
+Chez acme.example, 300 salariés ont chacun un portable, souvent un écran et un casque, parfois un téléphone. Chaque appareil a une vie : acheté, stocké, attribué, réparé, réattribué, puis effacé et sorti du parc. Si je perds la trace d'un seul de ces moments, je paie un portable qui dort dans un tiroir, je réattribue un portable encore lié à l'ancien utilisateur, ou je ne sais pas prouver qu'un portable volé était chiffré. Cette section suit cette vie dans l'ordre. L'inscription automatique au MDM est décrite dans [Enrôlement zero-touch](#enrolement-zero-touch).
+
+```mermaid
+stateDiagram-v2
+    state "Attribué" as Attribue
+    state "Réparation" as Reparation
+    state "Effacé" as Efface
+    [*] --> Commande
+    Commande --> Stock: reçu, étiqueté, inventorié
+    Stock --> Attribue: remis à ada
+    Attribue --> Reparation: panne
+    Reparation --> Attribue: réparé
+    Attribue --> Retour: départ ou renouvellement
+    Retour --> Efface: effacement sécurisé
+    Efface --> Stock: réattribuable
+    Efface --> Sortie: trop ancien ou en panne
+    Attribue --> Perdu: perte ou vol
+    Perdu --> Sortie: verrouillé, effacé, déclaré
+    Sortie --> [*]
+```
+
+### Stock, inventaire et attribution
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en décembre 2026">Valable · 12/2026</span>
+
+L'<span class="term" data-term="asset-inventory">inventaire du parc</span> est la liste de tous les appareils de l'entreprise, avec pour chacun : numéro de série, modèle, date d'achat, fin de garantie, état (en stock, attribué, en réparation, sorti) et, s'il est attribué, à qui. Le MDM connaît l'état technique des appareils inscrits, mais pas ceux qui dorment dans un carton, ni les écrans, ni la date de fin de garantie : l'inventaire du parc est donc un outil à part, relié au MDM et au SIRH. Une <span class="term" data-term="asset-tag">étiquette d'inventaire</span> collée sur chaque appareil fait le lien entre l'objet et sa ligne.
+
+*Snipe-IT : complémentaire de Jamf, Microsoft Intune, Kandji*
+{ .tool-rel }
+
+Exemples d'outils : Snipe-IT (open source), ou le module de gestion de parc de l'outil de tickets (à vérifier selon l'outil). La règle que je fixe : **une ligne d'inventaire change d'état à chaque geste**, et chaque attribution est rattachée à une personne du SIRH, pas à un nom tapé à la main.
+
+``` { .text .ex-illus title="Illustration · une ligne d'inventaire et son historique" }
+étiquette   ACME-0412
+série       C02XK1ABCDEF          modèle   portable 14 pouces, 2025
+achat       2025-03-04            garantie jusqu'au 2028-03-03
+état        attribué              à        ada (SIRH 10234, team-core)
+historique
+  2025-03-10  reçu, étiqueté, inscrit au MDM
+  2025-03-14  attribué à grace
+  2026-11-30  rendu par grace (départ), effacé, remis en stock
+  2026-12-01  attribué à ada
+```
+
+Le **stock tampon** est le petit nombre de portables prêts à partir : un arrivant de dernière minute, un portable tombé en panne la veille d'un déplacement. Je le dimensionne sur les arrivées prévues et le taux de panne, par exemple 5 % du parc [chiffre d'exemple].
+
+**Quand** : dès quelques dizaines d'appareils, ou au premier audit (ISO 27001 demande un inventaire des actifs). **Pourquoi** : sans inventaire, je ne sais ni ce que j'ai, ni ce qui manque après un départ, ni ce qui arrive en fin de garantie. **Comment** : un outil d'inventaire, une étiquette par appareil, un rapprochement mensuel automatique entre inventaire, MDM et SIRH.
+
+**Risques.** Un inventaire tenu dans un tableur sans rapprochement dérive en quelques mois : des portables « attribués » à des personnes parties. Le rapprochement mensuel signale trois cas : appareil dans le MDM mais pas dans l'inventaire, appareil attribué à une personne absente du SIRH, appareil qui ne s'est pas connecté depuis 30 jours [seuil d'exemple]. Un stock tampon trop gros immobilise de l'argent et vieillit sur l'étagère.
+
+:material-book-open-variant: Doc de référence : [Snipe-IT, documentation](https://snipe-it.readme.io/docs) (consultée en décembre 2026) ; [ISO/IEC 27001:2022](https://www.iso.org/standard/27001) (2022, contrôle 5.9 « inventaire des informations et autres actifs associés », numéro à vérifier ; site qui bloque les vérifications automatiques)
+{ .doc-ref }
+
+### Achats et renouvellement
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en décembre 2026">Valable · 12/2026</span>
+
+Les <span class="term" data-term="procurement">achats</span> de matériel suivent un catalogue court : deux ou trois modèles de portable (standard, puissant pour les développeurs, léger pour les commerciaux), un écran, un casque. Un catalogue court veut dire moins de pièces détachées, moins de cas de support et des images de configuration testées. Le <span class="term" data-term="device-refresh-cycle">cycle de renouvellement</span> fixe à quel âge un appareil est remplacé, par exemple 3 ans pour un portable de développeur et 4 ans pour un portable standard [durées d'exemple].
+
+| Situation | Choix | Pourquoi |
+|---|---|---|
+| un portable de développeur a 3 ans et compile deux fois plus lentement que les neufs | renouvellement à l'échéance | le temps perdu coûte plus que le portable |
+| un portable standard a 3 ans, marche bien et reste couvert par la garantie | prolonger d'un an | le renouvellement n'apporte rien à la personne |
+| un modèle n'est plus mis à jour par son système d'exploitation | renouvellement avant la fin des correctifs | un poste sans correctifs de sécurité n'est plus conforme |
+| l'entreprise veut lisser la dépense | location longue durée plutôt qu'achat | coût mensuel fixe, reprise des appareils en fin de contrat |
+
+Je raisonne en <span class="term" data-term="total-cost-ownership">coût total de possession</span> : prix d'achat, plus garantie, plus temps du support, plus valeur de revente ou de reprise. Je commande assez tôt : les délais de livraison varient de quelques jours à plusieurs semaines selon les modèles et la période [à vérifier auprès du revendeur].
+
+**Quand** je revois le catalogue et le cycle : une fois par an, et quand un modèle sort du support du système. **Pourquoi** : un parc homogène coûte moins cher à faire vivre qu'un parc où chaque achat a été fait au cas par cas. **Comment** : un catalogue publié dans le portail de demandes, une commande passée chez un revendeur qui inscrit les numéros de série dans Apple Business Manager ou Windows Autopilot, et une liste des renouvellements du trimestre tirée de l'inventaire.
+
+**Risques.** Acheter « le moins cher » donne des modèles différents à chaque commande et multiplie les cas de support. Un renouvellement fixe sans regarder l'état réel jette des portables encore bons ; un renouvellement repoussé sans fin garde des postes lents et parfois hors correctifs. Un achat passé hors du revendeur habituel n'arrive pas dans Apple Business Manager ou Autopilot, et le portable ne s'inscrit pas seul au MDM.
+
+:material-book-open-variant: Doc de référence : [Apple, « Apple Platform Deployment »](https://support.apple.com/guide/deployment/welcome/web) (consultée en décembre 2026) ; [Microsoft Learn, Windows Autopilot](https://learn.microsoft.com/en-us/autopilot/overview) (consultée en novembre 2026)
+{ .doc-ref }
+
+### Garantie et réparation
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en décembre 2026">Valable · 12/2026</span>
+
+La <span class="term" data-term="hardware-warranty">garantie</span> du constructeur couvre les pannes pendant une durée fixe, et une extension peut ajouter la casse accidentelle ou l'intervention sur place. Ce qui compte pour ada, ce n'est pas la garantie, c'est le temps sans portable. Je vise donc d'abord un **échange immédiat** depuis le stock tampon, puis la réparation du portable en panne, qui revient en stock.
+
+``` { .text .ex-illus title="Illustration · l'écran du portable d'ada se fend un mardi" }
+10 h 00   ada ouvre un ticket « écran fendu » ; sa ligne d'inventaire dit : garantie avec casse jusqu'en 2028
+10 h 30   le support lui remet un portable du stock tampon, déjà inscrit au MDM
+10 h 45   ada se connecte, ses fichiers sont sur le drive : elle reprend le travail
+11 h 00   le portable abîmé passe à l'état « en réparation », sa session est fermée
+J+1       enlèvement par le constructeur ; si le disque doit être changé, il est effacé avant
+J+6       retour réparé, remis en stock
+```
+
+**Quand** je prends une extension de garantie : quand le prix d'une réparation hors garantie (un écran, une carte mère) approche celui de l'extension sur la durée de vie prévue. **Pourquoi** : la garantie coûte moins cher qu'une réparation, et l'échange depuis le stock coûte moins cher qu'une journée perdue. **Comment** : la date de fin de garantie dans l'inventaire, une alerte avant son échéance, un stock tampon, et des données qui vivent dans le drive, pas sur le disque, pour que changer de portable ne fasse rien perdre.
+
+**Risques.** Envoyer un portable en réparation avec ses données expose ces données au réparateur : le disque est chiffré, la session fermée, et si le disque est remplacé, l'ancien est effacé ou gardé ([Effacement sécurisé](#effacement-securise-avant-reattribution)). Un portable réparé revient parfois sans être reconnu par le MDM après un changement de carte mère : je vérifie son inscription avant de le remettre en stock.
+
+:material-book-open-variant: Doc de référence : [Apple, « Apple Platform Deployment »](https://support.apple.com/guide/deployment/welcome/web) (consultée en décembre 2026)
+{ .doc-ref }
+
+### Effacement sécurisé avant réattribution
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en décembre 2026 ; NIST SP 800-88 révisé en septembre 2025">Valable · 12/2026</span>
+
+Quand grace part, son portable va bientôt à ada. Entre les deux, il doit être vidé de tout ce qui appartient à grace : fichiers, sessions, comptes enregistrés. Supprimer les fichiers ne suffit pas, ils restent lisibles avec un outil de récupération. L'<span class="term" data-term="secure-wipe">effacement sécurisé</span> rend les données irrécupérables. Le NIST SP 800-88 (révision 2, septembre 2025) distingue trois niveaux : effacer (*clear*), purger (*purge*, résiste à un laboratoire) et détruire (*destroy*, le support physique).
+
+Sur un portable récent dont le disque est chiffré, l'effacement le plus rapide et le plus sûr est l'**effacement cryptographique** : détruire la clé de chiffrement rend tout le disque illisible en quelques secondes. C'est ce que font « Effacer contenu et réglages » sur un Mac récent et la commande d'effacement du MDM (à vérifier selon le modèle et la version du système).
+
+Avant de réattribuer, je vérifie aussi le <span class="term" data-term="activation-lock">verrouillage d'activation</span> d'Apple : un appareil encore lié au compte Apple personnel de grace refuse de démarrer pour ada. Un appareil supervisé par le MDM permet de lever ce verrou avec un code de contournement gardé par le MDM.
+
+``` { .text .ex-bad title="À éviter" }
+À éviter : réattribuer après un simple nettoyage
+1. supprimer le compte de grace dans les réglages du portable
+2. vider la corbeille
+3. remettre le portable à ada
+```
+
+Ce qui se passe : les fichiers de grace restent récupérables, ses mots de passe enregistrés dans le navigateur aussi, et le verrouillage d'activation peut bloquer le portable au premier redémarrage.
+
+``` { .text .ex-good title="Recommandé" }
+Bien : effacer par le MDM, vérifier, tracer
+1. lever le verrouillage d'activation par le MDM (code de contournement)
+2. envoyer la commande d'effacement du MDM (effacement cryptographique)
+3. vérifier que le portable redémarre sur l'assistant de configuration
+4. inventaire : état « effacé », date, auteur, méthode
+5. le portable se réinscrit seul au MDM pour ada (zero-touch)
+```
+
+Sur iPhone et iPad, Apple propose « Return to Service » : le MDM efface l'appareil et le réinscrit sans geste manuel (iOS 17 et suivants, à vérifier). Sur Windows, Windows Autopilot Reset remet le poste à zéro en gardant son inscription. Pour un appareil qui sort définitivement du parc, j'exige du prestataire de recyclage un certificat d'effacement ou de destruction par numéro de série.
+
+**Quand** : à chaque changement de main, à chaque sortie du parc, et avant d'envoyer un disque en réparation. **Pourquoi** : les données de grace ne doivent pas suivre son portable, et un auditeur demande la preuve de l'effacement. **Comment** : la commande d'effacement du MDM, une vérification, une ligne dans l'inventaire.
+
+**Risques.** Un effacement sans trace ne prouve rien à l'auditeur : chaque effacement laisse une ligne datée. Effacer trop tôt le portable d'un salarié visé par un contentieux détruit des données qu'il fallait garder : je vérifie avec le juridique avant d'effacer un poste soumis à une conservation légale ([Vault](#vault-conservation-et-conservation-legale)). Un verrouillage d'activation oublié transforme un portable en presse-papier jusqu'à ce que l'ancien utilisateur, parti, réponde.
+
+:material-book-open-variant: Doc de référence : [NIST SP 800-88 Rev. 2, « Guidelines for Media Sanitization »](https://csrc.nist.gov/pubs/sp/800/88/r2/final) (septembre 2025) ; [Apple, « Erase Apple devices »](https://support.apple.com/guide/deployment/erase-devices-dep0a819891e/web) (consultée en décembre 2026) ; [Apple, « Activation Lock on Apple devices »](https://support.apple.com/guide/deployment/activation-lock-depf4ab94ef1/web) (consultée en décembre 2026) ; [Apple, « Use Return to Service for Apple devices »](https://support.apple.com/guide/deployment/use-return-to-service-for-apple-devices-dep17cb455a0/web) (consultée en décembre 2026) ; [Microsoft Learn, Windows Autopilot Reset](https://learn.microsoft.com/en-us/autopilot/windows-autopilot-reset) (consultée en décembre 2026)
+{ .doc-ref }
+
+### Perte et vol
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en décembre 2026">Valable · 12/2026</span>
+
+Un vendredi soir, ada oublie son portable dans un train. Ce qui compte n'est pas le prix du portable, c'est ce qu'il permet d'atteindre : sa boîte mail, ses documents, des sessions ouvertes. Je suis une procédure écrite à l'avance, dans l'ordre :
+
+``` { .text .ex-illus title="Illustration · le portable d'ada est perdu, la première heure" }
+T+0     ada prévient par le portail ou par téléphone (numéro affiché dans le guide d'accueil)
+T+5     fournisseur d'identité : révoquer les sessions et les jetons d'ada
+T+10    MDM : verrouiller le portable à distance, avec un message « appelez le +33 1 00 00 00 00 »
+T+15    inventaire : état « perdu », date, lieu, circonstances
+T+20    vérifier dans le MDM que le disque était chiffré (preuve datée pour la suite)
+T+30    remettre à ada un portable du stock tampon ; elle se reconnecte et retrouve ses fichiers dans le drive
+J+7     pas retrouvé : effacement à distance, déclaration de vol ou de perte pour l'assurance
+```
+
+Le <span class="term" data-term="remote-lock">verrouillage à distance</span> passe avant l'effacement : s'il est retrouvé, le portable verrouillé redevient utilisable ; effacé, il faut tout réinstaller. Si le vol est certain ou si le portable contenait des données sensibles hors du drive, j'efface tout de suite. Les deux commandes ne partent que lorsque l'appareil se connecte à internet : la révocation des sessions, elle, agit immédiatement côté serveur.
+
+Côté RGPD, la perte d'un appareil contenant des données personnelles est une violation de données à évaluer. Si le disque était chiffré et la clé non compromise, le risque pour les personnes est en général faible et l'information des personnes concernées n'est pas exigée (article 34 du RGPD) ; la notification à l'autorité (article 33) dépend de l'évaluation du risque. À vérifier avec le délégué à la protection des données, qui tient le registre des violations.
+
+**Quand** : à chaque perte ou vol, sans attendre de savoir si le portable sera retrouvé. **Pourquoi** : les sessions ouvertes sont le vrai danger, pas le matériel. **Comment** : un numéro et un formulaire connus de tous, une procédure qui révoque, verrouille, trace et remplace, et la preuve du chiffrement exportée.
+
+**Risques.** Une procédure qui dépend d'une seule personne joignable échoue le vendredi soir : n'importe qui de l'astreinte peut la dérouler, et elle tient sur une page. Un salarié qui craint d'être blâmé tarde à prévenir : je dis clairement que prévenir vite ne coûte rien. Un portable non chiffré perdu transforme un incident matériel en violation de données : l'accès conditionnel refuse déjà les postes non chiffrés ([Chiffrement du disque](#chiffrement-du-disque)).
+
+:material-book-open-variant: Doc de référence : [Apple, « Lock and locate Apple devices »](https://support.apple.com/guide/deployment/lock-and-locate-devices-depb980a0be4/web) (consultée en décembre 2026) ; [Règlement (UE) 2016/679 (RGPD), articles 33 et 34](https://eur-lex.europa.eu/eli/reg/2016/679/oj) (avril 2016, site qui filtre les vérifications automatiques, à vérifier dans un navigateur)
+{ .doc-ref }
+
+!!! maturity "Mesurer la maturité"
+    | Niveau | Ce que j'observe dans l'équipe |
+    |---|---|
+    | N1 | un inventaire existe, même dans un tableur, avec le numéro de série et le détenteur de chaque portable |
+    | N2 | chaque appareil a une étiquette, l'inventaire est rapproché chaque mois du MDM et du SIRH, l'effacement passe par le MDM et laisse une trace |
+    | N3 | un départ ou une perte déclenche seul les tâches (récupération, verrouillage, effacement), et un portable rendu se réinscrit seul pour le suivant |
+    | N4 | l'équipe suit le délai de remplacement d'un portable en panne, le taux de pannes par modèle et le coût total par poste, et choisit le catalogue et le cycle d'après ces chiffres |
+
+    **Je mesure** : le délai médian entre le signalement d'une panne et la remise d'un portable de remplacement (outil de tickets) et le nombre d'écarts au rapprochement mensuel inventaire, MDM et SIRH.
+
+## Fournisseurs et contrats
+
+<a class="pill pill-scope pill-scope-enterprise" href="../architecture/#carte-des-echelles">Échelle · Entreprise</a>
+
+Presque tout ce que j'administre appartient à quelqu'un d'autre : le fournisseur d'identité, la suite collaborative, le MDM, l'outil de tickets, le revendeur de portables, l'opérateur internet du bureau. La qualité de mon service dépend donc de mes fournisseurs et de ce que disent leurs contrats. La <span class="term" data-term="vendor-management">gestion des fournisseurs</span> couvre le choix, le suivi, le renouvellement et la sortie. Je ne négocie pas seul les prix ni les clauses juridiques (les achats et le juridique s'en chargent), mais je fournis les exigences techniques et je lis ce qui me concerne.
+
+### Choisir un fournisseur
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en décembre 2026">Valable · 12/2026</span>
+
+Avant les démonstrations, j'écris ce dont j'ai besoin, sinon je choisis l'outil le mieux présenté. Je classe mes critères en deux groupes : les **éliminatoires** (sans eux, pas de discussion) et les **comparatifs** (notés).
+
+| Critère | Éliminatoire ou comparatif | Exemple pour un outil de tickets |
+|---|---|---|
+| SSO et SCIM inclus dans l'offre visée | éliminatoire | SCIM réservé à l'offre la plus chère : coût réel à recalculer |
+| données hébergées dans l'UE, ou garanties de transfert | éliminatoire si une obligation l'exige | contrat de sous-traitance RGPD et sous-traitants listés |
+| export complet des données, dans un format ouvert | éliminatoire | tickets, pièces jointes et historique en JSON ou CSV |
+| API d'administration | comparatif | créer une catégorie par Terraform plutôt qu'à la main |
+| prix sur 3 ans, avec la hausse prévue | comparatif | prix de la première année réduit, puis tarif public |
+| qualité du support de l'éditeur | comparatif | délai de réponse mesuré pendant l'essai |
+
+**Quand** : à chaque nouvel outil, et à chaque renouvellement important (c'est le moment où je peux changer). **Pourquoi** : un outil se choisit en un mois et se garde des années ; le coût de sortie, le <span class="term" data-term="vendor-lock-in">verrouillage fournisseur</span>, se décide au moment du choix. **Comment** : les critères écrits avant les démonstrations, un essai de deux à quatre semaines avec de vrais utilisateurs, le questionnaire de sécurité, puis un court document de décision (le format d'un ADR, voir [Présenter en comité technique](#presenter-en-comite-technique-ou-en-revue-darchitecture)).
+
+**Risques.** Un essai fait seulement par l'IT rate les besoins des vrais utilisateurs ; un essai sans critères écrits se termine par « on garde celui qu'on a testé ». Un fournisseur unique pour l'identité, la messagerie et les postes simplifie tout, et rend toute l'entreprise dépendante de sa santé : je le choisis en connaissance de cause et je prépare sa panne ([Continuité d'activité](#continuite-dactivite)).
+
+:material-book-open-variant: Doc de référence : [NIST SP 800-161 Rev. 1, « Cybersecurity Supply Chain Risk Management Practices for Systems and Organizations »](https://csrc.nist.gov/pubs/sp/800/161/r1/upd1/final) (mai 2022, mise à jour de novembre 2024)
+{ .doc-ref }
+
+### SLA : un engagement de niveau de service
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en décembre 2026 ; SLA de Google Workspace modifié le 31 août 2026">Valable · 12/2026</span>
+
+Un <span class="term" data-term="sla">SLA</span> est un engagement de niveau de service écrit dans le contrat : un chiffre (disponibilité, délai de réponse du support), une façon de le mesurer, et ce que le client obtient si le chiffre n'est pas tenu. Ce que le client obtient n'est pas toujours une pénalité en argent. Le plus souvent, c'est un <span class="term" data-term="service-credit">avoir de service</span> : des jours gratuits ou une remise sur une facture future, à réclamer soi-même dans un délai fixé. Certains contrats ajoutent un droit de résiliation après plusieurs manquements ; d'autres ne prévoient rien du tout.
+
+Exemple réel : le SLA de Google Workspace (version modifiée le 31 août 2026) promet au moins 99,9 % de disponibilité mensuelle. En dessous, le client a droit à 3 jours de service ajoutés (entre 99 % et 99,9 %), 7 jours (entre 95 % et 99 %) ou 15 jours (sous 95 %), à condition de les demander. Le texte précise que ces avoirs sont le « seul et unique recours » du client en cas de manquement.
+
+``` { .text .ex-illus title="Illustration · ce que vaut un manquement, en chiffres d'exemple" }
+contrat         300 licences à 15 € par mois, soit 4 500 € par mois
+mois de mars    une panne de 9 heures : disponibilité 98,8 %
+avoir prévu     7 jours de service, soit environ 1 000 € de valeur
+coût réel       300 personnes à moitié bloquées 9 heures : bien plus que l'avoir
+conclusion      le SLA ne rembourse pas ma perte ; c'est ma préparation qui la réduit
+```
+
+[À prendre avec précaution : prix et durée de panne d'exemple ; les montants réels dépendent du contrat]
+
+**Quand** je lis un SLA : avant de signer, pour savoir ce qui est mesuré (une panne partielle compte-t-elle ?), et après une panne, pour réclamer l'avoir dans le délai. **Pourquoi** : le SLA dit ce que le fournisseur s'engage à viser, pas ce que l'entreprise perd ; il oriente ma préparation, il ne la remplace pas. **Comment** : je relève le chiffre, la définition de la panne, les exclusions (maintenance annoncée, cas de force majeure), le recours et le délai pour le demander, et je mesure moi-même la disponibilité de mon côté, par une sonde.
+
+**Risques.** Croire qu'un SLA de 99,9 % protège l'entreprise : sur un mois de 30 jours, il autorise déjà environ 43 minutes de panne sans aucun recours. Oublier de réclamer l'avoir dans le délai, c'est y renoncer. Confondre le SLA du fournisseur et mon propre SLO interne : mon SLO peut être plus exigeant pour le service rendu aux salariés, mais je ne peux pas promettre plus que ce que permettent mes fournisseurs sans mode dégradé.
+
+:material-book-open-variant: Doc de référence : [Google Workspace Service Level Agreement](https://workspace.google.com/terms/sla.html) (modifié le 31 août 2026)
+{ .doc-ref }
+
+### Calendrier des renouvellements
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en décembre 2026">Valable · 12/2026</span>
+
+Beaucoup de contrats SaaS se renouvellent seuls, c'est la <span class="term" data-term="auto-renewal">tacite reconduction</span> : si je ne dis rien avant une date, souvent 30 à 90 jours avant l'échéance [à vérifier dans chaque contrat], le contrat repart pour un an au même prix ou plus. Rater cette date, c'est perdre la seule fenêtre où je peux négocier, réduire le nombre de licences ou changer d'outil. Le même calendrier porte les autres échéances qui coupent un service quand on les oublie : certificats, noms de domaine, certificat de lien entre le MDM et Apple.
+
+``` { .text .ex-illus title="Illustration · extrait du calendrier des renouvellements d'acme" }
+échéance     objet                                    préavis    alerte      propriétaire
+2027-01-31   outil de tickets, 40 licences agents     60 jours   2026-11-15  grace
+2027-02-14   certificat du serveur RADIUS (Wi-Fi)     sans objet 2027-01-15  ada
+2027-03-01   certificat de notification Apple du MDM  sans objet 2027-02-01  ada
+2027-04-30   suite collaborative, 300 licences        90 jours   2026-12-15  grace
+2027-06-12   nom de domaine acme.example              sans objet 2027-05-12  team-core
+```
+
+**Quand** : dès le premier contrat, pas après la première reconduction ratée. **Pourquoi** : chaque échéance oubliée coûte de l'argent (licences payées pour rien) ou coupe un service (certificat expiré). **Comment** : une liste unique (dans l'outil de gestion des SaaS, ou un fichier dans Git), une alerte avant chaque préavis, un propriétaire par ligne, et avant chaque renouvellement un relevé de l'usage réel (licences actives depuis 30 jours) pour ajuster le nombre.
+
+**Risques.** Un calendrier tenu par une seule personne disparaît avec son départ : il est partagé, et les alertes vont à une liste d'équipe, pas à une boîte personnelle. Renouveler sans relever l'usage réel paie des licences de personnes parties.
+
+:material-book-open-variant: Doc de référence : [NIST SP 800-161 Rev. 1](https://csrc.nist.gov/pubs/sp/800/161/r1/upd1/final) (mai 2022, mise à jour de novembre 2024)
+{ .doc-ref }
+
+### Clauses de sortie et export des données
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en décembre 2026 ; Data Act applicable depuis septembre 2025, détails à vérifier">Valable · 12/2026</span>
+
+Le jour où je veux quitter un outil, je ne négocie plus rien : le fournisseur n'a plus intérêt à m'aider. La <span class="term" data-term="exit-clause">clause de sortie</span> se négocie donc à la signature : dans quel délai et quel format je récupère mes données, pendant combien de temps le service reste accessible après la fin du contrat, et quand le fournisseur supprime les données, avec une attestation. Le <span class="term" data-term="data-processing-agreement">contrat de sous-traitance RGPD</span> (article 28 du RGPD) fixe déjà une partie de ces points pour les données personnelles.
+
+| Question à poser avant de signer | Réponse que je veux | Exemple de mauvaise surprise |
+|---|---|---|
+| quel export, dans quel format ? | toutes les données et leur historique, dans un format ouvert, sans frais | export limité aux tickets ouverts, sans pièces jointes |
+| combien de temps après la fin du contrat ? | au moins 30 à 90 jours de lecture seule [durée d'exemple] | compte fermé le jour de l'échéance |
+| suppression et preuve ? | suppression à date fixe, attestation écrite | aucune date, aucune preuve pour l'auditeur |
+| aide à la migration ? | API d'export documentée, assistance prévue | export manuel page par page |
+
+Dans l'UE, le règlement sur les données (*Data Act*, règlement (UE) 2023/2854, applicable depuis le 12 septembre 2025) impose aux fournisseurs de services de traitement de données, dont beaucoup de SaaS, de faciliter le changement de fournisseur et de réduire puis supprimer les frais de changement (portée exacte et calendrier à vérifier avec le juridique).
+
+**Quand** : à la signature, et je teste l'export pendant l'essai, pas le jour du départ. **Pourquoi** : sans données récupérables, quitter un outil devient impossible, et le fournisseur le sait au moment de renouveler. **Comment** : la liste des questions ci-dessus dans le dossier d'achat, un export réel fait pendant l'essai et ouvert dans un autre outil, puis un export de contrôle une fois par an.
+
+**Risques.** Un export « possible » mais jamais testé arrive incomplet le jour J. Un export complet dans un format propriétaire ne sert à rien sans l'outil qui le lit. Une sortie sans attestation de suppression laisse des données personnelles chez un ancien fournisseur, ce que l'auditeur relève.
+
+:material-book-open-variant: Doc de référence : [Règlement (UE) 2023/2854 (Data Act)](https://eur-lex.europa.eu/eli/reg/2023/2854/oj) (décembre 2023, site qui filtre les vérifications automatiques, à vérifier dans un navigateur) ; [Règlement (UE) 2016/679 (RGPD), article 28](https://eur-lex.europa.eu/eli/reg/2016/679/oj) (avril 2016)
+{ .doc-ref }
+
+### Questionnaires de sécurité
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en décembre 2026 ; CAIQ en version 4.1">Valable · 12/2026</span>
+
+Avant de confier des données à un fournisseur, l'équipe sécurité veut savoir comment il les protège. Le <span class="term" data-term="security-questionnaire">questionnaire de sécurité</span> pose ces questions : chiffrement, MFA de ses administrateurs, gestion des incidents, sous-traitants, lieu d'hébergement. Des modèles standard existent, comme le CAIQ de la Cloud Security Alliance (version 4.1). Je ne pose pas 300 questions à un outil de sondage qui ne voit que des prénoms : j'adapte la profondeur au risque.
+
+| Ce que le fournisseur verra | Profondeur | Exemple |
+|---|---|---|
+| aucune donnée personnelle sensible, pas de lien avec l'identité | courte : 10 questions, page sécurité publique | un outil de dessin de schémas |
+| des données de salariés, connecté au SSO | standard : rapport SOC 2 Type II ou certificat ISO 27001, plus questions ciblées | un outil de tickets |
+| des données sensibles ou un accès administrateur à mes systèmes | complète : questionnaire détaillé, entretien, clauses d'audit | un MDM, un fournisseur d'identité |
+
+**Quand** : avant la signature, puis à chaque renouvellement pour les fournisseurs critiques. **Pourquoi** : une fuite chez un fournisseur est une fuite de mes données, et l'auditeur me demande comment je les ai choisis. **Comment** : je demande d'abord les preuves qui existent déjà (rapport SOC 2 Type II récent, certificat ISO 27001 et son périmètre), puis je pose seulement les questions qu'elles ne couvrent pas, et je classe chaque fournisseur par niveau de risque.
+
+**Risques.** Un questionnaire rempli « oui » partout par un commercial ne prouve rien : je préfère un rapport d'audit tiers et je vérifie que son périmètre couvre bien le produit acheté. Un questionnaire trop long pour tous les outils bloque les équipes, qui achètent alors en <span class="term" data-term="shadow-it">shadow IT</span> : je garde une voie rapide pour les outils à faible risque ([Prolifération SaaS](#proliferation-saas-et-shadow-it)).
+
+:material-book-open-variant: Doc de référence : [Cloud Security Alliance, « STAR Level 1: Security Questionnaire (CAIQ v4.1) »](https://cloudsecurityalliance.org/artifacts/star-level-1-security-questionnaire-caiq-v4) (consultée en décembre 2026) ; [NIST SP 800-161 Rev. 1](https://csrc.nist.gov/pubs/sp/800/161/r1/upd1/final) (mai 2022, mise à jour de novembre 2024)
+{ .doc-ref }
+
+!!! maturity "Mesurer la maturité"
+    | Niveau | Ce que j'observe dans l'équipe |
+    |---|---|
+    | N1 | la liste des fournisseurs et de leurs échéances existe, même dans un tableur |
+    | N2 | chaque fournisseur a un propriétaire, un niveau de risque, un questionnaire ou un rapport d'audit, et les préavis déclenchent une alerte |
+    | N3 | l'usage réel des licences est relevé automatiquement avant chaque renouvellement, et l'export des données critiques est testé chaque année |
+    | N4 | l'équipe suit les licences payées mais inutilisées, les avoirs réclamés après une panne et le coût par salarié, et renégocie ou remplace d'après ces chiffres |
+
+    **Je mesure** : la part des licences sans connexion depuis 30 jours (consoles d'administration ou outil de gestion des SaaS) et le nombre de renouvellements passés sans revue avant le préavis (calendrier des renouvellements).
+
+## Continuité d'activité
+
+<a class="pill pill-scope pill-scope-enterprise" href="../architecture/#carte-des-echelles">Échelle · Entreprise</a>
+
+Un lundi à 9 h, le fournisseur d'identité ne répond plus. Personne ne peut ouvrir la messagerie, le chat, ni l'outil de tickets, donc personne ne peut même signaler la panne. La <span class="term" data-term="business-continuity">continuité d'activité</span> prépare ces moments : quels services sont vitaux, combien de temps l'entreprise peut s'en passer, comment travailler en attendant, et comment prévenir tout le monde quand les outils habituels sont justement ceux qui sont tombés. Le cadre complet (plan, analyse d'impact, tests) est décrit par la norme ISO 22301 (édition 2019) et le NIST SP 800-34 (révision 1, mai 2010) ; la gestion de l'incident lui-même suit [Le cycle de vie d'un incident](incidents.md#le-cycle-de-vie-dun-incident).
+
+### RTO et RPO, en termes de workplace
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en décembre 2026">Valable · 12/2026</span>
+
+Deux chiffres résument ce que l'entreprise accepte de perdre. Le <span class="term" data-term="rto">RTO</span> (*Recovery Time Objective*) : combien de temps elle peut se passer d'un service. Le <span class="term" data-term="rpo">RPO</span> (*Recovery Point Objective*) : combien de travail récent elle accepte de perdre, compté en durée avant la panne. Ces chiffres ne sont pas techniques : c'est le métier qui les fixe, avec moi, à partir de ce qu'une panne lui coûte.
+
+| Service | RTO d'exemple | RPO d'exemple | Ce que ça veut dire pour ada |
+|---|---|---|---|
+| connexion (fournisseur d'identité) | 1 h | sans objet | au-delà d'une heure sans connexion, la paie et le support s'arrêtent |
+| messagerie et documents (suite) | 4 h | quelques minutes | ses documents sont enregistrés en continu dans le drive |
+| portable d'une personne | 4 h ouvrées | dernière synchronisation du drive | un portable du stock tampon, et elle perd au plus ce qui n'était pas synchronisé |
+| internet du bureau | 15 min | sans objet | bascule sur un second accès, ou partage de connexion |
+| outil de tickets | 1 jour | 1 h | les demandes passent par un formulaire de secours |
+
+[À prendre avec précaution : valeurs d'exemple, à fixer avec le métier après une analyse d'impact]
+
+!!! noob "As noob"
+    Le RTO, c'est combien de temps la boulangerie peut rester fermée avant de perdre ses clients ; le RPO, combien de fournées elle accepte de jeter si le four lâche en pleine cuisson. Le premier se règle avec un four de secours, le second avec des fournées plus petites. **Le RTO dit combien de temps sans le service, le RPO combien de travail perdu.**
+
+**Quand** : une fois par an pour les services vitaux, et à chaque nouvel outil critique. **Pourquoi** : sans chiffre, chaque panne devient un débat ; avec un chiffre, je sais ce que je dois préparer et ce qui n'en vaut pas la peine. **Comment** : je liste les services, je demande au métier ce que coûte une heure, puis une journée sans chacun, je fixe RTO et RPO, puis je vérifie que ma préparation les tient (un test, pas une supposition).
+
+**Risques.** Un RTO fixé sans demander au métier est soit trop ambitieux (et coûteux), soit trop lâche (et la panne arrête la paie). Un RTO de 4 h pour la suite alors que le fournisseur ne promet que 99,9 % par mois et que je n'ai aucun mode dégradé n'est qu'un souhait. Pour les données d'un SaaS, le RPO dépend aussi des erreurs humaines : une suppression massive par erreur n'est pas couverte par la disponibilité du fournisseur, d'où la question de la sauvegarde des données de la suite (à étudier selon l'outil).
+
+:material-book-open-variant: Doc de référence : [NIST SP 800-34 Rev. 1, « Contingency Planning Guide for Federal Information Systems »](https://csrc.nist.gov/pubs/sp/800/34/r1/upd1/final) (mai 2010, mis à jour en novembre 2010) ; [ISO 22301:2019](https://www.iso.org/standard/75106.html) (2019, site qui bloque les vérifications automatiques, à vérifier dans un navigateur)
+{ .doc-ref }
+
+### Trois pannes à préparer : identité, suite, internet du bureau
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en décembre 2026 ; comportement des sessions à vérifier selon les fournisseurs">Valable · 12/2026</span>
+
+Trois pannes touchent tout le monde d'un coup. Chacune a ses effets, et je prépare chacune différemment.
+
+| Panne | Ce que vivent les 300 salariés | Ce que j'ai préparé |
+|---|---|---|
+| fournisseur d'identité | grace, connectée depuis hier, continue tant que ses sessions n'expirent pas ; ada, qui arrive, ne peut ouvrir aucune application sous SSO | une sonde de connexion, des [comptes de secours](#comptes-de-secours-break-glass) non fédérés dans les consoles critiques, un canal hors de la suite, un runbook |
+| Google Workspace (ou Microsoft 365) | plus de mail, d'agenda, de visio, de documents en ligne ; le chat s'il est dans la suite | la [page de statut](https://www.google.com/appsstatus/dashboard/) du fournisseur, un canal hors de la suite, l'accès hors ligne aux documents activé à l'avance, une salle de visio de secours sur un autre outil |
+| internet du bureau | plus rien au bureau, alors que tout marche depuis la maison | un second accès internet d'un autre opérateur, ou un routeur 4G ou 5G de secours, avec bascule automatique ; consigne « travaillez de chez vous ou en partage de connexion » |
+
+``` { .text .ex-illus title="Illustration · comptes de secours, ce qui marche pendant une panne du fournisseur d'identité" }
+console Google Workspace   super-administrateur de secours, connexion directe chez Google
+                           (le SSO tiers ne s'applique pas aux super-administrateurs : à vérifier selon le profil SSO)
+console du MDM             compte local de secours, hors SSO, clé physique dans le coffre
+console du fournisseur     compte de secours exclu des règles d'accès conditionnel
+d'identité
+journal                    chaque connexion d'un compte de secours déclenche une alerte
+```
+
+**Quand** je prépare : avant la première panne, en commençant par la plus probable et la plus coûteuse (en général la suite et l'identité, puisque tout en dépend). **Pourquoi** : pendant la panne, il est trop tard pour créer un canal, un compte ou un second accès internet. **Comment** : pour chaque panne, je décris ce que vivent les salariés, je prépare le contournement, et je l'écris dans un runbook testé.
+
+**Risques.** Des comptes de secours jamais testés ont un mot de passe oublié ou une clé perdue le jour de la panne : je les teste chaque trimestre. Un second accès internet branché sur le même câble ou la même armoire que le premier tombe avec lui : je vérifie que les deux arrivées sont physiquement séparées (à vérifier avec l'opérateur). L'accès hors ligne aux documents synchronise des données sur les postes : ces postes doivent être chiffrés.
+
+:material-book-open-variant: Doc de référence : [Google Workspace Status Dashboard](https://www.google.com/appsstatus/dashboard/) (consultée en décembre 2026) ; [NIST SP 800-34 Rev. 1](https://csrc.nist.gov/pubs/sp/800/34/r1/upd1/final) (mai 2010)
+{ .doc-ref }
+
+### Mode dégradé et canal hors de la suite
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en décembre 2026">Valable · 12/2026</span>
+
+Le <span class="term" data-term="degraded-mode">mode dégradé</span> est la façon de travailler, réduite mais utile, pendant qu'un service vital est en panne : la paie sort quand même, le support reçoit quand même les demandes urgentes. Et pour annoncer ce mode, il faut un <span class="term" data-term="out-of-band-channel">canal hors de la suite</span> : un moyen de joindre les salariés qui ne dépend ni du fournisseur d'identité, ni de la messagerie, ni du chat.
+
+| Canal hors de la suite | Ce qu'il permet | Ce qu'il demande à l'avance |
+|---|---|---|
+| <span class="term" data-term="status-page">page de statut</span> hébergée ailleurs | un endroit unique, mis à jour toutes les 30 minutes | une adresse connue, affichée dans le guide d'accueil et au bureau |
+| SMS en masse | atteindre tout le monde en une minute, même sans ordinateur | les numéros de téléphone professionnels, exportés régulièrement du SIRH |
+| chaîne téléphonique | chaque manager appelle son équipe | une liste à jour, imprimée ou hors ligne |
+| affichage au bureau | les présents, si internet du bureau est coupé | un panneau et une personne désignée |
+
+Exemples de mode dégradé, à écrire avec chaque équipe concernée :
+
+- les RH gardent un export chiffré, hors ligne, de la liste des salariés et des contacts d'urgence, mis à jour chaque semaine ;
+- le support publie un numéro de téléphone et un formulaire hébergé hors de la suite pour les demandes urgentes ;
+- la direction connaît un point de rendez-vous en visio sur un outil qui ne dépend pas du fournisseur d'identité principal.
+
+**Quand** : préparé avant, déclenché par le responsable d'incident dès que la panne dépasse un seuil, par exemple 30 minutes [seuil d'exemple]. **Pourquoi** : sans canal, la panne se double d'une seconde panne, celle de l'information : chacun cherche de son côté, et le support est noyé d'appels. **Comment** : un canal choisi, testé deux fois par an par un vrai message, et un mode dégradé écrit par service vital.
+
+**Risques.** Un canal de secours qui passe par le SSO tombe avec lui : je vérifie qu'il ne dépend d'aucun service qu'il est censé remplacer. Des exports de données personnelles « pour la continuité » sont des données personnelles comme les autres : chiffrés, limités au nécessaire, conservés peu de temps. Un canal jamais utilisé est oublié : je l'utilise aussi pour les annonces de maintenance, pour que les salariés le connaissent.
+
+:material-book-open-variant: Doc de référence : [NIST SP 800-34 Rev. 1](https://csrc.nist.gov/pubs/sp/800/34/r1/upd1/final) (mai 2010) ; [Communiquer pendant un incident](incidents.md#communiquer)
+{ .doc-ref }
+
+### Runbooks testés
+<span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en décembre 2026">Valable · 12/2026</span>
+
+Un <span class="term" data-term="runbook">runbook</span> est la procédure pas à pas qu'une personne d'astreinte suit pendant la panne, sans avoir besoin de l'auteur. Un runbook jamais déroulé est faux : un bouton a changé de place, un compte de secours a expiré, le numéro du fournisseur n'est plus le bon. Je les teste par un <span class="term" data-term="tabletop-exercise">exercice sur table</span> : l'équipe s'assoit, quelqu'un annonce « 9 h, le fournisseur d'identité ne répond plus », et chacun dit ce qu'il fait, dans l'ordre, avec le runbook sous les yeux.
+
+``` { .text .ex-illus title="Illustration · runbook « fournisseur d'identité en panne », version courte" }
+propriétaire   team-core        dernier test   2026-10-14 (exercice sur table)
+1. confirmer   la sonde est rouge, la page de statut du fournisseur l'est aussi
+2. annoncer    SMS à tous + page de statut interne : « connexion impossible, ne réinitialisez pas
+               votre mot de passe, prochaine information à 9 h 30 »
+3. agir        départs urgents : compte de secours de la console de la suite pour suspendre
+4. attendre    ne pas changer la configuration SSO pendant la panne
+5. rétablir    vérifier connexions réussies, règles d'accès conditionnel, alertes
+6. apprendre   postmortem sous 5 jours ouvrés
+copie          imprimée dans le classeur d'astreinte, et hors ligne sur deux téléphones
+```
+
+**Quand** : un exercice sur table par panne majeure et par an, et après chaque changement important (nouveau fournisseur, nouvelle équipe d'astreinte). **Pourquoi** : c'est le seul moyen de trouver le compte de secours expiré avant la vraie panne, pas pendant. **Comment** : un scénario, une heure, l'équipe et un observateur qui note les blocages, puis les corrections dans le runbook.
+
+**Risques.** Un runbook rangé dans le drive de la suite est inaccessible quand la suite est en panne : une copie hors ligne existe. Un exercice qui se passe toujours bien est trop facile : j'ajoute une surprise (le responsable habituel est en congé, le SMS ne part pas). Les leçons notées et jamais appliquées reviennent à l'exercice suivant : chaque blocage devient une tâche avec un propriétaire.
+
+:material-book-open-variant: Doc de référence : [NIST SP 800-84, « Guide to Test, Training, and Exercise Programs for IT Plans and Capabilities »](https://csrc.nist.gov/pubs/sp/800/84/final) (septembre 2006) ; [Runbooks et playbooks](incidents.md#runbooks-et-playbooks)
+{ .doc-ref }
+
+!!! maturity "Mesurer la maturité"
+    | Niveau | Ce que j'observe dans l'équipe |
+    |---|---|
+    | N1 | la liste des services vitaux existe, et un canal hors de la suite est choisi, même sans test |
+    | N2 | RTO et RPO sont fixés avec le métier pour chaque service vital, des runbooks sont écrits, les comptes de secours sont testés chaque trimestre |
+    | N3 | une sonde détecte la panne et alerte seule, le second accès internet bascule sans geste humain, et un message préparé part en quelques clics |
+    | N4 | l'équipe suit le délai entre le début d'une panne et le premier message aux salariés, et la part des runbooks testés dans l'année, et corrige après chaque exercice |
+
+    **Je mesure** : le délai entre la première alerte de la sonde et le premier message envoyé par le canal hors de la suite (journaux de la sonde et de l'outil SMS) et la part des runbooks critiques testés dans les 12 derniers mois (registre des exercices).
 
 ## Conformité et preuves
 
@@ -1607,6 +2320,9 @@ Je sais que mon travail sert quand les salariés perdent moins de temps et que l
 
 Les questions typiques :
 
+- « Un site interne ne répond plus depuis le bureau, mais marche depuis chez moi. Comment cherches-tu ? » Pour répondre : je sépare nom, réseau et application, je compare la réponse DNS des deux côtés, et je pense au split DNS et à l'inspection TLS du proxy ([DNS : comment je diagnostique une panne](#dns-comment-je-diagnostique-une-panne), [Split DNS](#split-dns-joignable-depuis-internet-pas-depuis-le-bureau)).
+- « Un portable est volé dans un train, que fais-tu ? », « Comment réattribues-tu un portable ? » Pour répondre : verrouillage par le MDM, sessions révoquées, preuve du chiffrement pour l'assurance et le RGPD, puis effacement vérifié et inventaire à jour avant toute réattribution ([Perte et vol](#perte-et-vol), [Effacement sécurisé avant réattribution](#effacement-securise-avant-reattribution)).
+- « Google Workspace est en panne pour toute l'entreprise, qu'avais-tu préparé ? » Pour répondre : un canal hors de la suite, un mode dégradé écrit, des comptes de secours et un runbook testé, et je lis le SLA du fournisseur pour savoir quel recours il prévoit ([Continuité d'activité](#continuite-dactivite), [SLA : un engagement de niveau de service](#sla-un-engagement-de-niveau-de-service)).
 - « Une personne quitte l'entreprise ce soir à 18 h. Décris tout ce qui se passe. » Pour répondre : le SIRH déclenche, le fournisseur d'identité suspend et révoque les sessions, SCIM désactive les comptes, le MDM verrouille, les données sont transférées, les applications sans SSO sont traitées, tout est journalisé ; je cite le cas du départ conflictuel ([Joiner, mover, leaver](#joiner-mover-leaver-le-cycle-de-vie-pilote-par-le-sirh), [Départ : conserver et transférer](#depart-conserver-et-transferer-les-donnees)).
 - « Quelle différence entre SSO et SCIM ? Entre SAML et OIDC ? » Pour répondre : le SSO dit qui se connecte, SCIM crée et ferme les comptes ; SAML est une assertion XML de 2005, OIDC un jeton JWT au-dessus d'OAuth 2.0 ([Fournisseur d'identité et SSO](#fournisseur-didentite-et-sso), [SCIM](#provisioning-automatique-scim)).
 - « Comment ferais-tu pour que 50 nouveaux arrivants soient prêts le même lundi ? » Pour répondre : enrôlement zero-touch, comptes créés depuis le SIRH dix jours avant, groupes calculés, promesse mesurée à 9 h ([Enrôlement zero-touch](#enrolement-zero-touch), [Arrivée et départ comme un produit](#arrivee-et-depart-comme-un-produit)).

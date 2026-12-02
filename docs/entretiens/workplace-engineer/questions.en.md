@@ -1245,6 +1245,348 @@ The day support moves to a provider, the first line becomes an SLA, with the rem
 
 **Read next**: [Identity provider and SSO](../../knowledge/workplace.md#identity-provider-and-sso), [Severity levels](../../knowledge/incidents.md#severity-levels), [Runbooks and playbooks](../../knowledge/incidents.md#runbooks-and-playbooks)
 
+## Network
+
+### "How do you diagnose a DNS problem?"
+
+**In plain words.** ada writes to support: "the wiki is down". The wiki runs perfectly well, but her laptop can no longer find the address that goes with the name `wiki.acme.example`. Before looking any further, I check whether the name turns into the right address: it is one command, and it cuts the problem in two.
+
+- <span class="term" data-term="dns">DNS</span> turns a name into an IP address; the laptop asks a <span class="term" data-term="dns-resolver">DNS resolver</span>, which keeps the answer in memory for the TTL.
+- I ask the same question to two resolvers: the office one (`dig wiki.acme.example`) and a public one (`dig @1.1.1.1 wiki.acme.example`), and I compare.
+- I read three things: the status (`NOERROR`, `NXDOMAIN`, `SERVFAIL`), the address returned, and the server that answered.
+- `NOERROR` with the right address: DNS is fine, I look further (firewall, application, certificate). `NXDOMAIN` at the office only: the internal zone does not know this name. Old address: the TTL has not elapsed.
+- Finally, I check whether the whole office is affected: a single resolver down blocks everyone, even though the internet works.
+
+**Concrete example.** ada's ticket, step by step [example addresses]:
+
+``` { .text .ex-illus title="Illustration · diagnosing ada's ticket" }
+1. ping 10.20.4.15                    answers: the wiki server is alive
+2. dig wiki.acme.example              status: NOERROR, address 10.20.9.40, SERVER 10.20.0.53
+3. 10.20.9.40 is the old address: the wiki moved to 10.20.4.15 yesterday
+4. record TTL: 86400 s, i.e. 24 h; the resolver keeps the old answer
+5. fix: flush the office resolver cache; ada reloads, the wiki opens
+6. lesson: lower the TTL to 300 s a few days before a move
+```
+
+**The answer to avoid**: "I restart the laptop and clear the browser cache." That touches neither the resolver nor the record, and I still do not know where the outage comes from.
+
+**My 30-second answer**:
+
+> "DNS turns a name like wiki.acme.example into an IP address, and the laptop asks a resolver that keeps the answer for a while. To diagnose, I ask the same question with dig to the office resolver and then to a public resolver, and I compare the status, the address and the server that answered. If I get NOERROR with the right address, DNS is fine and I look further, at the firewall or the application. If the office says NXDOMAIN and the public one NOERROR, the internal zone does not know the name; if I get an old address, the TTL has not elapsed. And I check whether the whole office is affected, because a resolver that is down blocks everyone even when the internet works."
+
+**Read next**: [DNS: how I diagnose an outage](../../knowledge/workplace.md#dns-how-i-diagnose-an-outage), [Split DNS](../../knowledge/workplace.md#split-dns-reachable-from-the-internet-not-from-the-office)
+
+### "What is the difference between DNS and DHCP?"
+
+**In plain words.** grace arrives at the office, her laptop joins the Wi-Fi. DHCP gives it an address and tells it which directory to use; then, for every site she opens, DNS turns the name into an address. The first configures the laptop on arrival, the second answers questions all day long.
+
+- <span class="term" data-term="dhcp">DHCP</span> (RFC 2131, 1997) **gives** the network configuration: IP address, gateway, DNS resolvers, for a limited time, the <span class="term" data-term="dhcp-lease">DHCP lease</span>.
+- DNS **answers** "which address for this name?", for every name opened.
+- DHCP outage: the laptop has no address, gives itself a `169.254.x.x` one and cannot get out ("connected, but no internet").
+- DNS outage: the laptop has a normal address, IP addresses answer, names do not.
+- So I start with the laptop's address, then I test a name with `dig`.
+
+**Concrete example.** Two tickets on the same morning, two causes:
+
+| Ticket | What I see | Cause | Fix |
+|---|---|---|---|
+| grace: "Wi-Fi connected, no internet" | address `169.254.23.7` | the DHCP range is full: 60 seminar visitors share the employee network | one network and one range per population, a short lease for guests |
+| ada: "no site opens" | normal address `10.20.3.18`, `ping 1.1.1.1` answers, `dig` does not | the office resolver is down | restart the resolver, and plan a second one |
+
+**The answer to avoid**: "DHCP is what gives machines their names." I mix up the two roles, and I look in the wrong place on outage day.
+
+**My 30-second answer**:
+
+> "DHCP configures the laptop when it joins the network: it lends it an IP address for a limited time, and tells it which gateway and which DNS resolvers to use. DNS then answers, for every site opened, the question: which address for this name? When DHCP goes down, the laptop gives itself a 169.254 address and has no internet, while claiming to be connected. When DNS goes down, the laptop has a normal address, IP addresses answer, but no name works. That is why I look at the laptop's address first, then I test a name with dig."
+
+**Read next**: [DNS or DHCP: who does what](../../knowledge/workplace.md#dns-or-dhcp-who-does-what), [Segmenting: employees, guests and connected devices](../../knowledge/workplace.md#segmenting-employees-guests-and-connected-devices)
+
+### "The office Wi-Fi is slow, how do you investigate?"
+
+**In plain words.** "The Wi-Fi is slow" can mean three things: the signal does not reach ada's desk, the access points get in each other's way, or her laptop is no longer allowed in. I separate these three causes before buying anything.
+
+- I ask where and when: a single room (coverage), the whole office at 10 a.m. (saturation), a single laptop (authentication), everyone at once (a change from yesterday).
+- Coverage: I measure the signal where the complaint comes from; a load-bearing wall or a distant access point is enough.
+- Saturation: I look at the number of devices per access point and at the channels; on 2.4 GHz, only <span class="term" data-term="wifi-channel">Wi-Fi channels</span> 1, 6 and 11 do not overlap.
+- Authentication: with 802.1X, each laptop gets in with a certificate pushed by the MDM; an expired certificate or a missing profile shows in the RADIUS server logs.
+- I do not add access points without measuring: they would interfere on the same channels.
+
+**Concrete example.** The back room complaint, step by step [example values]:
+
+1. ada, on a video call in the back room, drops three times per meeting; her colleagues in the open space have no issue.
+2. `netsh wlan show interfaces` on her laptop: signal 38%, channel 6, so the 2.4 GHz band.
+3. The nearest access point is behind a load-bearing wall; the laptop cannot catch its 5 GHz signal, which reaches less far.
+4. The controller shows the neighbouring access point also transmits on channel 6.
+5. Fix: an access point added in the room, at the spot chosen by a signal survey, and channels left to the controller. No more drops the following week.
+
+**The answer to avoid**: "I buy more powerful access points." Without measuring, I add access points that interfere, and the authentication or channel problem stays.
+
+**My 30-second answer**:
+
+> "I start by asking where and when: a single room is coverage; the whole office at 10 a.m. is saturation; a single laptop is authentication; everyone at once is a change from yesterday. For coverage, I measure the signal where the person sits. For saturation, I look at the number of devices per access point and at the channels, because two neighbouring access points on the same channel interfere. For authentication, with 802.1X, I read the RADIUS server logs: expired certificate, missing profile. I never add access points without measuring, otherwise I make the problem worse."
+
+**Read next**: [Office Wi-Fi: coverage, channels and 802.1X](../../knowledge/workplace.md#office-wi-fi-coverage-channels-and-8021x), [Rollout rings](../../knowledge/workplace.md#rollout-rings)
+
+### "VPN, ZTNA or proxy: what is the difference, and when do you use which?"
+
+**In plain words.** All three send traffic through a checkpoint. The VPN puts grace's laptop "inside" acme's whole network; ZTNA opens only the application she needs; the proxy watches the other direction, the internet sites she opens.
+
+- The <span class="term" data-term="vpn">VPN</span>: a tunnel that places the laptop inside the internal network; once connected, it often sees much more than needed.
+- <span class="term" data-term="ztna">ZTNA</span>: an access point in front of each application, which checks the person and the device on every request.
+- The <span class="term" data-term="forward-proxy">forward proxy</span>: filters and logs browsing to the internet, sometimes by decrypting traffic.
+- My choice: ZTNA by default for internal applications, VPN reduced to what cannot go behind a ZTNA, proxy when an obligation requires filtering or tracing.
+- Before turning off the VPN, I inventory the flows: there is always an old application that only works internally.
+
+**Concrete example.** Three needs at acme, three tools:
+
+| Need | Tool | Why not the others |
+|---|---|---|
+| grace opens the HR intranet from home | ZTNA | a VPN would also open the servers to her; a proxy does not handle inbound access |
+| the old accounting program talks to its server over a home-grown protocol | VPN limited to that server | ZTNA cannot always publish a non-web protocol (to check per offering) |
+| security wants to block pirated software sites, even at home | forward proxy | VPN and ZTNA control access to internal applications, not browsing |
+
+**The answer to avoid**: "ZTNA is just a more modern VPN." ZTNA does not put the laptop on the network, it opens one application at a time, and the proxy meets a completely different need.
+
+**My 30-second answer**:
+
+> "All three send traffic through a checkpoint, but not for the same need. The VPN puts the laptop inside the company network, and it often sees much more than the useful application. ZTNA publishes each application behind an access point that checks the person and the device on every request: grace opens the HR intranet, and nothing else. The forward proxy controls the other direction, the internet sites employees open. I make ZTNA the default, keep a reduced VPN for what cannot go behind it, and inventory the flows before turning off the VPN."
+
+**Read next**: [VPN, ZTNA or proxy](../../knowledge/workplace.md#vpn-ztna-or-proxy), [Device trust and conditional access](../../knowledge/workplace.md#device-trust-and-conditional-access)
+
+### "How does a TLS certificate work?", "Why does TLS inspection break tools?"
+
+**In plain words.** When ada opens the wiki over https, her browser checks that the server really is acme's, thanks to a certificate signed by someone it knows. The day a proxy steps into the middle to read traffic, it presents its own certificates: the browser accepts them, but developer tools, which have their own trust list, refuse them.
+
+- TLS encrypts the exchange and proves the server's identity; the proof is a certificate signed by a certificate authority.
+- The browser walks up the <span class="term" data-term="chain-of-trust">chain of trust</span>: server certificate, intermediate, root already present in its trust store.
+- The usual errors: expired certificate, name different from the address, forgotten intermediate, unknown root. I read the chain with `openssl s_client`.
+- <span class="term" data-term="tls-inspection">TLS inspection</span> re-encrypts with a company root, installed by the MDM in the system store; Node.js, `pip`, Git or Docker do not read that store, and applications that pin their certificate refuse everything.
+- If an obligation requires inspection, I plan an exclusion list and push the root to the right places (`NODE_EXTRA_CA_CERTS`, `REQUESTS_CA_BUNDLE`).
+
+**Concrete example.** The Monday inspection is switched on at acme [example times]:
+
+``` { .text .ex-illus title="Illustration · TLS inspection Monday" }
+9:00 a.m.   the proxy starts decrypting all laptop traffic
+9:05 a.m.   browsers show nothing unusual: acme's root is in the system store
+9:20 a.m.   grace, developer: npm install fails, SELF_SIGNED_CERT_IN_CHAIN
+9:30 a.m.   15 tickets: pip, git clone, the backup tool, the expense report mobile app
+10:00 a.m.  package registries and certificate-pinning applications excluded
+10:30 a.m.  the MDM pushes NODE_EXTRA_CA_CERTS and REQUESTS_CA_BUNDLE pointing to acme's root
+```
+
+**The answer to avoid**: "The certificate encrypts the data." Encryption comes from session keys negotiated by TLS; the certificate proves the server's identity, and that proof is what inspection replaces.
+
+**My 30-second answer**:
+
+> "TLS does two things: it encrypts the exchange, and it proves the server is who it claims to be. That proof is the certificate, signed by an authority; the browser walks up the chain, from the server's certificate to an intermediate, then to a root it already knows. TLS inspection sits in the middle and re-encrypts with a company root, which the MDM installs in the system store. The browser accepts it, but Node.js, pip or Git have their own list of roots and refuse, and applications that pin their certificate no longer connect. So I only switch on inspection if an obligation requires it, with exclusions and the root pushed to the right places."
+
+**Read next**: [TLS certificates and the chain of trust](../../knowledge/workplace.md#tls-certificates-and-the-chain-of-trust), [VPN, ZTNA or proxy](../../knowledge/workplace.md#vpn-ztna-or-proxy)
+
+### "An application is reachable from the internet but not from the office network. How do you investigate?"
+
+**In plain words.** grace opens `status.acme.example` on her phone over 4G: it works. On her laptop at the office: "address not found". The application is not down; the office and the internet do not get the same answer, or the path from the office is blocked.
+
+- I compare DNS: `dig` on the office resolver, then on a public resolver. Same status and address, or not?
+- `NXDOMAIN` at the office only: it is <span class="term" data-term="split-dns">split DNS</span>; the internal DNS is authoritative for `acme.example` and does not know this name, created only in the public DNS.
+- Same public address on both sides, but the connection fails from the office only: the application is hosted at the office and the router does no <span class="term" data-term="hairpin-nat">hairpin NAT</span>.
+- DNS correct, but a certificate error or a block page: the office proxy or TLS inspection.
+- Lasting fix: the internal DNS is authoritative only for a truly internal subzone (`corp.acme.example`), and the zones are in Git.
+
+**Concrete example.** The two commands that told the whole story [example addresses]:
+
+``` { .text .ex-illus title="Illustration · same name, two resolvers" }
+$ dig status.acme.example              (office resolver)
+status: NXDOMAIN
+
+$ dig @1.1.1.1 status.acme.example     (public resolver)
+status: NOERROR    status.acme.example.  300  IN  A  203.0.113.10
+
+cause      marketing created status.acme.example at the hosting provider, in the public DNS only
+           the internal DNS is authoritative for all of acme.example and does not know it
+fix        short term: add the name to the internal zone
+           lasting: internal zone reduced to corp.acme.example
+```
+
+**The answer to avoid**: "The office firewall is blocking it." Maybe, but I do not know until I have compared the DNS answer on both sides: it is often the culprit.
+
+**My 30-second answer**:
+
+> "If it works over 4G and not at the office, the service is fine: the path from the office is what differs. I first compare DNS with dig, on the office resolver and then on a public resolver. If the office says NXDOMAIN, it is split DNS: the internal DNS is authoritative for the whole zone and does not know this name, created only in the public DNS. If the address is the same but the connection fails, I think of hairpin NAT for an application hosted at the office, or of the proxy and TLS inspection. To stop it coming back, I reduce the internal zone to a truly internal subzone and put the zones in Git."
+
+**Read next**: [Split DNS: reachable from the internet, not from the office](../../knowledge/workplace.md#split-dns-reachable-from-the-internet-not-from-the-office), [DNS: how I diagnose an outage](../../knowledge/workplace.md#dns-how-i-diagnose-an-outage), [TLS certificates and the chain of trust](../../knowledge/workplace.md#tls-certificates-and-the-chain-of-trust)
+
+### "How do you segment the network between employees, guests and connected devices?"
+
+**In plain words.** At acme's office, managed laptops connect, visitors' phones too, and cameras that are rarely updated. If everything is on the same network, an attacker who takes a camera reaches the laptops. I separate these populations, and each one sees only what it needs.
+
+- One segment per population: employees (802.1X), guests (internet only, isolated from each other), connected devices (only their servers), equipment administration (IT team only).
+- The usual means: one <span class="term" data-term="vlan">VLAN</span> per segment, on the same cables and access points, with its own address range.
+- Rules between segments start from "everything denied", then I add the flows really needed, recorded over a week.
+- I list the flows that cross segments before cutting: screen sharing to meeting rooms, printing.
+- Four or five segments are enough in an office of 300 people [example figure]; beyond that, the rules become unreadable.
+
+**Concrete example.** Why the camera must not see the laptops:
+
+| | Single network | Segmented network |
+|---|---|---|
+| a reception camera has a known flaw | the attacker takes it and sees every laptop | they take it, but it only sees the recording server |
+| a seminar brings 60 visitors | they use up the employees' addresses | they have their own range, with a short lease |
+| a visitor plugs in an infected laptop | it reaches the HR printer | it only sees the internet |
+
+**The answer to avoid**: "I created the VLANs, so it is segmented." Without firewall rules that deny by default, the segments exist on paper and everyone still talks to everyone.
+
+**My 30-second answer**:
+
+> "I create one segment per population: employees, who get in through 802.1X; guests, who only get the internet; connected devices like cameras and screens, which only see their servers; and equipment administration, reserved for the IT team. Technically, it is one VLAN per segment, on the same cables and access points. Rules between segments start from everything denied, and I only add the flows recorded during a week of observation. Before cutting, I list the flows that cross, like screen sharing to meeting rooms, otherwise the team reopens everything to fix it. The goal: a compromised camera must never reach a laptop."
+
+**Read next**: [Segmenting: employees, guests and connected devices](../../knowledge/workplace.md#segmenting-employees-guests-and-connected-devices), [Office Wi-Fi: coverage, channels and 802.1X](../../knowledge/workplace.md#office-wi-fi-coverage-channels-and-8021x)
+
+## Hardware fleet and lifecycle
+
+### "How do you manage laptop stock, inventory and assignment?"
+
+**In plain words.** grace leaves on Friday, ada arrives on Monday. If I do not know which laptop grace had, whether it came back and whether a ready laptop is left in stock, ada starts without a computer. The inventory follows each device, from order to retirement.
+
+- An <span class="term" data-term="asset-inventory">asset inventory</span> separate from the MDM: serial number, model, purchase date, end of warranty, status, holder. The MDM sees neither boxes, nor screens, nor warranties.
+- A tag per device, and every assignment linked to a person in the HRIS, not to a name typed by hand.
+- Every action changes the row's status: received, assigned, in repair, returned, wiped, retired.
+- An automatic monthly reconciliation between inventory, MDM and HRIS: device unknown to the inventory, holder who left, device silent for 30 days [example threshold].
+- A buffer stock sized on planned arrivals and failure rate, for example 5% of the fleet [example figure].
+
+**Concrete example.** The month's reconciliation at acme [example figures]:
+
+``` { .text .ex-illus title="Illustration · monthly inventory, MDM and HRIS reconciliation" }
+devices in the inventory              312
+devices in the MDM                    309
+in the MDM, missing from inventory      2   bought outside the usual reseller, to tag
+assigned to a person who left           4   including ACME-0388, grace, left 30/11: return not recorded
+silent for more than 30 days            6   3 on long leave, 3 not found: reminder to the manager
+buffer stock ready                     14   arrivals planned this month: 9
+```
+
+**The answer to avoid**: "The MDM is my inventory." The MDM does not see boxed devices, screens or warranty dates, and a laptop never enrolled does not exist for it.
+
+**My 30-second answer**:
+
+> "I keep an asset inventory separate from the MDM: serial number, model, purchase date, end of warranty, status and holder, because the MDM sees neither boxes, nor screens, nor warranties. Each device has a tag, and each assignment is linked to a person in the HRIS. Every action changes the row's status: received, assigned, in repair, returned, wiped. Each month, an automatic reconciliation compares inventory, MDM and HRIS, and lists unknown devices, holders who left and silent devices. And I keep a small buffer stock, sized on planned arrivals and failure rate, so a last-minute joiner still gets a laptop."
+
+**Read next**: [Stock, inventory and assignment](../../knowledge/workplace.md#stock-inventory-and-assignment), [Hardware fleet and lifecycle](../../knowledge/workplace.md#hardware-fleet-and-lifecycle)
+
+### "How do you handle renewal, warranty and repairs?", "What do you do with a laptop before reassigning it?"
+
+**In plain words.** grace's laptop is three years old, she is leaving, and ada will get it. I decide whether it deserves another round, I check its warranty, and above all I wipe it for good: deleting grace's account is not enough, her files would stay recoverable.
+
+- A short catalogue (two or three models) and a refresh cycle per profile, for example 3 years for a developer, 4 years for a standard laptop [example durations], adjusted to the real state and to the end of operating system patches.
+- The end-of-warranty date in the inventory; for a failure, an immediate swap from the buffer stock, then the repair, because what matters to the person is the time without a laptop.
+- Before reassignment, a <span class="term" data-term="secure-wipe">secure wipe</span> through the MDM: on an encrypted disk, a cryptographic erase destroys the key and makes everything unreadable in seconds (NIST SP 800-88, revision 2 of September 2025).
+- I lift Apple's <span class="term" data-term="activation-lock">Activation Lock</span> through the MDM, otherwise the laptop refuses to start up for ada.
+- Each wipe leaves a dated row in the inventory; a laptop under legal hold is not wiped without legal.
+
+**Concrete example.** grace's laptop, from her departure to ada's first day [example dates]:
+
+1. Friday 6 p.m.: grace returns her laptop ACME-0412; the inventory moves to "returned".
+2. Monday 9 a.m.: I check that no legal hold covers grace, then I lift Activation Lock through the MDM.
+3. Monday 9:10 a.m.: MDM erase command; the laptop restarts on the setup assistant.
+4. Monday 9:15 a.m.: inventory "wiped", with the date, my name and the method; warranty valid until 2028, so it goes for another round.
+5. Wednesday: ada switches it on at home, it re-enrolls on its own in the MDM (zero-touch) and she signs in with her passkey.
+
+**The answer to avoid**: "I delete the former user's account and hand the laptop to the next person." Files and saved passwords stay recoverable, and Activation Lock can block the laptop.
+
+**My 30-second answer**:
+
+> "I keep a short catalogue and a refresh cycle per profile, which I adjust to the laptop's real state and to the end of its operating system's patches. The end of warranty is in the inventory, and for a failure I first swap from the buffer stock, then repair, because what matters to the person is the time without a laptop. Before reassigning, I do not wipe by hand: I lift Activation Lock through the MDM, then send the erase command, which on an encrypted disk destroys the key and makes everything unreadable. Each wipe leaves a dated row for the auditor. And I check with legal that no legal hold covers the former user."
+
+**Read next**: [Purchasing and renewal](../../knowledge/workplace.md#purchasing-and-renewal), [Warranty and repair](../../knowledge/workplace.md#warranty-and-repair), [Secure wipe before reassignment](../../knowledge/workplace.md#secure-wipe-before-reassignment)
+
+### "An employee lost their laptop, or it was stolen. What do you do?"
+
+**In plain words.** ada left her laptop on a train on Friday evening. The danger is not the laptop's price, it is her open sessions: her mailbox, her documents. I cut the sessions on the server side first, then I lock the device, and I give her a computer again.
+
+- A number and a form everyone knows, and the promise that reporting fast costs nobody anything.
+- In order: revoke sessions and tokens in the identity provider (immediate effect), then <span class="term" data-term="remote-lock">remote lock</span> through the MDM, with a message for whoever finds it.
+- I check in the MDM that the disk was encrypted, and I export that dated evidence.
+- Remote wipe if the theft is certain, if sensitive data was outside the drive, or if the laptop is not found after a few days; MDM commands only go out at the device's next connection.
+- GDPR: it is a data breach to assess with the data protection officer; with an encrypted disk and an uncompromised key, the risk is usually low (to check case by case).
+
+**Concrete example.** The first hour, on Friday evening [example times]:
+
+``` { .text .ex-illus title="Illustration · ada's laptop is lost" }
+9:10 p.m.   ada calls the on-call number shown in the welcome guide
+9:15 p.m.   grace, on call: ada's sessions and tokens revoked in the identity provider
+9:20 p.m.   MDM lock command, message "call +33 1 00 00 00 00"
+9:25 p.m.   MDM report: disk encrypted, last check-in 6:40 p.m.; evidence exported
+9:30 p.m.   inventory: ACME-0412 "lost", 6:52 p.m. train
+Monday      ada gets a laptop from the buffer stock, finds her files in the drive
+D+7         not found: remote wipe, insurance report, note to the DPO
+```
+
+**The answer to avoid**: "I wipe the laptop right away and that's it." The wipe only goes out at the device's next connection, and meanwhile the open sessions remain the real danger.
+
+**My 30-second answer**:
+
+> "The danger is the open sessions, not the hardware. So I first revoke sessions and tokens in the identity provider, which acts immediately on the server side, then I lock the device through the MDM with a message for whoever finds it. I check in the MDM that the disk was encrypted and I export that evidence. If the theft is certain or the laptop is not found after a few days, I wipe it remotely, knowing the command only goes out at its next connection. I give the person a laptop from the buffer stock, and I tell the data protection officer, who assesses the breach."
+
+**Read next**: [Loss and theft](../../knowledge/workplace.md#loss-and-theft), [Disk encryption](../../knowledge/workplace.md#disk-encryption), [Compromised account](../../knowledge/workplace.md#compromised-account-contain-then-investigate)
+
+## Vendors and business continuity
+
+### "How do you manage your vendors and contracts?", "What is an SLA worth?"
+
+**In plain words.** The identity provider, the suite, the MDM, the internet provider: almost everything I administer belongs to someone else. I choose them on written criteria, I watch their due dates, and I prepare my exit from the day I sign. An SLA helps me claim a credit after an outage; it does not pay back what the outage cost.
+
+- Choosing: deal-breaker criteria written before the demos (SSO and SCIM in the targeted plan, full export, GDPR processing agreement), a trial with real users, a security questionnaire matched to the risk.
+- The SLA is a service level commitment; the remedy is often a <span class="term" data-term="service-credit">service credit</span> I must claim myself, not a penalty. A real example: Google Workspace promises 99.9% a month, and the credits (3, 7 or 15 days) are the "sole and exclusive remedy".
+- A renewal calendar with automatic renewal notice dates, certificates and domain names, an alert and an owner per row.
+- The <span class="term" data-term="exit-clause">exit clause</span> is negotiated at signature: export format, access period after the end, certified deletion; I test the export during the trial.
+- Before each renewal, I check the licences actually used.
+
+**Concrete example.** What a 99.9% SLA is worth in a month with an outage [example figures]:
+
+| | Value |
+|---|---|
+| contract | 300 licences at 15 € per month, 4,500 € per month |
+| March outage | 9 hours, availability 98.8% |
+| credit due under the SLA | 7 days of service, about 1,000 €, to claim yourself within the deadline |
+| real cost | 300 people half blocked for 9 hours |
+| what really limited the loss | the channel outside the suite and the degraded mode prepared in advance |
+
+**The answer to avoid**: "We have a 99.9% SLA, so we're covered." 99.9% already allows about 43 minutes of downtime a month with no remedy at all, and the credit beyond that does not cover what the outage costs.
+
+**My 30-second answer**:
+
+> "I choose a vendor on criteria written before the demos: SSO and SCIM in the targeted plan, full data export, a GDPR processing agreement, then a trial with real users and a security questionnaire matched to the risk. I keep a renewal calendar with notice dates, certificates and domains, and I check the licences actually used before renewing. The exit is negotiated at signature, and I test the export during the trial. An SLA is a service level commitment: the remedy is often a credit I must claim myself, not a penalty. At Google Workspace, for example, it is a few days of service, which does not cover a morning lost by 300 people: my preparation is what covers it."
+
+**Read next**: [Vendors and contracts](../../knowledge/workplace.md#vendors-and-contracts), [SLA: a service level commitment](../../knowledge/workplace.md#sla-a-service-level-commitment), [Renewal calendar](../../knowledge/workplace.md#renewal-calendar), [Exit clauses and data export](../../knowledge/workplace.md#exit-clauses-and-data-export), [Security questionnaires](../../knowledge/workplace.md#security-questionnaires)
+
+### "Google Workspace or the identity provider goes down for 300 people: what had you prepared?"
+
+**In plain words.** On a Monday at 9 a.m., the suite stops answering. Nobody can read mail, open chat or the ticketing tool, so nobody can even report the outage. What I do during the outage matters little; what matters is what I prepared before: figures, a channel, a degraded mode, emergency accounts and a tested runbook.
+
+- Figures set with the business: RTO (how long without the service) and RPO (how much work lost), for example 4 hours and a few minutes for the suite [example values].
+- An <span class="term" data-term="out-of-band-channel">out-of-band channel</span>: a status page hosted elsewhere, bulk SMS, a phone tree; it depends neither on SSO nor on mail.
+- A <span class="term" data-term="degraded-mode">degraded mode</span> written per vital service: an urgent request form outside the suite, an encrypted export of emergency contacts, a fallback video meeting point.
+- Non-federated emergency accounts in the critical consoles, tested every quarter, to be able to suspend an account even during the outage.
+- A runbook printed and offline, tested by a tabletop exercise at least once a year; after the outage, I claim the SLA credit and run a postmortem.
+
+**Concrete example.** The Monday of the outage, at acme [example times]:
+
+| Time | What happens | What had been prepared |
+|---|---|---|
+| 9:00 a.m. | the suite probe turns red, Google's status page too | a probe that tests mail and documents every 5 minutes |
+| 9:10 a.m. | ada, incident commander, sends an SMS to everyone: "suite unavailable, do not reset your password, update at 9:40 a.m." | the SMS tool, fed every week from the HRIS |
+| 9:30 a.m. | payroll must send a file to the bank before noon | HR's degraded mode: offline copy of the payroll folder on an encrypted laptop |
+| 9:45 a.m. | an urgent departure must be cut off | an emergency account that does not depend on SSO |
+| 11:20 a.m. | the service is back; runbook checks | runbook tested during the October exercise |
+| D+5 | postmortem, credit request to Google | calendar: claim deadline noted in the contract file |
+
+**The answer to avoid**: "I open a ticket with Google and send an email to everyone to warn them." The email goes through the suite that is down: nobody will get it.
+
+**My 30-second answer**:
+
+> "During the outage, I can no longer invent anything, so everything happens before. I had set an RTO and an RPO with the business for the suite and for identity, to know what I had to prepare. I had a channel outside the suite, a status page hosted elsewhere and SMS, because an email announcing a mail outage does not go out. Each vital service had its degraded mode, like an urgent request form outside the suite, and I had non-federated emergency accounts to act even without SSO. All of this fits in a printed runbook, tested by a tabletop exercise, and after the outage I claim the SLA credit and run a postmortem."
+
+**Read next**: [Business continuity](../../knowledge/workplace.md#business-continuity), [RTO and RPO in workplace terms](../../knowledge/workplace.md#rto-and-rpo-in-workplace-terms), [Three outages to prepare for](../../knowledge/workplace.md#three-outages-to-prepare-for-identity-suite-office-internet), [Degraded mode and a channel outside the suite](../../knowledge/workplace.md#degraded-mode-and-a-channel-outside-the-suite), [Tested runbooks](../../knowledge/workplace.md#tested-runbooks), [Emergency accounts](../../knowledge/workplace.md#emergency-accounts-break-glass)
+
 ## Behavioural questions
 
 !!! info "Preparing lived stories"

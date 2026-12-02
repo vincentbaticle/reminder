@@ -8060,6 +8060,240 @@ window.REMINDER_TERMS = {
    "definition": "Base de données SQL embarquée dans une bibliothèque, sans serveur, pensée pour l’analyse, avec un SQL proche de PostgreSQL.",
    "example": "import duckdb\ncon = duckdb.connect()\ncon.execute(\"CREATE TABLE t AS SELECT 1 AS id\")\nprint(con.execute(\"SELECT count(*) FROM t\").fetchone())",
    "example_is_code": true
+  },
+  "dns": {
+   "term": "DNS",
+   "definition": "Annuaire d'internet et des réseaux internes : il traduit un nom lisible en adresse IP que l'ordinateur peut joindre.",
+   "example": "dig wiki.acme.example\nwiki.acme.example.  300  IN  A  10.20.4.15",
+   "example_is_code": true
+  },
+  "dns-resolver": {
+   "term": "Résolveur DNS",
+   "definition": "Serveur auquel l'ordinateur pose ses questions DNS : il va chercher la réponse auprès des serveurs qui font autorité et la garde en mémoire pendant le TTL.",
+   "example": "Le portable d'ada demande l'adresse du wiki au résolveur du bureau, 10.20.0.53, qui répond depuis sa mémoire en 1 ms.",
+   "example_is_code": false
+  },
+  "dns-record": {
+   "term": "Enregistrement DNS",
+   "definition": "Une ligne de l'annuaire DNS : un nom, un type (A pour une adresse IPv4, CNAME pour un alias, MX pour les mails), une valeur et un TTL.",
+   "example": "status.acme.example.  300  IN  A  203.0.113.10",
+   "example_is_code": true
+  },
+  "dhcp": {
+   "term": "DHCP",
+   "definition": "Protocole qui donne automatiquement à un appareil qui arrive sur le réseau son adresse IP, sa passerelle et les résolveurs DNS à utiliser.",
+   "example": "Le portable de grace se connecte au Wi-Fi et reçoit 10.20.3.18, la passerelle 10.20.0.1 et le résolveur 10.20.0.53.",
+   "example_is_code": false
+  },
+  "dhcp-lease": {
+   "term": "Bail DHCP",
+   "definition": "Durée pendant laquelle une adresse IP prêtée par le DHCP reste réservée à un appareil ; l'appareil la renouvelle avant la fin, sinon elle est rendue.",
+   "example": "Sur le Wi-Fi invité, le bail est d'une heure : l'adresse d'un visiteur parti est libérée peu après son départ.",
+   "example_is_code": false
+  },
+  "access-point": {
+   "term": "Borne Wi-Fi",
+   "definition": "Équipement qui émet le Wi-Fi dans une zone et relie les appareils sans fil au réseau câblé. Un bureau en a plusieurs, pilotées par un contrôleur.",
+   "example": "Le deuxième étage d'acme a six bornes ; celle de la salle du fond sert 40 appareils à 10 h.",
+   "example_is_code": false
+  },
+  "wifi-channel": {
+   "term": "Canal Wi-Fi",
+   "definition": "Portion de fréquence sur laquelle une borne émet. Deux bornes voisines sur le même canal, ou sur des canaux qui se chevauchent, se gênent et ralentissent.",
+   "example": "Sur 2,4 GHz, les bornes voisines sont réglées sur les canaux 1, 6 et 11, les seuls qui ne se chevauchent pas.",
+   "example_is_code": false
+  },
+  "radius": {
+   "term": "RADIUS",
+   "definition": "Protocole et serveur d'authentification réseau : la borne Wi-Fi ou le commutateur lui demande si un appareil a le droit d'entrer, et il répond oui ou non.",
+   "example": "Le portable d'ada présente son certificat ; le serveur RADIUS vérifie qu'il est valide et émis par acme, puis accepte.",
+   "example_is_code": false
+  },
+  "tls": {
+   "term": "TLS",
+   "definition": "Protocole qui chiffre l'échange entre un client et un serveur et prouve l'identité du serveur par un certificat. C'est le « s » de https.",
+   "example": "Le navigateur d'ada ouvre https://wiki.acme.example : l'échange est chiffré, et le certificat prouve que c'est bien le wiki d'acme.",
+   "example_is_code": false
+  },
+  "certificate-authority": {
+   "term": "Autorité de certification",
+   "definition": "Organisme qui signe des certificats après avoir vérifié que le demandeur contrôle bien le nom. Les navigateurs et les systèmes font confiance à une liste d'autorités.",
+   "example": "Une autorité publique signe le certificat de status.acme.example ; une autorité interne d'acme signe ceux des portables pour le Wi-Fi.",
+   "example_is_code": false
+  },
+  "chain-of-trust": {
+   "term": "Chaîne de confiance",
+   "definition": "Suite de certificats qui relie le certificat d'un serveur à une racine connue de l'appareil : chaque maillon est signé par le suivant.",
+   "example": "wiki.acme.example est signé par un intermédiaire, lui-même signé par une racine présente dans le magasin de confiance du Mac d'ada.",
+   "example_is_code": false
+  },
+  "tls-inspection": {
+   "term": "Inspection TLS",
+   "definition": "Technique d'un proxy qui déchiffre le trafic chiffré pour l'examiner, puis le rechiffre avec un certificat qu'il fabrique, signé par une racine de l'entreprise.",
+   "example": "Le jour où l'inspection est activée, npm install échoue chez grace : Node.js ne connaît pas la racine du proxy.",
+   "example_is_code": false
+  },
+  "forward-proxy": {
+   "term": "Proxy sortant",
+   "definition": "Serveur par lequel passe la navigation des salariés vers internet, pour la filtrer, la journaliser ou l'inspecter. L'inverse du reverse proxy, placé devant une application.",
+   "example": "Le proxy d'acme bloque la catégorie « logiciels piratés » sur tous les postes, même en télétravail.",
+   "example_is_code": false
+  },
+  "split-dns": {
+   "term": "Split DNS",
+   "definition": "Configuration où le même nom reçoit des réponses différentes selon qu'on le demande depuis le réseau interne ou depuis internet.",
+   "example": "Au bureau, wiki.acme.example donne 10.20.4.15 ; depuis internet, le DNS public ne le connaît pas.",
+   "example_is_code": false
+  },
+  "hairpin-nat": {
+   "term": "Hairpin NAT",
+   "definition": "Capacité d'un routeur à renvoyer vers l'intérieur une connexion qui vise sa propre adresse publique depuis le réseau interne. Sans elle, une appli hébergée au bureau n'est pas joignable par son adresse publique depuis le bureau.",
+   "example": "L'outil de planning est hébergé au bureau : depuis la 4G, 203.0.113.20 répond ; depuis le Wi-Fi du bureau, la connexion n'aboutit pas.",
+   "example_is_code": false
+  },
+  "vlan": {
+   "term": "VLAN",
+   "definition": "Réseau local virtuel : plusieurs réseaux séparés qui partagent les mêmes câbles et les mêmes bornes, chacun avec sa plage d'adresses et ses règles.",
+   "example": "Chez acme, le VLAN 10 porte les portables des salariés, le VLAN 20 les invités et le VLAN 30 les caméras.",
+   "example_is_code": false
+  },
+  "network-segmentation": {
+   "term": "Segmentation réseau",
+   "definition": "Découper un réseau en zones séparées et ne laisser passer entre elles que les flux nécessaires, pour limiter ce qu'un appareil compromis peut atteindre.",
+   "example": "Une caméra piratée à l'accueil ne voit que le serveur d'enregistrement, pas les portables.",
+   "example_is_code": false
+  },
+  "iot-device": {
+   "term": "Objet connecté",
+   "definition": "Appareil relié au réseau qui n'est pas un ordinateur de travail : imprimante, écran de salle de réunion, lecteur de badges, caméra. Souvent peu mis à jour.",
+   "example": "L'écran de la salle de réunion tourne sur un système que le fabricant n'a plus mis à jour depuis deux ans.",
+   "example_is_code": false
+  },
+  "asset-inventory": {
+   "term": "Inventaire du parc",
+   "definition": "Liste de tous les appareils de l'entreprise avec leur numéro de série, leur état, leur détenteur et leur fin de garantie, de l'achat à la sortie du parc.",
+   "example": "ACME-0412 : portable 14 pouces, attribué à ada, garantie jusqu'au 2028-03-03.",
+   "example_is_code": false
+  },
+  "asset-tag": {
+   "term": "Étiquette d'inventaire",
+   "definition": "Étiquette collée sur un appareil, avec un numéro ou un code-barres, qui renvoie à sa ligne dans l'inventaire du parc.",
+   "example": "Le support scanne l'étiquette ACME-0412 au retour du portable de grace, et l'inventaire passe à « rendu ».",
+   "example_is_code": false
+  },
+  "device-refresh-cycle": {
+   "term": "Cycle de renouvellement",
+   "definition": "Âge auquel un type d'appareil est remplacé, fixé par profil et ajusté selon l'état réel et la fin des mises à jour du système.",
+   "example": "Chez acme, les portables de développeurs sont renouvelés à 3 ans, les portables standard à 4 ans (durées d'exemple).",
+   "example_is_code": false
+  },
+  "procurement": {
+   "term": "Achats",
+   "definition": "Le processus qui choisit, commande et paie le matériel et les services : catalogue, devis, bon de commande, réception.",
+   "example": "La commande de 20 portables passe par le revendeur habituel, qui inscrit les numéros de série dans Apple Business Manager.",
+   "example_is_code": false
+  },
+  "hardware-warranty": {
+   "term": "Garantie matériel",
+   "definition": "Engagement du constructeur à réparer ou remplacer un appareil en panne pendant une durée fixe ; une extension peut couvrir la casse ou l'intervention sur place.",
+   "example": "L'écran fendu du portable d'ada est remplacé sans frais : sa garantie avec casse court jusqu'en 2028.",
+   "example_is_code": false
+  },
+  "secure-wipe": {
+   "term": "Effacement sécurisé",
+   "definition": "Effacement qui rend les données d'un appareil irrécupérables, même avec un outil de récupération. Sur un disque chiffré, détruire la clé suffit.",
+   "example": "Avant de passer le portable de grace à ada, le MDM envoie la commande d'effacement : la clé de chiffrement est détruite.",
+   "example_is_code": false
+  },
+  "activation-lock": {
+   "term": "Verrouillage d'activation",
+   "definition": "Protection d'Apple qui lie un appareil à un compte Apple : après effacement, il refuse de redémarrer sans ce compte, sauf code de contournement gardé par le MDM.",
+   "example": "Le Mac rendu par grace reste bloqué sur l'écran d'activation tant que le MDM n'a pas levé le verrou.",
+   "example_is_code": false
+  },
+  "remote-lock": {
+   "term": "Verrouillage à distance",
+   "definition": "Commande du MDM qui verrouille un appareil perdu avec un code et un message, sans effacer ses données. Elle part à la prochaine connexion de l'appareil.",
+   "example": "Le portable oublié dans le train affiche « appelez le +33 1 00 00 00 00 » et demande un code à six chiffres.",
+   "example_is_code": false
+  },
+  "vendor-management": {
+   "term": "Gestion des fournisseurs",
+   "definition": "Suivre chaque fournisseur de son choix à sa sortie : critères, contrat, niveau de risque, échéances, qualité du service, export des données.",
+   "example": "Chaque fournisseur d'acme a un propriétaire, un niveau de risque et une ligne dans le calendrier des renouvellements.",
+   "example_is_code": false
+  },
+  "service-credit": {
+   "term": "Avoir de service",
+   "definition": "Recours le plus courant d'un SLA non tenu : des jours de service ajoutés ou une remise sur une facture future, souvent à réclamer soi-même dans un délai fixé.",
+   "example": "Après une panne de 9 heures, acme réclame 7 jours de service gratuits prévus par le SLA de sa suite.",
+   "example_is_code": false
+  },
+  "auto-renewal": {
+   "term": "Tacite reconduction",
+   "definition": "Clause qui renouvelle un contrat automatiquement à l'échéance si le client ne le résilie pas avant un préavis.",
+   "example": "Sans résiliation 60 jours avant le 31 janvier, le contrat de l'outil de tickets repart pour un an.",
+   "example_is_code": false
+  },
+  "exit-clause": {
+   "term": "Clause de sortie",
+   "definition": "Partie du contrat qui dit comment le client part : export des données et format, durée d'accès après la fin, suppression et attestation, aide à la migration.",
+   "example": "Le contrat garantit à acme 60 jours de lecture seule et un export complet en JSON après la résiliation.",
+   "example_is_code": false
+  },
+  "data-processing-agreement": {
+   "term": "Contrat de sous-traitance RGPD",
+   "definition": "Contrat exigé par l'article 28 du RGPD quand un fournisseur traite des données personnelles pour le compte de l'entreprise : finalités, sécurité, sous-traitants, suppression en fin de contrat.",
+   "example": "Avant de brancher l'outil de tickets au SSO, acme signe son contrat de sous-traitance et lit la liste de ses sous-traitants.",
+   "example_is_code": false
+  },
+  "security-questionnaire": {
+   "term": "Questionnaire de sécurité",
+   "definition": "Liste de questions envoyée à un fournisseur pour savoir comment il protège les données : chiffrement, MFA, incidents, hébergement. Le CAIQ de la Cloud Security Alliance en est un modèle.",
+   "example": "Pour un outil de dessin, acme pose 10 questions ; pour un MDM, elle demande un rapport SOC 2 Type II et un entretien.",
+   "example_is_code": false
+  },
+  "business-continuity": {
+   "term": "Continuité d'activité",
+   "definition": "Préparer l'entreprise à continuer à travailler quand un service vital tombe : services prioritaires, durées acceptables, mode dégradé, communication, tests.",
+   "example": "Quand la suite tombe, acme prévient par SMS et la paie part depuis une copie hors ligne préparée à l'avance.",
+   "example_is_code": false
+  },
+  "degraded-mode": {
+   "term": "Mode dégradé",
+   "definition": "Façon de travailler réduite mais utile, préparée à l'avance, pendant qu'un service vital est en panne.",
+   "example": "Pendant la panne de la suite, le support reçoit les demandes urgentes par un formulaire hébergé ailleurs et par téléphone.",
+   "example_is_code": false
+  },
+  "out-of-band-channel": {
+   "term": "Canal hors de la suite",
+   "definition": "Moyen de joindre les salariés qui ne dépend ni du fournisseur d'identité ni de la messagerie : SMS, page de statut hébergée ailleurs, chaîne téléphonique.",
+   "example": "La suite est en panne : ada envoie un SMS aux 300 salariés avec l'adresse de la page de statut.",
+   "example_is_code": false
+  },
+  "tabletop-exercise": {
+   "term": "Exercice sur table",
+   "definition": "Répétition d'une panne autour d'une table : un animateur annonce un scénario, et chacun dit ce qu'il fait, runbook en main, sans rien toucher en production.",
+   "example": "« 9 h, le fournisseur d'identité ne répond plus » : en une heure, l'équipe découvre qu'un compte de secours a expiré.",
+   "example_is_code": false
+  },
+  "mx-record": {
+   "term": "Enregistrement MX",
+   "definition": "L'enregistrement DNS qui dit à quels serveurs livrer les mails destinés à un domaine. Il ne dit rien de qui a le droit d'envoyer au nom de ce domaine.",
+   "example": "acme.example. MX 1 smtp.google.com.",
+   "example_is_code": true
+  },
+  "apns": {
+   "term": "APNs (Apple Push Notification service)",
+   "definition": "Le service d'Apple qui réveille un appareil pour lui dire qu'une notification ou une commande l'attend. Un MDM l'utilise avec un certificat push valable un an, à renouveler avec le même compte Apple.",
+   "example": "L'IT verrouille à distance le Mac perdu d'ada : le MDM passe par APNs pour réveiller le Mac, qui vient alors chercher la commande.",
+   "example_is_code": false
+  },
+  "shared-drive": {
+   "term": "Drive partagé",
+   "definition": "Un espace de Google Drive qui appartient à l'organisation et non à une personne. Chaque membre y a un rôle (de Lecteur à Gestionnaire) qui s'applique à tout son contenu.",
+   "example": "Les fichiers du drive partagé « Finance - Clôtures » restent en place quand grace quitte l'entreprise, et tous ses membres les voient.",
+   "example_is_code": false
   }
  },
  "en": {
@@ -16120,6 +16354,240 @@ window.REMINDER_TERMS = {
    "definition": "An SQL database embedded in a library, with no server, built for analytics, with an SQL dialect close to PostgreSQL.",
    "example": "import duckdb\ncon = duckdb.connect()\ncon.execute(\"CREATE TABLE t AS SELECT 1 AS id\")\nprint(con.execute(\"SELECT count(*) FROM t\").fetchone())",
    "example_is_code": true
+  },
+  "dns": {
+   "term": "DNS",
+   "definition": "The directory of the internet and internal networks: it turns a readable name into an IP address the computer can reach.",
+   "example": "dig wiki.acme.example\nwiki.acme.example.  300  IN  A  10.20.4.15",
+   "example_is_code": true
+  },
+  "dns-resolver": {
+   "term": "DNS resolver",
+   "definition": "The server the computer sends its DNS questions to: it fetches the answer from the authoritative servers and keeps it in memory for the TTL.",
+   "example": "ada's laptop asks the office resolver, 10.20.0.53, for the wiki's address, and it answers from memory in 1 ms.",
+   "example_is_code": false
+  },
+  "dns-record": {
+   "term": "DNS record",
+   "definition": "One line of the DNS directory: a name, a type (A for an IPv4 address, CNAME for an alias, MX for mail), a value and a TTL.",
+   "example": "status.acme.example.  300  IN  A  203.0.113.10",
+   "example_is_code": true
+  },
+  "dhcp": {
+   "term": "DHCP",
+   "definition": "The protocol that automatically gives a device joining the network its IP address, its gateway and the DNS resolvers to use.",
+   "example": "grace's laptop joins the Wi-Fi and gets 10.20.3.18, gateway 10.20.0.1 and resolver 10.20.0.53.",
+   "example_is_code": false
+  },
+  "dhcp-lease": {
+   "term": "DHCP lease",
+   "definition": "How long an IP address lent by DHCP stays reserved for a device; the device renews it before the end, otherwise it is released.",
+   "example": "On the guest Wi-Fi, the lease is one hour: a departed visitor's address is freed shortly after they leave.",
+   "example_is_code": false
+  },
+  "access-point": {
+   "term": "Access point",
+   "definition": "A device that broadcasts Wi-Fi in an area and connects wireless devices to the wired network. An office has several, managed by a controller.",
+   "example": "acme's second floor has six access points; the one in the back room serves 40 devices at 10 a.m.",
+   "example_is_code": false
+  },
+  "wifi-channel": {
+   "term": "Wi-Fi channel",
+   "definition": "The slice of frequency an access point transmits on. Two neighbouring access points on the same channel, or on overlapping channels, interfere and slow down.",
+   "example": "On 2.4 GHz, neighbouring access points are set to channels 1, 6 and 11, the only ones that do not overlap.",
+   "example_is_code": false
+  },
+  "radius": {
+   "term": "RADIUS",
+   "definition": "A network authentication protocol and server: the Wi-Fi access point or the switch asks it whether a device may get in, and it answers yes or no.",
+   "example": "ada's laptop presents its certificate; the RADIUS server checks it is valid and issued by acme, then accepts.",
+   "example_is_code": false
+  },
+  "tls": {
+   "term": "TLS",
+   "definition": "The protocol that encrypts the exchange between a client and a server and proves the server's identity with a certificate. It is the \"s\" in https.",
+   "example": "ada's browser opens https://wiki.acme.example: the exchange is encrypted, and the certificate proves it really is acme's wiki.",
+   "example_is_code": false
+  },
+  "certificate-authority": {
+   "term": "Certificate authority",
+   "definition": "An organisation that signs certificates after checking that the requester really controls the name. Browsers and operating systems trust a list of authorities.",
+   "example": "A public authority signs the certificate for status.acme.example; an internal acme authority signs the laptops' Wi-Fi certificates.",
+   "example_is_code": false
+  },
+  "chain-of-trust": {
+   "term": "Chain of trust",
+   "definition": "The sequence of certificates that links a server's certificate to a root the device knows: each link is signed by the next one.",
+   "example": "wiki.acme.example is signed by an intermediate, itself signed by a root present in the trust store of ada's Mac.",
+   "example_is_code": false
+  },
+  "tls-inspection": {
+   "term": "TLS inspection",
+   "definition": "A technique where a proxy decrypts encrypted traffic to examine it, then re-encrypts it with a certificate it makes, signed by a company root.",
+   "example": "The day inspection is switched on, npm install fails for grace: Node.js does not know the proxy's root.",
+   "example_is_code": false
+  },
+  "forward-proxy": {
+   "term": "Forward proxy",
+   "definition": "A server that employees' internet browsing goes through, to filter, log or inspect it. The opposite of the reverse proxy, placed in front of an application.",
+   "example": "acme's proxy blocks the \"pirated software\" category on every laptop, even when working from home.",
+   "example_is_code": false
+  },
+  "split-dns": {
+   "term": "Split DNS",
+   "definition": "A setup where the same name gets different answers depending on whether it is asked from the internal network or from the internet.",
+   "example": "At the office, wiki.acme.example gives 10.20.4.15; from the internet, the public DNS does not know it.",
+   "example_is_code": false
+  },
+  "hairpin-nat": {
+   "term": "Hairpin NAT",
+   "definition": "A router's ability to send back inside a connection aimed at its own public address from the internal network. Without it, an app hosted at the office cannot be reached by its public address from the office.",
+   "example": "The scheduling tool is hosted at the office: over 4G, 203.0.113.20 answers; from the office Wi-Fi, the connection fails.",
+   "example_is_code": false
+  },
+  "vlan": {
+   "term": "VLAN",
+   "definition": "Virtual local area network: several separate networks sharing the same cables and access points, each with its own address range and rules.",
+   "example": "At acme, VLAN 10 carries employee laptops, VLAN 20 guests and VLAN 30 cameras.",
+   "example_is_code": false
+  },
+  "network-segmentation": {
+   "term": "Network segmentation",
+   "definition": "Splitting a network into separate zones and only letting the needed flows through between them, to limit what a compromised device can reach.",
+   "example": "A hacked reception camera only sees the recording server, not the laptops.",
+   "example_is_code": false
+  },
+  "iot-device": {
+   "term": "Connected device",
+   "definition": "A networked device that is not a work computer: printer, meeting room screen, badge reader, camera. Often rarely updated.",
+   "example": "The meeting room screen runs a system its manufacturer has not updated for two years.",
+   "example_is_code": false
+  },
+  "asset-inventory": {
+   "term": "Asset inventory",
+   "definition": "The list of every company device with its serial number, status, holder and end of warranty, from purchase to retirement.",
+   "example": "ACME-0412: 14-inch laptop, assigned to ada, warranty until 2028-03-03.",
+   "example_is_code": false
+  },
+  "asset-tag": {
+   "term": "Asset tag",
+   "definition": "A label stuck on a device, with a number or barcode, that points to its row in the asset inventory.",
+   "example": "Support scans the ACME-0412 tag when grace's laptop comes back, and the inventory moves to \"returned\".",
+   "example_is_code": false
+  },
+  "device-refresh-cycle": {
+   "term": "Refresh cycle",
+   "definition": "The age at which a type of device is replaced, set per profile and adjusted to the real state and the end of operating system updates.",
+   "example": "At acme, developer laptops are renewed at 3 years, standard laptops at 4 years (example durations).",
+   "example_is_code": false
+  },
+  "procurement": {
+   "term": "Procurement",
+   "definition": "The process that chooses, orders and pays for hardware and services: catalogue, quote, purchase order, receipt.",
+   "example": "The order of 20 laptops goes through the usual reseller, which registers the serial numbers in Apple Business Manager.",
+   "example_is_code": false
+  },
+  "hardware-warranty": {
+   "term": "Hardware warranty",
+   "definition": "The manufacturer's commitment to repair or replace a failed device for a fixed period; an extension can cover damage or on-site service.",
+   "example": "The cracked screen on ada's laptop is replaced at no cost: her warranty with damage cover runs until 2028.",
+   "example_is_code": false
+  },
+  "secure-wipe": {
+   "term": "Secure wipe",
+   "definition": "A wipe that makes a device's data unrecoverable, even with a recovery tool. On an encrypted disk, destroying the key is enough.",
+   "example": "Before handing grace's laptop to ada, the MDM sends the erase command: the encryption key is destroyed.",
+   "example_is_code": false
+  },
+  "activation-lock": {
+   "term": "Activation Lock",
+   "definition": "An Apple protection that ties a device to an Apple Account: after a wipe, it refuses to start without that account, unless a bypass code kept by the MDM is used.",
+   "example": "The Mac returned by grace stays stuck on the activation screen until the MDM lifts the lock.",
+   "example_is_code": false
+  },
+  "remote-lock": {
+   "term": "Remote lock",
+   "definition": "An MDM command that locks a lost device with a code and a message, without erasing its data. It goes out at the device's next connection.",
+   "example": "The laptop left on the train shows \"call +33 1 00 00 00 00\" and asks for a six-digit code.",
+   "example_is_code": false
+  },
+  "vendor-management": {
+   "term": "Vendor management",
+   "definition": "Following each vendor from selection to exit: criteria, contract, risk level, due dates, service quality, data export.",
+   "example": "Each acme vendor has an owner, a risk level and a row in the renewal calendar.",
+   "example_is_code": false
+  },
+  "service-credit": {
+   "term": "Service credit",
+   "definition": "The most common remedy for a missed SLA: days of service added or a discount on a future invoice, often to be claimed by the customer within a set deadline.",
+   "example": "After a 9-hour outage, acme claims the 7 free days of service provided by its suite's SLA.",
+   "example_is_code": false
+  },
+  "auto-renewal": {
+   "term": "Automatic renewal",
+   "definition": "A clause that renews a contract automatically at the end date unless the customer cancels before a notice period.",
+   "example": "Without cancellation 60 days before January 31, the ticketing tool contract restarts for a year.",
+   "example_is_code": false
+  },
+  "exit-clause": {
+   "term": "Exit clause",
+   "definition": "The part of the contract that says how the customer leaves: data export and format, access period after the end, deletion and certificate, migration help.",
+   "example": "The contract guarantees acme 60 days of read-only access and a full JSON export after termination.",
+   "example_is_code": false
+  },
+  "data-processing-agreement": {
+   "term": "GDPR data processing agreement",
+   "definition": "The contract required by GDPR article 28 when a vendor processes personal data on behalf of the company: purposes, security, sub-processors, deletion at the end of the contract.",
+   "example": "Before connecting the ticketing tool to SSO, acme signs its processing agreement and reads its list of sub-processors.",
+   "example_is_code": false
+  },
+  "security-questionnaire": {
+   "term": "Security questionnaire",
+   "definition": "A list of questions sent to a vendor to learn how it protects data: encryption, MFA, incidents, hosting. The Cloud Security Alliance CAIQ is one template.",
+   "example": "For a diagramming tool, acme asks 10 questions; for an MDM, it asks for a SOC 2 Type II report and an interview.",
+   "example_is_code": false
+  },
+  "business-continuity": {
+   "term": "Business continuity",
+   "definition": "Preparing the company to keep working when a vital service goes down: priority services, acceptable durations, degraded mode, communication, tests.",
+   "example": "When the suite goes down, acme warns people by SMS and payroll goes out from an offline copy prepared in advance.",
+   "example_is_code": false
+  },
+  "degraded-mode": {
+   "term": "Degraded mode",
+   "definition": "A reduced but useful way of working, prepared in advance, while a vital service is down.",
+   "example": "During the suite outage, support takes urgent requests through a form hosted elsewhere and by phone.",
+   "example_is_code": false
+  },
+  "out-of-band-channel": {
+   "term": "Out-of-band channel",
+   "definition": "A way to reach employees that depends neither on the identity provider nor on mail: SMS, a status page hosted elsewhere, a phone tree.",
+   "example": "The suite is down: ada sends an SMS to the 300 employees with the status page address.",
+   "example_is_code": false
+  },
+  "tabletop-exercise": {
+   "term": "Tabletop exercise",
+   "definition": "A rehearsal of an outage around a table: a facilitator announces a scenario, and each person says what they do, runbook in hand, without touching production.",
+   "example": "\"9 a.m., the identity provider stops answering\": within an hour, the team finds that an emergency account has expired.",
+   "example_is_code": false
+  },
+  "mx-record": {
+   "term": "MX record",
+   "definition": "The DNS record that says which servers receive the mail addressed to a domain. It says nothing about who may send on behalf of that domain.",
+   "example": "acme.example. MX 1 smtp.google.com.",
+   "example_is_code": true
+  },
+  "apns": {
+   "term": "APNs (Apple Push Notification service)",
+   "definition": "Apple's service that wakes a device up to tell it a notification or a command is waiting. An MDM uses it with a push certificate valid for one year, to be renewed with the same Apple account.",
+   "example": "IT remotely locks ada's lost Mac: the MDM goes through APNs to wake the Mac, which then fetches the command.",
+   "example_is_code": false
+  },
+  "shared-drive": {
+   "term": "Shared drive",
+   "definition": "A Google Drive space that belongs to the organization and not to a person. Each member has a role in it (from Viewer to Manager) that applies to all of its content.",
+   "example": "The files of the \"Finance - Closings\" shared drive stay in place when grace leaves the company, and all its members can see them.",
+   "example_is_code": false
   }
  }
 };

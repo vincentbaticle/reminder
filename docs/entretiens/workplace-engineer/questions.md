@@ -1245,6 +1245,348 @@ Le jour où le support part chez un prestataire, la première ligne devient un S
 
 **À relire** : [Fournisseur d'identité et SSO](../../knowledge/workplace.md#fournisseur-didentite-et-sso), [Niveaux de sévérité](../../knowledge/incidents.md#niveaux-de-severite), [Runbooks et playbooks](../../knowledge/incidents.md#runbooks-et-playbooks)
 
+## Réseau
+
+### « Comment diagnostiques-tu un problème de DNS ? »
+
+**En clair.** ada écrit au support : « le wiki ne marche plus ». Le wiki tourne très bien, mais son portable ne trouve plus l'adresse qui correspond au nom `wiki.acme.example`. Avant de chercher plus loin, je vérifie si le nom se traduit bien en adresse : c'est une commande, et ça coupe le problème en deux.
+
+- Le <span class="term" data-term="dns">DNS</span> traduit un nom en adresse IP ; le poste pose la question à un <span class="term" data-term="dns-resolver">résolveur DNS</span>, qui garde la réponse en mémoire pendant le TTL.
+- Je pose la même question à deux résolveurs : celui du bureau (`dig wiki.acme.example`) et un résolveur public (`dig @1.1.1.1 wiki.acme.example`), et je compare.
+- Je lis trois choses : le statut (`NOERROR`, `NXDOMAIN`, `SERVFAIL`), l'adresse rendue, et le serveur qui a répondu.
+- `NOERROR` avec la bonne adresse : le DNS va bien, je cherche plus loin (pare-feu, application, certificat). `NXDOMAIN` au bureau seulement : la zone interne ne connaît pas ce nom. Ancienne adresse : le TTL n'est pas écoulé.
+- Je vérifie enfin si tout le bureau est touché : un seul résolveur en panne bloque tout le monde, même si internet marche.
+
+**Exemple concret.** Le ticket d'ada, pas à pas [adresses d'exemple] :
+
+``` { .text .ex-illus title="Illustration · le diagnostic du ticket d'ada" }
+1. ping 10.20.4.15                    répond : le serveur du wiki est en vie
+2. dig wiki.acme.example              status: NOERROR, adresse 10.20.9.40, SERVER 10.20.0.53
+3. l'adresse 10.20.9.40 est l'ancienne : le wiki a déménagé hier sur 10.20.4.15
+4. TTL de l'enregistrement : 86400 s, soit 24 h ; le résolveur garde l'ancienne réponse
+5. correction : vider le cache du résolveur du bureau ; ada recharge, le wiki s'ouvre
+6. leçon : baisser le TTL à 300 s quelques jours avant un déménagement
+```
+
+**La phrase à éviter** : « Je redémarre le portable et je vide le cache du navigateur. » Ça ne touche ni le résolveur ni l'enregistrement, et je ne sais toujours pas d'où vient la panne.
+
+**Ma réponse en 30 secondes** :
+
+> « Le DNS traduit un nom comme wiki.acme.example en adresse IP, et le poste pose la question à un résolveur qui garde la réponse un moment. Pour diagnostiquer, je pose la même question avec dig au résolveur du bureau puis à un résolveur public, et je compare le statut, l'adresse et le serveur qui a répondu. Si j'ai NOERROR avec la bonne adresse, le DNS va bien et je cherche plus loin, du côté du pare-feu ou de l'application. Si le bureau répond NXDOMAIN et le public NOERROR, c'est la zone interne qui ne connaît pas le nom ; si j'ai une ancienne adresse, le TTL n'est pas écoulé. Et je vérifie si tout le bureau est touché, parce qu'un résolveur en panne bloque tout le monde même quand internet marche. »
+
+**À relire** : [DNS : comment je diagnostique une panne](../../knowledge/workplace.md#dns-comment-je-diagnostique-une-panne), [Split DNS](../../knowledge/workplace.md#split-dns-joignable-depuis-internet-pas-depuis-le-bureau)
+
+### « Quelle différence entre DNS et DHCP ? »
+
+**En clair.** grace arrive au bureau, son portable se connecte au Wi-Fi. Le DHCP lui donne une adresse et lui dit quel annuaire utiliser ; ensuite, à chaque site ouvert, le DNS lui traduit le nom en adresse. Le premier configure le poste à l'arrivée, le second répond aux questions toute la journée.
+
+- Le <span class="term" data-term="dhcp">DHCP</span> (RFC 2131, 1997) **donne** la configuration réseau : adresse IP, passerelle, résolveurs DNS, pour une durée limitée, le <span class="term" data-term="dhcp-lease">bail DHCP</span>.
+- Le DNS **répond** à « quelle adresse pour ce nom ? », à chaque nom ouvert.
+- Panne de DHCP : le poste n'a pas d'adresse, il s'en donne une en `169.254.x.x` et ne sort plus (« connecté, mais pas d'internet »).
+- Panne de DNS : le poste a une adresse normale, les adresses IP répondent, les noms non.
+- Je commence donc par l'adresse du poste, puis je teste un nom avec `dig`.
+
+**Exemple concret.** Deux tickets le même matin, deux causes :
+
+| Ticket | Ce que je vois | Cause | Correction |
+|---|---|---|---|
+| grace : « Wi-Fi connecté, pas d'internet » | adresse `169.254.23.7` | la plage DHCP est pleine : 60 visiteurs d'un séminaire partagent le réseau des salariés | un réseau et une plage par population, un bail court pour les invités |
+| ada : « aucun site ne s'ouvre » | adresse `10.20.3.18` normale, `ping 1.1.1.1` répond, `dig` ne répond pas | le résolveur du bureau est en panne | redémarrer le résolveur, et en prévoir un second |
+
+**La phrase à éviter** : « Le DHCP, c'est ce qui donne les noms aux machines. » Je mélange les deux rôles, et je cherche au mauvais endroit le jour de la panne.
+
+**Ma réponse en 30 secondes** :
+
+> « Le DHCP configure le poste quand il arrive sur le réseau : il lui prête une adresse IP pour une durée limitée, et lui dit quelle passerelle et quels résolveurs DNS utiliser. Le DNS répond ensuite, à chaque site ouvert, à la question : quelle adresse pour ce nom ? Quand le DHCP tombe, le poste se donne une adresse en 169.254 et n'a plus d'internet, alors qu'il se dit connecté. Quand le DNS tombe, le poste a une adresse normale, les adresses IP répondent, mais aucun nom ne marche. C'est pour ça que je regarde d'abord l'adresse du poste, puis que je teste un nom avec dig. »
+
+**À relire** : [DNS ou DHCP : qui fait quoi](../../knowledge/workplace.md#dns-ou-dhcp-qui-fait-quoi), [Segmenter : salariés, invités et objets connectés](../../knowledge/workplace.md#segmenter-salaries-invites-et-objets-connectes)
+
+### « Le Wi-Fi du bureau est lent, comment cherches-tu ? »
+
+**En clair.** « Le Wi-Fi est lent » peut vouloir dire trois choses : le signal n'arrive pas jusqu'au bureau d'ada, les bornes se gênent entre elles, ou son portable n'a plus le droit d'entrer. Je sépare ces trois causes avant d'acheter quoi que ce soit.
+
+- Je demande où et quand : une seule salle (couverture), tout le bureau à 10 h (saturation), un seul portable (authentification), tout le monde d'un coup (un changement d'hier).
+- Couverture : je mesure le signal à l'endroit de la plainte ; un mur porteur ou une borne trop loin suffit.
+- Saturation : je regarde le nombre d'appareils par borne et les canaux ; sur 2,4 GHz, seuls les <span class="term" data-term="wifi-channel">canaux Wi-Fi</span> 1, 6 et 11 ne se chevauchent pas.
+- Authentification : avec 802.1X, chaque portable entre avec un certificat poussé par le MDM ; un certificat expiré ou un profil manquant se lit dans les journaux du serveur RADIUS.
+- Je n'ajoute pas de bornes sans mesure : elles se gêneraient sur les mêmes canaux.
+
+**Exemple concret.** La plainte de la salle du fond, pas à pas [valeurs d'exemple] :
+
+1. ada, en visio dans la salle du fond, décroche trois fois par réunion ; ses collègues de l'open space n'ont rien.
+2. `netsh wlan show interfaces` sur son portable : signal 38 %, canal 6, donc la bande 2,4 GHz.
+3. La borne la plus proche est derrière un mur porteur ; le portable n'accroche pas son 5 GHz, qui porte moins loin.
+4. Le contrôleur montre que la borne voisine émet aussi sur le canal 6.
+5. Correction : une borne ajoutée dans la salle, à l'endroit choisi par une mesure du signal, et canaux laissés au contrôleur. Plus aucune coupure la semaine suivante.
+
+**La phrase à éviter** : « J'achète des bornes plus puissantes. » Sans mesure, j'ajoute des bornes qui se gênent, et le problème d'authentification ou de canal reste entier.
+
+**Ma réponse en 30 secondes** :
+
+> « Je commence par demander où et quand : une seule salle, c'est la couverture ; tout le bureau à 10 h, c'est la saturation ; un seul portable, c'est l'authentification ; tout le monde d'un coup, c'est un changement d'hier. Pour la couverture, je mesure le signal là où la personne s'assoit. Pour la saturation, je regarde le nombre d'appareils par borne et les canaux, parce que deux bornes voisines sur le même canal se gênent. Pour l'authentification, avec 802.1X, je lis les journaux du serveur RADIUS : certificat expiré, profil manquant. Je n'ajoute jamais de bornes sans avoir mesuré, sinon j'aggrave le problème. »
+
+**À relire** : [Wi-Fi du bureau : couverture, canaux et 802.1X](../../knowledge/workplace.md#wi-fi-du-bureau-couverture-canaux-et-8021x), [Déploiement par anneaux](../../knowledge/workplace.md#deploiement-par-anneaux)
+
+### « VPN, ZTNA ou proxy : quelle différence, et quand utilises-tu lequel ? »
+
+**En clair.** Les trois font passer le trafic par un point de contrôle. Le VPN met le portable de grace « dans » tout le réseau d'acme ; le ZTNA ne lui ouvre que l'application dont elle a besoin ; le proxy surveille l'autre sens, les sites d'internet qu'elle ouvre.
+
+- Le <span class="term" data-term="vpn">VPN</span> : un tunnel qui place le portable dans le réseau interne ; une fois connecté, il voit souvent bien plus que nécessaire.
+- Le <span class="term" data-term="ztna">ZTNA</span> : un point d'accès devant chaque application, qui vérifie la personne et l'appareil à chaque requête.
+- Le <span class="term" data-term="forward-proxy">proxy sortant</span> : filtre et journalise la navigation vers internet, parfois en déchiffrant le trafic.
+- Mon choix : ZTNA par défaut pour les applications internes, VPN réduit à ce qui ne passe pas derrière un ZTNA, proxy quand une obligation demande de filtrer ou de tracer.
+- Avant de couper le VPN, j'inventorie les flux : il reste toujours une vieille application qui ne marche qu'en interne.
+
+**Exemple concret.** Trois besoins chez acme, trois outils :
+
+| Besoin | Outil | Pourquoi pas les autres |
+|---|---|---|
+| grace ouvre l'intranet RH depuis chez elle | ZTNA | un VPN lui ouvrirait aussi les serveurs ; un proxy ne gère pas l'accès entrant |
+| le vieux logiciel de comptabilité parle à son serveur par un protocole maison | VPN limité à ce serveur | le ZTNA ne sait pas toujours publier un protocole non web (à vérifier selon l'offre) |
+| la sécurité veut bloquer les sites de logiciels piratés, même à la maison | proxy sortant | VPN et ZTNA contrôlent l'accès aux applications internes, pas la navigation |
+
+**La phrase à éviter** : « Le ZTNA, c'est un VPN plus moderne. » Le ZTNA ne met pas le portable dans le réseau, il ouvre une application à la fois, et le proxy répond à un tout autre besoin.
+
+**Ma réponse en 30 secondes** :
+
+> « Les trois font passer le trafic par un point de contrôle, mais pas pour le même besoin. Le VPN met le portable dans le réseau de l'entreprise, et il voit souvent bien plus que l'application utile. Le ZTNA publie chaque application derrière un point d'accès qui vérifie la personne et l'appareil à chaque requête : grace ouvre l'intranet RH, et rien d'autre. Le proxy sortant contrôle l'autre sens, les sites d'internet que les salariés ouvrent. Je mets le ZTNA par défaut, je garde un VPN réduit pour ce qui ne passe pas derrière, et j'inventorie les flux avant de couper le VPN. »
+
+**À relire** : [VPN, ZTNA ou proxy](../../knowledge/workplace.md#vpn-ztna-ou-proxy), [Confiance de l'appareil et accès conditionnel](../../knowledge/workplace.md#confiance-de-lappareil-et-acces-conditionnel)
+
+### « Comment fonctionne un certificat TLS ? », « Pourquoi l'inspection TLS casse-t-elle des outils ? »
+
+**En clair.** Quand ada ouvre le wiki en https, son navigateur vérifie que le serveur est bien celui d'acme, grâce à un certificat signé par quelqu'un qu'il connaît. Le jour où un proxy se met au milieu pour lire le trafic, il présente ses propres certificats : le navigateur les accepte, mais les outils des développeurs, qui ont leur propre liste de confiance, les refusent.
+
+- TLS chiffre l'échange et prouve l'identité du serveur ; la preuve est un certificat signé par une autorité de certification.
+- Le navigateur remonte la <span class="term" data-term="chain-of-trust">chaîne de confiance</span> : certificat du serveur, intermédiaire, racine déjà présente dans son magasin de confiance.
+- Les erreurs classiques : certificat expiré, nom différent de l'adresse, intermédiaire oublié, racine inconnue. Je lis la chaîne avec `openssl s_client`.
+- L'<span class="term" data-term="tls-inspection">inspection TLS</span> rechiffre avec une racine de l'entreprise, installée par le MDM dans le magasin du système ; Node.js, `pip`, Git ou Docker ne lisent pas ce magasin, et les applications qui épinglent leur certificat refusent tout.
+- Si une obligation impose l'inspection, je prévois une liste d'exclusions et je pousse la racine aux bons endroits (`NODE_EXTRA_CA_CERTS`, `REQUESTS_CA_BUNDLE`).
+
+**Exemple concret.** Le lundi où l'inspection est activée chez acme [heures d'exemple] :
+
+``` { .text .ex-illus title="Illustration · le lundi de l'inspection TLS" }
+9 h 00   le proxy commence à déchiffrer tout le trafic des postes
+9 h 05   les navigateurs n'affichent rien d'anormal : la racine d'acme est dans le magasin du système
+9 h 20   grace, développeuse : npm install échoue, SELF_SIGNED_CERT_IN_CHAIN
+9 h 30   15 tickets : pip, git clone, l'outil de sauvegarde, l'application mobile de notes de frais
+10 h 00  exclusion des registres de paquets et des applications qui épinglent leur certificat
+10 h 30  le MDM pousse NODE_EXTRA_CA_CERTS et REQUESTS_CA_BUNDLE vers la racine d'acme
+```
+
+**La phrase à éviter** : « Le certificat chiffre les données. » Le chiffrement vient des clés de session négociées par TLS ; le certificat sert à prouver l'identité du serveur, et c'est cette preuve que l'inspection remplace.
+
+**Ma réponse en 30 secondes** :
+
+> « TLS fait deux choses : il chiffre l'échange, et il prouve que le serveur est bien celui qu'il prétend être. Cette preuve, c'est le certificat, signé par une autorité ; le navigateur remonte la chaîne, du certificat du serveur à un intermédiaire, puis à une racine qu'il connaît déjà. Une inspection TLS se met au milieu et rechiffre avec une racine de l'entreprise, que le MDM installe dans le magasin du système. Le navigateur l'accepte, mais Node.js, pip ou Git ont leur propre liste de racines et refusent, et les applications qui épinglent leur certificat ne se connectent plus. Donc je n'active l'inspection que si une obligation l'impose, avec des exclusions et la racine poussée aux bons endroits. »
+
+**À relire** : [Certificats TLS et chaîne de confiance](../../knowledge/workplace.md#certificats-tls-et-chaine-de-confiance), [VPN, ZTNA ou proxy](../../knowledge/workplace.md#vpn-ztna-ou-proxy)
+
+### « Une application est joignable depuis internet mais pas depuis le réseau du bureau. Comment cherches-tu ? »
+
+**En clair.** grace ouvre `status.acme.example` sur son téléphone en 4G : ça marche. Sur son portable au bureau : « adresse introuvable ». L'application n'est pas en panne ; le bureau et internet ne reçoivent pas la même réponse, ou le chemin depuis le bureau est bloqué.
+
+- Je compare le DNS : `dig` sur le résolveur du bureau, puis sur un résolveur public. Statut et adresse identiques, ou pas ?
+- `NXDOMAIN` au bureau seulement : c'est le <span class="term" data-term="split-dns">split DNS</span> ; le DNS interne fait autorité pour `acme.example` et ne connaît pas ce nom, créé seulement dans le DNS public.
+- Même adresse publique des deux côtés, mais la connexion échoue depuis le bureau seulement : l'application est hébergée au bureau et le routeur ne fait pas de <span class="term" data-term="hairpin-nat">hairpin NAT</span>.
+- DNS correct, mais erreur de certificat ou page de blocage : le proxy ou l'inspection TLS du bureau.
+- Correction durable : le DNS interne ne fait autorité que pour une sous-zone vraiment interne (`corp.acme.example`), et les zones sont dans Git.
+
+**Exemple concret.** Les deux commandes qui ont tout dit [adresses d'exemple] :
+
+``` { .text .ex-illus title="Illustration · même nom, deux résolveurs" }
+$ dig status.acme.example              (résolveur du bureau)
+status: NXDOMAIN
+
+$ dig @1.1.1.1 status.acme.example     (résolveur public)
+status: NOERROR    status.acme.example.  300  IN  A  203.0.113.10
+
+cause      le marketing a créé status.acme.example chez l'hébergeur, dans le DNS public seulement
+           le DNS interne fait autorité pour tout acme.example et ne le connaît pas
+correction court terme : ajouter le nom dans la zone interne
+           durable : zone interne réduite à corp.acme.example
+```
+
+**La phrase à éviter** : « C'est le pare-feu du bureau qui bloque. » Peut-être, mais je n'en sais rien tant que je n'ai pas comparé la réponse DNS des deux côtés : c'est souvent elle.
+
+**Ma réponse en 30 secondes** :
+
+> « Si ça marche en 4G et pas au bureau, le service va bien : c'est le chemin depuis le bureau qui diffère. Je compare d'abord le DNS avec dig, sur le résolveur du bureau puis sur un résolveur public. Si le bureau répond NXDOMAIN, c'est du split DNS : le DNS interne fait autorité pour toute la zone et ne connaît pas ce nom, créé seulement dans le DNS public. Si l'adresse est la même mais que la connexion échoue, je pense au hairpin NAT pour une application hébergée au bureau, ou au proxy et à l'inspection TLS. Pour éviter que ça revienne, je réduis la zone interne à une sous-zone vraiment interne et je mets les zones dans Git. »
+
+**À relire** : [Split DNS : joignable depuis internet, pas depuis le bureau](../../knowledge/workplace.md#split-dns-joignable-depuis-internet-pas-depuis-le-bureau), [DNS : comment je diagnostique une panne](../../knowledge/workplace.md#dns-comment-je-diagnostique-une-panne), [Certificats TLS et chaîne de confiance](../../knowledge/workplace.md#certificats-tls-et-chaine-de-confiance)
+
+### « Comment segmentes-tu le réseau entre salariés, invités et objets connectés ? »
+
+**En clair.** Au bureau d'acme se branchent des portables gérés, les téléphones des visiteurs et des caméras rarement mises à jour. Si tout est sur le même réseau, un attaquant qui prend une caméra atteint les portables. Je sépare ces populations, et chacune ne voit que ce dont elle a besoin.
+
+- Un segment par population : salariés (802.1X), invités (internet seulement, isolés entre eux), objets connectés (seulement leurs serveurs), administration des équipements (équipe IT seulement).
+- Le moyen courant : un <span class="term" data-term="vlan">VLAN</span> par segment, sur les mêmes câbles et les mêmes bornes, avec sa plage d'adresses.
+- Les règles entre segments partent de « tout refusé », puis j'ajoute les flux réellement nécessaires, relevés pendant une semaine.
+- Je liste les flux qui traversent les segments avant de couper : le partage d'écran vers les salles de réunion, l'impression.
+- Quatre ou cinq segments suffisent dans un bureau de 300 personnes [chiffre d'exemple] ; au-delà, les règles deviennent illisibles.
+
+**Exemple concret.** Pourquoi la caméra ne doit pas voir les portables :
+
+| | Réseau unique | Réseau segmenté |
+|---|---|---|
+| une caméra de l'accueil a une faille connue | l'attaquant la prend et voit tous les portables | il la prend, mais elle ne voit que le serveur d'enregistrement |
+| un séminaire amène 60 visiteurs | ils épuisent les adresses des salariés | ils ont leur propre plage, avec un bail court |
+| un visiteur branche un portable infecté | il atteint l'imprimante des RH | il ne voit qu'internet |
+
+**La phrase à éviter** : « J'ai créé les VLAN, c'est segmenté. » Sans règles de pare-feu qui refusent par défaut, les segments existent sur le papier et tout le monde parle encore à tout le monde.
+
+**Ma réponse en 30 secondes** :
+
+> « Je crée un segment par population : les salariés, qui entrent par 802.1X ; les invités, qui n'ont qu'internet ; les objets connectés comme les caméras et les écrans, qui ne voient que leurs serveurs ; et l'administration des équipements, réservée à l'équipe IT. Techniquement, c'est un VLAN par segment, sur les mêmes câbles et les mêmes bornes. Les règles entre segments partent de tout refusé, et j'ajoute seulement les flux relevés pendant une semaine d'observation. Avant de couper, je liste les flux qui traversent, comme le partage d'écran vers les salles de réunion, sinon l'équipe rouvre tout pour réparer. Le but : une caméra compromise ne doit jamais atteindre un portable. »
+
+**À relire** : [Segmenter : salariés, invités et objets connectés](../../knowledge/workplace.md#segmenter-salaries-invites-et-objets-connectes), [Wi-Fi du bureau : couverture, canaux et 802.1X](../../knowledge/workplace.md#wi-fi-du-bureau-couverture-canaux-et-8021x)
+
+## Parc matériel et cycle de vie
+
+### « Comment gères-tu le stock, l'inventaire et l'attribution des portables ? »
+
+**En clair.** grace part vendredi, ada arrive lundi. Si je ne sais pas quel portable grace avait, s'il est rendu et s'il reste un portable prêt en stock, ada commence sans poste. L'inventaire suit chaque appareil, de la commande à la sortie du parc.
+
+- Un <span class="term" data-term="asset-inventory">inventaire du parc</span> à part du MDM : numéro de série, modèle, date d'achat, fin de garantie, état, détenteur. Le MDM ne voit ni les cartons, ni les écrans, ni les garanties.
+- Une étiquette par appareil, et chaque attribution rattachée à une personne du SIRH, pas à un nom tapé à la main.
+- Chaque geste change l'état de la ligne : reçu, attribué, en réparation, rendu, effacé, sorti.
+- Un rapprochement mensuel automatique entre inventaire, MDM et SIRH : appareil inconnu de l'inventaire, détenteur parti, appareil muet depuis 30 jours [seuil d'exemple].
+- Un stock tampon dimensionné sur les arrivées prévues et le taux de panne, par exemple 5 % du parc [chiffre d'exemple].
+
+**Exemple concret.** Le rapprochement du mois chez acme [chiffres d'exemple] :
+
+``` { .text .ex-illus title="Illustration · rapprochement mensuel inventaire, MDM et SIRH" }
+appareils dans l'inventaire          312
+appareils dans le MDM                309
+dans le MDM, absents de l'inventaire   2   achetés hors du revendeur habituel, à étiqueter
+attribués à une personne partie        4   dont ACME-0388, grace, partie le 30/11 : rendu non saisi
+muets depuis plus de 30 jours          6   3 en congé long, 3 introuvables : relance au manager
+stock tampon prêt                     14   arrivées prévues ce mois : 9
+```
+
+**La phrase à éviter** : « Le MDM me sert d'inventaire. » Le MDM ne voit pas les appareils en carton, les écrans ni les dates de garantie, et un portable jamais inscrit n'existe pas pour lui.
+
+**Ma réponse en 30 secondes** :
+
+> « Je tiens un inventaire du parc à part du MDM : numéro de série, modèle, date d'achat, fin de garantie, état et détenteur, parce que le MDM ne voit ni les cartons, ni les écrans, ni les garanties. Chaque appareil a une étiquette, et chaque attribution est liée à une personne du SIRH. Chaque geste change l'état de la ligne : reçu, attribué, en réparation, rendu, effacé. Chaque mois, un rapprochement automatique compare inventaire, MDM et SIRH, et sort les appareils inconnus, les détenteurs partis et les appareils muets. Et je garde un petit stock tampon, calculé sur les arrivées prévues et le taux de panne, pour qu'une arrivée de dernière minute ait quand même son portable. »
+
+**À relire** : [Stock, inventaire et attribution](../../knowledge/workplace.md#stock-inventaire-et-attribution), [Parc matériel et cycle de vie](../../knowledge/workplace.md#parc-materiel-et-cycle-de-vie)
+
+### « Comment gères-tu le renouvellement, la garantie et les réparations ? », « Que fais-tu d'un portable avant de le réattribuer ? »
+
+**En clair.** Le portable de grace a trois ans, elle part, et ada va le récupérer. Je décide s'il mérite encore un tour, je vérifie sa garantie, et surtout je l'efface pour de bon : supprimer le compte de grace ne suffit pas, ses fichiers resteraient récupérables.
+
+- Un catalogue court (deux ou trois modèles) et un cycle de renouvellement par profil, par exemple 3 ans pour un développeur, 4 ans pour un poste standard [durées d'exemple], ajusté à l'état réel et à la fin des correctifs du système.
+- La date de fin de garantie dans l'inventaire ; pour une panne, un échange immédiat depuis le stock tampon, puis la réparation, parce que ce qui compte pour la personne est le temps sans portable.
+- Avant réattribution, un <span class="term" data-term="secure-wipe">effacement sécurisé</span> par le MDM : sur un disque chiffré, l'effacement cryptographique détruit la clé et rend tout illisible en quelques secondes (NIST SP 800-88, révision 2 de septembre 2025).
+- Je lève le <span class="term" data-term="activation-lock">verrouillage d'activation</span> d'Apple par le MDM, sinon le portable refuse de démarrer pour ada.
+- Chaque effacement laisse une ligne datée dans l'inventaire ; un poste sous conservation légale n'est pas effacé sans le juridique.
+
+**Exemple concret.** Le portable de grace, de son départ au premier jour d'ada [dates d'exemple] :
+
+1. Vendredi 18 h : grace rend son portable ACME-0412 ; l'inventaire passe à « rendu ».
+2. Lundi 9 h : je vérifie qu'aucune conservation légale ne vise grace, puis je lève le verrouillage d'activation par le MDM.
+3. Lundi 9 h 10 : commande d'effacement du MDM ; le portable redémarre sur l'assistant de configuration.
+4. Lundi 9 h 15 : inventaire « effacé », avec la date, mon nom et la méthode ; garantie valable jusqu'en 2028, donc il repart pour un tour.
+5. Mercredi : ada l'allume chez elle, il se réinscrit seul au MDM (zero-touch) et elle se connecte avec sa passkey.
+
+**La phrase à éviter** : « Je supprime le compte de l'ancien utilisateur et je donne le portable au suivant. » Les fichiers et les mots de passe enregistrés restent récupérables, et le verrouillage d'activation peut bloquer le portable.
+
+**Ma réponse en 30 secondes** :
+
+> « Je garde un catalogue court et un cycle de renouvellement par profil, que j'ajuste à l'état réel du portable et à la fin des correctifs de son système. La fin de garantie est dans l'inventaire, et pour une panne je fais d'abord un échange depuis le stock tampon, puis la réparation, parce que ce qui compte pour la personne, c'est le temps sans portable. Avant de réattribuer, je n'efface pas à la main : je lève le verrouillage d'activation par le MDM, puis j'envoie la commande d'effacement, qui sur un disque chiffré détruit la clé et rend tout illisible. Chaque effacement laisse une ligne datée pour l'auditeur. Et je vérifie avec le juridique qu'aucune conservation légale ne vise l'ancien utilisateur. »
+
+**À relire** : [Achats et renouvellement](../../knowledge/workplace.md#achats-et-renouvellement), [Garantie et réparation](../../knowledge/workplace.md#garantie-et-reparation), [Effacement sécurisé avant réattribution](../../knowledge/workplace.md#effacement-securise-avant-reattribution)
+
+### « Un salarié a perdu son portable, ou on le lui a volé. Que fais-tu ? »
+
+**En clair.** ada a oublié son portable dans un train vendredi soir. Le danger n'est pas le prix du portable, ce sont ses sessions ouvertes : sa boîte mail, ses documents. Je coupe d'abord les sessions côté serveur, puis je verrouille l'appareil, et je lui redonne un poste.
+
+- Un numéro et un formulaire connus de tous, et la promesse que prévenir vite ne coûte rien à personne.
+- Dans l'ordre : révoquer les sessions et les jetons dans le fournisseur d'identité (effet immédiat), puis <span class="term" data-term="remote-lock">verrouillage à distance</span> par le MDM, avec un message pour qui le trouve.
+- Je vérifie dans le MDM que le disque était chiffré, et j'exporte cette preuve datée.
+- Effacement à distance si le vol est certain, si des données sensibles étaient hors du drive, ou si le portable n'est pas retrouvé après quelques jours ; les commandes MDM ne partent qu'à la prochaine connexion de l'appareil.
+- RGPD : c'est une violation de données à évaluer avec le délégué à la protection des données ; disque chiffré et clé non compromise, le risque est en général faible (à vérifier au cas par cas).
+
+**Exemple concret.** La première heure, vendredi soir [heures d'exemple] :
+
+``` { .text .ex-illus title="Illustration · perte du portable d'ada" }
+21 h 10   ada appelle le numéro d'astreinte affiché dans le guide d'accueil
+21 h 15   grace, d'astreinte : sessions et jetons d'ada révoqués dans le fournisseur d'identité
+21 h 20   commande de verrouillage MDM, message « appelez le +33 1 00 00 00 00 »
+21 h 25   rapport MDM : disque chiffré, dernière connexion 18 h 40 ; preuve exportée
+21 h 30   inventaire : ACME-0412 « perdu », train de 18 h 52
+lundi     ada reçoit un portable du stock tampon, retrouve ses fichiers dans le drive
+J+7       pas retrouvé : effacement à distance, déclaration pour l'assurance, note au DPO
+```
+
+**La phrase à éviter** : « J'efface le portable tout de suite et c'est réglé. » L'effacement ne part qu'à la prochaine connexion de l'appareil, et pendant ce temps les sessions ouvertes restent le vrai danger.
+
+**Ma réponse en 30 secondes** :
+
+> « Le danger, ce sont les sessions ouvertes, pas le matériel. Donc je révoque d'abord les sessions et les jetons dans le fournisseur d'identité, ce qui agit tout de suite côté serveur, puis je verrouille l'appareil par le MDM avec un message pour qui le trouve. Je vérifie dans le MDM que le disque était chiffré et j'exporte cette preuve. Si le vol est certain ou si le portable n'est pas retrouvé après quelques jours, j'efface à distance, en sachant que la commande ne part qu'à la prochaine connexion. Je donne un portable du stock tampon à la personne, et je préviens le délégué à la protection des données, qui évalue la violation. »
+
+**À relire** : [Perte et vol](../../knowledge/workplace.md#perte-et-vol), [Chiffrement du disque](../../knowledge/workplace.md#chiffrement-du-disque), [Compte compromis](../../knowledge/workplace.md#compte-compromis-contenir-puis-enqueter)
+
+## Fournisseurs et continuité d'activité
+
+### « Comment gères-tu tes fournisseurs et tes contrats ? », « Que vaut un SLA ? »
+
+**En clair.** Le fournisseur d'identité, la suite, le MDM, l'opérateur internet : presque tout ce que j'administre appartient à quelqu'un d'autre. Je les choisis sur des critères écrits, je surveille leurs échéances, et je prépare ma sortie dès la signature. Un SLA m'aide à réclamer un avoir après une panne ; il ne rembourse pas ce que la panne a coûté.
+
+- Choisir : des critères éliminatoires écrits avant les démonstrations (SSO et SCIM dans l'offre visée, export complet, contrat de sous-traitance RGPD), un essai avec de vrais utilisateurs, un questionnaire de sécurité adapté au risque.
+- Le SLA est un engagement de niveau de service ; le recours est souvent un <span class="term" data-term="service-credit">avoir de service</span> à réclamer soi-même, pas une pénalité. Exemple réel : Google Workspace promet 99,9 % par mois, et les avoirs (3, 7 ou 15 jours) sont le « seul et unique recours ».
+- Un calendrier des renouvellements avec les préavis de tacite reconduction, les certificats et les noms de domaine, une alerte et un propriétaire par ligne.
+- La <span class="term" data-term="exit-clause">clause de sortie</span> se négocie à la signature : format d'export, durée d'accès après la fin, suppression attestée ; je teste l'export pendant l'essai.
+- Avant chaque renouvellement, je relève les licences réellement utilisées.
+
+**Exemple concret.** Ce que vaut un SLA de 99,9 % le mois d'une panne [chiffres d'exemple] :
+
+| | Valeur |
+|---|---|
+| contrat | 300 licences à 15 € par mois, 4 500 € par mois |
+| panne de mars | 9 heures, disponibilité 98,8 % |
+| avoir prévu par le SLA | 7 jours de service, environ 1 000 €, à demander soi-même dans le délai |
+| coût réel | 300 personnes à moitié bloquées pendant 9 heures |
+| ce qui a vraiment limité la perte | le canal hors de la suite et le mode dégradé préparés à l'avance |
+
+**La phrase à éviter** : « On a un SLA à 99,9 %, donc on est couverts. » 99,9 % autorise déjà environ 43 minutes de panne par mois sans aucun recours, et l'avoir prévu au-delà ne couvre pas ce que la panne coûte.
+
+**Ma réponse en 30 secondes** :
+
+> « Je choisis un fournisseur sur des critères écrits avant les démonstrations : SSO et SCIM dans l'offre visée, export complet des données, contrat de sous-traitance RGPD, puis un essai avec de vrais utilisateurs et un questionnaire de sécurité adapté au risque. Je tiens un calendrier des renouvellements avec les préavis, les certificats et les domaines, et je relève les licences réellement utilisées avant de renouveler. La sortie se négocie à la signature, et je teste l'export pendant l'essai. Un SLA, c'est un engagement de niveau de service : le recours est souvent un avoir à réclamer soi-même, pas une pénalité. Par exemple, chez Google Workspace, c'est quelques jours de service, ce qui ne couvre pas une matinée perdue par 300 personnes : c'est ma préparation qui la couvre. »
+
+**À relire** : [Fournisseurs et contrats](../../knowledge/workplace.md#fournisseurs-et-contrats), [SLA : un engagement de niveau de service](../../knowledge/workplace.md#sla-un-engagement-de-niveau-de-service), [Calendrier des renouvellements](../../knowledge/workplace.md#calendrier-des-renouvellements), [Clauses de sortie et export des données](../../knowledge/workplace.md#clauses-de-sortie-et-export-des-donnees), [Questionnaires de sécurité](../../knowledge/workplace.md#questionnaires-de-securite)
+
+### « Google Workspace ou le fournisseur d'identité tombe pour 300 personnes : qu'avais-tu préparé ? »
+
+**En clair.** Un lundi à 9 h, la suite ne répond plus. Personne ne peut lire ses mails, ouvrir le chat ou l'outil de tickets, donc personne ne peut même signaler la panne. Ce que je fais pendant la panne compte peu ; ce qui compte, c'est ce que j'ai préparé avant : des chiffres, un canal, un mode dégradé, des comptes de secours et un runbook testé.
+
+- Des chiffres fixés avec le métier : RTO (combien de temps sans le service) et RPO (combien de travail perdu), par exemple 4 h et quelques minutes pour la suite [valeurs d'exemple].
+- Un <span class="term" data-term="out-of-band-channel">canal hors de la suite</span> : page de statut hébergée ailleurs, SMS en masse, chaîne téléphonique ; il ne dépend ni du SSO ni de la messagerie.
+- Un <span class="term" data-term="degraded-mode">mode dégradé</span> écrit par service vital : formulaire de demandes urgentes hors de la suite, export chiffré des contacts d'urgence, point de visio de secours.
+- Des comptes de secours non fédérés dans les consoles critiques, testés chaque trimestre, pour pouvoir suspendre un compte même pendant la panne.
+- Un runbook imprimé et hors ligne, testé par un exercice sur table au moins une fois par an ; après la panne, je réclame l'avoir prévu par le SLA et je fais un postmortem.
+
+**Exemple concret.** Le lundi de la panne, chez acme [horaires d'exemple] :
+
+| Heure | Ce qui se passe | Ce qui avait été préparé |
+|---|---|---|
+| 9 h 00 | la sonde de la suite passe au rouge, la page de statut de Google aussi | une sonde qui teste mail et documents toutes les 5 minutes |
+| 9 h 10 | ada, responsable d'incident, envoie un SMS à tous : « suite indisponible, ne réinitialisez pas votre mot de passe, point à 9 h 40 » | l'outil SMS, alimenté chaque semaine par le SIRH |
+| 9 h 30 | la paie doit envoyer un fichier à la banque avant midi | le mode dégradé des RH : copie hors ligne du dossier de paie sur un poste chiffré |
+| 9 h 45 | un départ urgent doit être coupé | un compte de secours qui ne dépend pas du SSO |
+| 11 h 20 | retour du service ; vérifications du runbook | runbook testé lors de l'exercice d'octobre |
+| J+5 | postmortem, demande d'avoir auprès de Google | calendrier : délai de réclamation noté dans le dossier du contrat |
+
+**La phrase à éviter** : « J'ouvre un ticket chez Google et j'envoie un mail à tout le monde pour prévenir. » Le mail passe par la suite en panne : personne ne le recevra.
+
+**Ma réponse en 30 secondes** :
+
+> « Pendant la panne, je ne peux plus rien inventer, donc tout se joue avant. J'avais fixé avec le métier un RTO et un RPO pour la suite et pour l'identité, pour savoir ce que je devais préparer. J'avais un canal hors de la suite, une page de statut hébergée ailleurs et des SMS, parce qu'un mail pour annoncer une panne de mail ne part pas. Chaque service vital avait son mode dégradé, comme un formulaire de demandes urgentes hors de la suite, et j'avais des comptes de secours non fédérés pour agir même sans SSO. Tout ça tient dans un runbook imprimé, testé par un exercice sur table, et après la panne je réclame l'avoir du SLA et je fais un postmortem. »
+
+**À relire** : [Continuité d'activité](../../knowledge/workplace.md#continuite-dactivite), [RTO et RPO, en termes de workplace](../../knowledge/workplace.md#rto-et-rpo-en-termes-de-workplace), [Trois pannes à préparer](../../knowledge/workplace.md#trois-pannes-a-preparer-identite-suite-internet-du-bureau), [Mode dégradé et canal hors de la suite](../../knowledge/workplace.md#mode-degrade-et-canal-hors-de-la-suite), [Runbooks testés](../../knowledge/workplace.md#runbooks-testes), [Comptes de secours](../../knowledge/workplace.md#comptes-de-secours-break-glass)
+
 ## Questions de comportement
 
 !!! info "Préparer des histoires vécues"

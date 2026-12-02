@@ -433,18 +433,30 @@ $ offboard --employee E1042 --dry-run
 
 ### "Script, Terraform or no-code tool: how do you choose?"
 
-**In plain words.** Three needs, three tools: a licence request approved in chat, the list of groups that must stay right, and a departure with ten steps in a precise order. I pick the tool for the need, not out of habit.
+**In plain words.** The three tools are not competitors: in one company, I use all three, each for one kind of work. Terraform describes **what must exist** (groups, access rules). A script performs **a sequence of risky actions** in a precise order (a departure). A no-code tool chains **a few simple steps around a human approval** (a licence request), and the helpdesk can change it without a developer.
 
-- A no-code <span class="term" data-term="workflow-automation">workflow</span> tool (n8n, Okta Workflows) to chain a few APIs around a human approval: a licence request approved in chat.
-- Terraform for a desired state reviewed in a merge request: groups and access rules.
-- A versioned script, with a dry run, for a sequence of sensitive actions in a precise order: a departure.
-- In every case: a service account with limited rights, a log, an owner.
+To choose, I ask three questions, in this order:
 
-**The answer to avoid**: "I do everything in Python scripts." A desired state, like a list of groups, drifts without the script noticing.
+1. **Is it a state that must stay true over time?** For example "the `team-data` group exists and gives access to the data warehouse". Then Terraform: every night it compares what exists with what is written, and reports the difference.
+2. **Is it a sequence of actions, triggered by an event, where a mistake is costly?** For example grace's departure: suspend, cut sessions, lock the laptop, transfer files. Then a versioned, tested script with a dry-run mode.
+3. **Is it a small chain of a few APIs around a human approval?** For example ada asks for a Figma licence, grace approves in chat, ada is added to the group. Then a no-code <span class="term" data-term="workflow-automation">workflow</span> tool like n8n or Okta Workflows.
+
+| Tool | Made for | Example at acme.example | Why not the other two |
+|---|---|---|---|
+| Terraform | describing what must exist, reviewed in a merge request | the 40 groups, the rule "team equals data", the payroll conditional access rule | a script does not see that an admin changed a group by hand; a no-code workflow has no plan reviewed before applying |
+| script | a sequence of one-off actions, in order, tested and rerunnable | grace's departure in 7 steps, importing 50 joiners on a Monday | Terraform cannot "do" a one-off action (lock a laptop, transfer files); a no-code workflow is hard to test and has no dry-run mode |
+| no-code workflow | a few APIs in response to a request, with a human approval | ada asks for Figma in the portal, grace approves in chat, ada joins `figma-users`, the ticket closes | Terraform does not react to a request; a script means calling a developer to change a form label |
+
+**How they work together.** In the Figma example, the three tools share the work. Terraform creates the `figma-users` group and connects it to the Figma app through SSO. The no-code workflow adds or removes members on request. The departure script removes grace from all her groups on the day she leaves. The rule that prevents conflicts: **each object has a single tool that changes it.** If Terraform also listed the members of `figma-users`, it would remove ada every night, because she is not written in its code. So Terraform manages the group, not its members.
+
+- In every case: one limited-rights service account per tool, a log of every run, and a named owner.
+- The no-code workflow is exported as JSON into Git when the tool allows it, to keep a history.
+
+**The answer to avoid**: "I pick a single tool for everything, it's simpler." All scripts, and nobody sees that a group was changed by hand; all no-code, and a 7-step departure becomes impossible to test; all Terraform, and I cannot lock a laptop.
 
 **My 30-second answer**:
 
-> "I choose by the shape of the need. To chain a few APIs around a human approval, like a licence request approved in chat, a no-code tool like n8n or Okta Workflows is enough. For a state that must stay right and be reviewed, like groups and access rules, I use Terraform. For a sequence of sensitive actions in a precise order, like a departure, a versioned script with a dry-run mode. In every case, a service account with limited rights, a log and a named owner."
+> "The three are complementary, and I use all three. Terraform for what must exist and stay right, like groups and access rules: every night, it compares reality with what is written. A tested script, with a dry-run mode, for a sequence of risky actions in a precise order, like grace's departure. A no-code tool like n8n for small requests with a human approval, like a Figma licence approved in chat, because the helpdesk can change it on its own. They work together: Terraform creates the Figma group, the workflow adds people to it on request, the script removes them when they leave. My rule: each object has only one tool that changes it, otherwise they fight, for example Terraform removing every night what the workflow added."
 
 **Read next**: [No-code and low-code workflows](../../knowledge/workplace.md#no-code-and-low-code-workflows), [Configuration in Git](../../knowledge/workplace.md#configuration-in-git), [Scripts against admin APIs](../../knowledge/workplace.md#scripts-against-admin-apis)
 

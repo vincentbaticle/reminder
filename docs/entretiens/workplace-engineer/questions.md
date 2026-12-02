@@ -433,18 +433,30 @@ $ offboard --employee E1042 --dry-run
 
 ### « Script, Terraform ou outil no-code : comment choisis-tu ? »
 
-**En clair.** Trois besoins, trois outils : une demande de licence approuvée dans le chat, la liste des groupes qui doit rester juste, et un départ avec dix étapes dans un ordre précis. Je choisis l'outil selon le besoin, pas selon mes habitudes.
+**En clair.** Les trois outils ne sont pas concurrents : dans une même entreprise, je les utilise tous les trois, chacun pour un type de travail. Terraform décrit **ce qui doit exister** (les groupes, les règles d'accès). Un script fait **une suite d'actions** risquées dans un ordre précis (un départ). Un outil no-code enchaîne **quelques étapes simples autour d'une validation humaine** (une demande de licence), et le helpdesk peut le modifier sans développeur.
 
-- Un outil de <span class="term" data-term="workflow-automation">workflow</span> no-code (n8n, Okta Workflows) pour enchaîner quelques API autour d'une validation humaine : une demande de licence approuvée dans le chat.
-- Terraform pour un état voulu relu en merge request : les groupes et les règles d'accès.
-- Un script versionné, avec simulation, pour une suite d'actions sensibles dans un ordre précis : un départ.
-- Dans tous les cas : un compte de service aux droits limités, un journal, un propriétaire.
+Pour choisir, je me pose trois questions, dans cet ordre :
 
-**La phrase à éviter** : « Je fais tout en script Python. » Un état voulu, comme une liste de groupes, se dérègle sans que le script s'en rende compte.
+1. **Est-ce un état qui doit rester vrai dans le temps ?** Par exemple « le groupe `team-data` existe et donne accès à l'entrepôt de données ». Alors Terraform : il compare chaque nuit ce qui existe à ce qui est écrit, et signale la différence.
+2. **Est-ce une suite d'actions, déclenchée par un événement, où une erreur coûte cher ?** Par exemple le départ de grace : suspendre, couper les sessions, verrouiller le portable, transférer les fichiers. Alors un script versionné, testé, avec mode simulation.
+3. **Est-ce une petite chaîne de quelques API autour d'une validation humaine ?** Par exemple ada demande une licence Figma, grace valide dans le chat, ada est ajoutée au groupe. Alors un outil de <span class="term" data-term="workflow-automation">workflow</span> no-code comme n8n ou Okta Workflows.
+
+| Outil | Fait pour | Exemple chez acme.example | Pourquoi pas les deux autres |
+|---|---|---|---|
+| Terraform | décrire ce qui doit exister, relu en merge request | les 40 groupes, la règle « équipe égale data », la règle d'accès conditionnel de la paie | un script ne voit pas qu'un administrateur a modifié un groupe à la main ; un workflow no-code n'a pas de plan relu avant d'appliquer |
+| script | une suite d'actions ponctuelles, dans un ordre, testée et rejouable | le départ de grace en 7 étapes, l'import de 50 arrivants un lundi | Terraform ne sait pas « faire » une action ponctuelle (verrouiller un portable, transférer des fichiers) ; un workflow no-code se teste mal et n'a pas de mode simulation |
+| workflow no-code | quelques API en réponse à une demande, avec une validation humaine | ada demande Figma dans le portail, grace valide dans le chat, ada entre dans `figma-users`, le ticket se ferme | Terraform ne réagit pas à une demande ; un script oblige à appeler un développeur pour changer un libellé du formulaire |
+
+**Comment ils travaillent ensemble.** Sur l'exemple de Figma, les trois outils se partagent le travail. Terraform crée le groupe `figma-users` et le branche à l'application Figma en SSO. Le workflow no-code ajoute ou retire les membres, à la demande. Le script de départ retire grace de tous ses groupes le jour où elle part. La règle qui évite les conflits : **chaque objet a un seul outil qui le modifie.** Si Terraform listait aussi les membres de `figma-users`, il retirerait ada chaque nuit, parce qu'elle n'est pas écrite dans son code. Donc Terraform gère le groupe, pas ses membres.
+
+- Dans tous les cas : un compte de service aux droits limités par outil, un journal de chaque exécution, et un propriétaire nommé.
+- Le workflow no-code est exporté en JSON dans Git quand l'outil le permet, pour garder un historique.
+
+**La phrase à éviter** : « Je choisis un seul outil pour tout, c'est plus simple. » Tout en script, et personne ne voit qu'un groupe a été modifié à la main ; tout en no-code, et un départ en 7 étapes devient impossible à tester ; tout en Terraform, et je ne sais pas verrouiller un portable.
 
 **Ma réponse en 30 secondes** :
 
-> « Je choisis selon la forme du besoin. Pour enchaîner quelques API autour d'une validation humaine, comme une demande de licence approuvée dans le chat, un outil no-code comme n8n ou Okta Workflows suffit. Pour un état qui doit rester juste et être relu, comme les groupes et les règles d'accès, je prends Terraform. Pour une suite d'actions sensibles dans un ordre précis, comme un départ, un script versionné avec mode simulation. Dans tous les cas, un compte de service aux droits limités, un journal et un propriétaire nommé. »
+> « Les trois sont complémentaires, et j'utilise les trois. Terraform pour ce qui doit exister et rester juste, comme les groupes et les règles d'accès : chaque nuit, il compare la réalité à ce qui est écrit. Un script testé, avec mode simulation, pour une suite d'actions risquées dans un ordre précis, comme le départ de grace. Un outil no-code comme n8n pour les petites demandes avec validation humaine, comme une licence Figma validée dans le chat, parce que le helpdesk peut le modifier lui-même. Ils travaillent ensemble : Terraform crée le groupe Figma, le workflow y ajoute les gens à la demande, le script les en retire au départ. Ma règle : chaque objet n'a qu'un seul outil qui le modifie, sinon ils se battent, par exemple Terraform qui retire chaque nuit ce que le workflow a ajouté. »
 
 **À relire** : [Workflows no-code et low-code](../../knowledge/workplace.md#workflows-no-code-et-low-code), [La configuration dans Git](../../knowledge/workplace.md#la-configuration-dans-git), [Scripts sur les API d'administration](../../knowledge/workplace.md#scripts-sur-les-api-dadministration)
 

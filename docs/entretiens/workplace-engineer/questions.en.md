@@ -22,6 +22,14 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 - My stance: every request that comes back is a sign that an automation or a self-service page is missing.
 - Example: instead of creating every `team-core` joiner's accounts by hand, I write the rule that does it from the HRIS, and the test that checks it.
 
+**Concrete example.** The same need, ada joining `team-core`, seen by three jobs:
+
+| Job | What it does for ada | What happens at the 50th joiner |
+|---|---|---|
+| support | creates the account, adds the groups, installs the apps, by hand | 50 tickets, and 50 slightly different laptops |
+| operations | keeps the identity provider and the MDM running | nothing changes for the joiner herself |
+| workplace engineer | writes the rule "HRIS record created, so account and groups created", with its test | no ticket, the same configuration for everyone |
+
 **The answer to avoid**: "I do support, but with scripts." The interviewer hears a faster technician, not someone who removes the need for the ticket.
 
 **My 30-second answer**:
@@ -40,6 +48,17 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 - I measure by ticket category, with a short question after each closed ticket and a twice-yearly survey, and I publish three actions after each survey.
 - A team that works around IT (a tool bought with a card) gives me a product signal, not a lack of discipline.
 
+**Concrete example.** The dashboard I publish every month at acme.example [example figures]:
+
+``` { .text .ex-illus title="Illustration · monthly IT dashboard" }
+Joiners ready at 9 a.m.   : 46 of 50 (92%, promise 95%)
+Average time for access   : 3 days in January, 4 h in June (automated form)
+Satisfaction after ticket : 4.3 of 5 (312 answers)
+Top category              : "access to the payroll tool", 18% of tickets
+Product signal            : 3 teams pay for a note-taking tool by credit card
+Published actions         : self-service payroll access, group offer for the note-taking tool
+```
+
 **The answer to avoid**: "Employees are happy, we get few complaints." Few complaints can mean people work around IT, not that they are satisfied.
 
 **My 30-second answer**:
@@ -57,6 +76,17 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 - Month 2, prove: a quick, low-risk win, like a form that automates the most frequent access request.
 - Month 3, set direction: a roadmap of three to five costed projects, agreed with security and HR, with what I will not do.
 - I also check two serious risks right away: do emergency accounts (last-resort admin accounts, see [below](#what-is-an-emergency-account-and-how-do-you-protect-it)) exist, and do administrators have strong MFA?
+
+**Concrete example.** My 90 days at acme.example, as a calendar [example figures]:
+
+``` { .text .ex-illus title="Illustration · my first 90 days" }
+Week 1        : I check the 2 emergency accounts and the MFA of the 6 admins
+Weeks 1 to 4  : I follow 10 joiners and 10 leavers, I sort 380 tickets by category
+End of month 1: baseline: access cut 2 days after a departure, 70% of SaaS behind SSO
+Month 2       : quick win: the most frequent access request goes through a form
+Month 3       : roadmap of 4 costed projects, approved by security and HR
+                and what I will not do: no MDM change this year
+```
 
 **The answer to avoid**: "I migrate everything to my favourite tool in the first month." I change things before I understand what really breaks, and I lose the teams' trust.
 
@@ -77,6 +107,14 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 - <span class="term" data-term="saml">SAML 2.0</span> (OASIS, 2005) passes through the browser an XML assertion signed by the identity provider; OpenID Connect (2014) a JWT token on top of OAuth 2.0.
 - In practice: SAML for many established SaaS, OIDC for recent and mobile applications; above all I check whether the vendor reserves SSO for its most expensive plan.
 
+**Concrete example.** What ada and grace go through in the project management tool, depending on what is connected:
+
+| What is connected | ada joins on Monday | grace leaves on Friday |
+|---|---|---|
+| neither SSO nor SCIM | one more password, and an account created by hand through a ticket | her password still works on Monday |
+| SSO only | she logs in, then gets "account not found" (unless the vendor creates the account at first login) | she can no longer log in, but her account stays, with its paid licence and its API tokens |
+| SSO and SCIM | her account exists before 9 a.m., in the right groups | her account is disabled and her licence freed at 6 p.m. |
+
 **The answer to avoid**: "With SSO, leavers are handled." SSO blocks the login, but the account stays open in the application, with its paid licence and sometimes a still-valid API token.
 
 **My 30-second answer**:
@@ -95,6 +133,20 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 - Everything is logged, and a check on D+1 confirms that no access remains.
 - For a contentious departure (dismissal, suspected fraud), the cut-off is triggered by hand during the exit meeting, coordinated with HR and the manager, without waiting for 6 p.m.
 
+**Concrete example.** The log of grace's departure, as I want to be able to read it the next day [example figures]:
+
+``` { .text .ex-illus title="Illustration · grace's departure, evening log" }
+17:30      HR: grace's departure entered in the HRIS, effective 18:00
+18:00      identity provider: account suspended, 4 sessions and 2 tokens revoked
+18:01      SCIM: 11 applications, accounts disabled, 11 licences freed
+18:02      MDM: laptop not returned, lock sent
+18:02      2 tasks opened: accounting tool and signature tool (no SSO)
+18:05      files and mailbox: transfer to ada (her manager) started
+D+1 09:00  check: 0 session, 0 active account, 2 tasks closed: OK
+```
+
+If the D+1 check finds an account still active, it opens a ticket in my name instead of going unnoticed.
+
 **The answer to avoid**: "I disable her account in the identity provider, that's it." This is the classic dealbreaker: open sessions, API tokens and apps without SSO stay usable.
 
 **My 30-second answer**:
@@ -111,6 +163,15 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 - I never grant access to a person: I grant it to a group computed from an HRIS attribute (team, job, country), so changing team removes the old group the same day.
 - For on-request access, a quarterly <span class="term" data-term="access-review">access review</span> by the access owner, with the last login shown.
 - Example: after three team changes, ada held the rights of three teams; with computed groups, she only has `team-data`'s.
+
+**Concrete example.** ada's path, with and without computed groups:
+
+| Step | Access granted by hand | Groups computed from the HRIS |
+|---|---|---|
+| joins finance | finance group added through a ticket | enters `team-finance` (rule "team equals finance") |
+| moves to data | data added, finance forgotten | leaves `team-finance` and enters `team-data` the same day |
+| moves to product | product added, finance and data forgotten | leaves `team-data` and enters `team-product` |
+| result | three sets of rights, payroll included | one set of rights, the one of her current team |
 
 **The answer to avoid**: "I grant access on request, case by case." Every access granted by hand stays after the team change, and nobody knows any more why it exists.
 
@@ -129,6 +190,13 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 - Two registered methods per person, and a recovery checked on a video call with ID, never through a plain call to support.
 - No to changes every 90 days: NIST SP 800-63B (2017, confirmed in 2025) asks for a change only after a compromise.
 
+**Concrete example.** The same fake site, two outcomes:
+
+1. ada gets an email "your session is expiring" with a link to `acme-example-login.com`, a perfect copy of the login page.
+2. With an SMS code: she types her password and the code, the fake site replays them on the real one at once, and the attacker is logged in.
+3. With her passkey: the browser finds no passkey registered for that domain name, nothing is sent, the attacker only has the password, which is not enough.
+4. My rollout order: the 12 admins in week 1, `team-core` in week 2, then one department a week [example figures].
+
 **The answer to avoid**: "We have SMS MFA, we're protected." SMS and six-digit codes fall to a simple fake login page.
 
 **My 30-second answer**:
@@ -145,6 +213,14 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 - Two accounts, not tied to a person, protected by FIDO2 keys kept in a safe.
 - Every login triggers an immediate alert to security.
 - I test it every quarter: an account never tested does not work on the day it is needed, an account without an alert is a back door.
+
+**Concrete example.** The Monday it is needed, step by step:
+
+1. 9 a.m.: I turn on a conditional access rule that requires an MFA method nobody has registered yet. Everyone is locked out, me included.
+2. grace and I open the safe and take the FIDO2 key of the `breakglass-01` account.
+3. I log in: security gets the alert within a minute and calls me to confirm it is intended.
+4. I disable the rule, everyone logs in again; the incident lasted 25 minutes [example figure].
+5. I close it: key back in the safe, login justified in the ticket, and the rule goes back to report-only mode.
 
 **The answer to avoid**: "We have a shared admin account whose password everyone knows." That is a back door: nobody knows who uses it, and nothing alerts when it is used.
 
@@ -163,6 +239,17 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 - The frequent causes: <span class="term" data-term="clock-skew">clock skew</span>, an audience or return address that does not match, a signing certificate renewed on one side only, an identifier in the wrong format.
 - I do not "fix" it by turning off signature checking or by raising the clock tolerance to one hour.
 - For the future, a list of SAML applications with their certificate's expiry date and an alert 30 days before.
+
+**Concrete example.** This morning's assertion, compared field by field with the settings of the purchasing application:
+
+| Field | What the application expects | What the assertion contains | Verdict |
+|---|---|---|---|
+| audience | `https://purchasing.example/saml` | `https://purchasing.example/saml` | same |
+| return address | `https://purchasing.example/acs` | `https://purchasing.example/acs` | same |
+| identifier | email address | email address | same |
+| signing certificate | fingerprint `3F:A2` (the old one) | signed with `9C:41` (renewed yesterday) | **the cause** |
+
+Fix: I load the new certificate into the application, without touching signature checking. The alert 30 days before expiry would have prevented the outage.
 
 **The answer to avoid**: "I turn off signature checking to unblock everyone." Logins work again, but anyone can forge an assertion and log in.
 
@@ -183,6 +270,20 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 - The promise: at 9 a.m., encrypted laptop, active account, passkey to register in two minutes, team applications installed.
 - I measure the share of joiners ready at 9 a.m., and I agree a minimum entry delay with HR.
 
+**Concrete example.** ada's start, from her HR record to 9 a.m. [example figures]:
+
+``` { .text .ex-illus title="Illustration · ada's remote start" }
+D-14       HR enters ada's start in the HRIS (agreed minimum notice: 10 working days)
+D-10       account ada@acme.example created, disabled, in team-core
+D-7        Mac ordered, serial number visible in Apple Business Manager
+D-3        Mac delivered to ada in Bordeaux, still wrapped
+D-1 18:00  account enabled
+D 08:50    ada turns on the Mac: MDM enrolment, FileVault, the team's 9 apps
+D 09:00    ada registers her passkey in 2 minutes: ready
+```
+
+That Monday, 48 of 50 joiners are ready at 9 a.m.; the other 2 were entered by HR the day before, which feeds my discussion about minimum notice.
+
 **The answer to avoid**: "IT prepares each laptop by hand the week before." At 50 joiners it does not hold, and every hand-prepared laptop ends up slightly different.
 
 **My 30-second answer**:
@@ -199,6 +300,16 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 - With Apple's <span class="term" data-term="declarative-device-management">declarative device management</span> (2021, extended to the Mac in 2022), the server sends a desired state, the device applies and keeps it on its own, then reports its changes.
 - It is the same idea as GitOps: I describe the result, not the steps.
 - I check what my tool supports before planning a migration, and I watch the yearly expiry of the Apple push certificate.
+
+**Concrete example.** A macOS update to enforce before Friday, with the two ways of giving the order:
+
+| Situation | Command-based MDM | Declarative management |
+|---|---|---|
+| what the server sends | an "install the update" command, then it asks for the state again later | a desired state: "macOS at version 15.2 by Friday 6 p.m. at the latest" [example version] |
+| ada postpones the update | the server resends commands and polls the Mac until it goes through | the Mac shows the reminders itself and installs at the deadline |
+| I want to know where the fleet stands | I wait for the next inventory | the Mac reports its version change on its own |
+
+The available declarations depend on the macOS version and on my MDM: to check before promising a date.
 
 **The answer to avoid**: "An MDM is an antivirus." The MDM configures and inventories devices; detecting attacks is the EDR's job.
 
@@ -217,6 +328,15 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 - Conditional access refuses sensitive applications to non-compliant devices.
 - I write down what the company sees on a personal device, for trust and for GDPR.
 
+**Concrete example.** Four requests, a single question: what can I prove?
+
+| Request | What I can prove | My answer |
+|---|---|---|
+| grace, a developer, wants a mainstream Linux distribution | encrypted disk, updates, screen lock, reported by osquery | yes, the same access as with a Mac |
+| a developer wants a distribution my agent cannot inventory | nothing | a Mac or a remote development environment |
+| ada, in sales, wants her email on her personal phone | user enrolment: company data kept apart, passcode | yes for email and calendar; when she leaves, only the company data is wiped |
+| the same phone, not enrolled | nothing | email refused by conditional access, with a page that explains how to enrol |
+
 **The answer to avoid**: "No, the policy forbids it." Developers install Linux anyway, and IT sees nothing any more.
 
 **My 30-second answer**:
@@ -234,6 +354,16 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 - I check declarative management for Macs, zero-touch enrollment and what is really managed on Linux (often inventory and a few settings).
 - One MDM per platform, and device compliance reported to the identity provider for conditional access.
 - Whatever MDM I choose, Apple Business Manager is still needed for Macs: it is not an MDM, it is Apple's register that sends each new Mac to the chosen MDM. JumpCloud, Jamf or Intune all plug into ABM the same way.
+
+**Concrete example.** Three fictional fleets, three different answers [example figures]:
+
+| Fleet described | My choice | Why not the other option |
+|---|---|---|
+| 300 devices, 80% Windows, Microsoft 365 and Entra ID | Intune | often included in the Microsoft licence (to check depending on the plan), and compliance goes straight to Entra ID; JumpCloud would add one more directory |
+| 150 devices on Google Workspace, 40% Mac, 40% Windows, 20% Linux | JumpCloud | Jamf only manages Apple devices, I would need a second tool for 90 devices |
+| 120 devices on Google Workspace, 90% Mac | Jamf or Kandji | an all-in-one tool usually goes less far on Macs (declarative management, apps), to check on the current version |
+
+In all three cases, the Macs come in through Apple Business Manager, connected to the chosen MDM.
 
 **The answer to avoid**: "Jamf, it's the best." The interviewer hears a tool name, not an answer to the fleet described, which also has PCs and Linux.
 
@@ -254,6 +384,19 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 - I compare the MDM inventory with the purchase records: a laptop missing from both is the most dangerous.
 - Conditional access refuses the payroll application to an unencrypted device, and the evidence is exported every month for the audit.
 
+**Concrete example.** The reconciliation I run every month across three sources [example figures]:
+
+``` { .text .ex-illus title="Illustration · monthly reconciliation of purchases, MDM, osquery" }
+Purchases (invoices)   : 412 laptops
+MDM, enrolled          : 405, of which 405 encrypted (the report says 100%)
+osquery, active agents : 408, of which 406 encrypted
+Gaps:
+  3 laptops seen by osquery but not by the MDM: left the MDM, 2 of them not encrypted
+  4 laptops bought, seen by neither: 2 in stock, 1 stolen and reported, 1 missing
+```
+
+The 2 unencrypted laptops already cannot open payroll thanks to conditional access; the missing laptop, the most dangerous one, becomes a ticket in the name of its last user.
+
 **The answer to avoid**: "The MDM says 100%." It says 100% of the devices it knows. A laptop that left the MDM or was never enrolled does not show up.
 
 **My 30-second answer**:
@@ -270,6 +413,17 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 - For today's flaw: I measure exposure with osquery (how many devices run the vulnerable version), I push the patch on a fast track, with a forced restart after notice.
 - For the rest: rings, then a deadline with a limited number of deferrals.
 - I measure the share of devices up to date on D+14, and I send the list of laggards to their managers.
+
+**Concrete example.** The morning of the flaw, hour by hour [example figures]:
+
+``` { .text .ex-illus title="Illustration · browser flaw added to the KEV catalog" }
+08:30      alert: browser flaw added to the KEV catalog, fixed version released
+08:45      osquery: 214 of 410 devices run a vulnerable version
+09:30      fix pushed to ring 0 (IT team, 12 devices), I test video calls and SSO
+11:00      fix pushed to the whole fleet, notice: forced restart tonight at 7 p.m.
+D+1 09:00  osquery: 9 devices still vulnerable, all switched off yesterday; list sent to managers
+D+2 08:30  48 h deadline: 0 vulnerable device
+```
 
 **The answer to avoid**: "I wait for next month's update cycle." An actively exploited flaw does not wait: deadlines depend on risk, not on the calendar.
 
@@ -289,6 +443,16 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 - A team that needs drivers or virtual machines: permanent rights with an <span class="term" data-term="edr">EDR</span> and a justification reviewed every year.
 - I pilot the change with volunteer developers before tightening for everyone.
 
+**Concrete example.** Three profiles at acme.example, three answers [example figures]:
+
+| Who | Real usage | What I grant | Why not the next option |
+|---|---|---|---|
+| ada, in sales | one tool a quarter | the self-service catalog | temporary rights would open a door she does not need |
+| grace, a developer | 3 or 4 tools a week | 30-minute rights on request, logged | with the catalog alone, half her tools would be missing, so 4 tickets a week |
+| `team-core`, drivers and virtual machines | system settings every day | permanent rights, an EDR, a yearly review | 30 minutes, asked for ten times a day: the team would work around it |
+
+Pilot: 10 volunteer developers for a month, on average 3 rights requests a week each, none blocked for more than 2 minutes.
+
 **The answer to avoid**: "Never admin, that's the rule." Developers lose hours in tickets or work around it with a personal machine.
 
 **My 30-second answer**:
@@ -306,6 +470,8 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 - Example: ada opens payroll from a café on her company Mac: access granted. From the family computer: refused, the device is not managed. In the office without her passkey: refused too, the network no longer counts.
 - I keep the <span class="term" data-term="vpn">VPN</span> at first, then retire it application by application. An old application that only works internally, like the HR intranet, goes behind a <span class="term" data-term="ztna">ZTNA</span>: a gatekeeper in front of that one application, instead of opening the whole network.
 - I turn on every new rule in <span class="term" data-term="report-only-mode">report-only mode</span> first: a week of seeing who would have been blocked, without blocking anyone.
+
+**Concrete example.** What changes if grace's password is stolen:
 
 | | VPN | Zero trust (conditional access and ZTNA) |
 |---|---|---|
@@ -330,6 +496,19 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 - On the <span class="term" data-term="gdpr">GDPR</span> side, what EDR, MDM and DLP collect must be necessary, announced to employees and kept for a limited time.
 - I write down what is collected, why, who reads it and for how long: that is what lets me say no to an excessive monitoring request.
 
+**Concrete example.** The evidence folder exported every month, ready before the auditor asks [example figures]:
+
+``` { .text .ex-illus title="Illustration · monthly evidence folder" }
+evidence/2026-11/
+├── leavers.csv          14 leavers, HR entry time and access cut time
+├── access-reviews.pdf   6 reviews signed by the access owners
+├── mfa.csv              100% of accounts, 2 methods or more
+├── encryption.csv       MDM export and osquery query result
+└── audit-log/           identity provider log, kept 13 months
+```
+
+On monitoring: management asks for screenshots of laptops. My document says the EDR collects processes and network connections, not the screen; the request goes beyond the stated purpose, so I say no and offer the logs that already exist.
+
 **The answer to avoid**: "We prepare the audit the month before." Consoles keep logs for a short time: last year's proof no longer exists.
 
 **My 30-second answer**:
@@ -350,6 +529,14 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 - I protect critical resources with `prevent_destroy`, and the Terraform token lives in a secret manager.
 - Example: a group computed by a rule instead of a list of people, which keeps nobody after a departure.
 
+**Concrete example.** The Friday of the removed group, replayed with the configuration in Git:
+
+1. grace opens a merge request that removes a group she thinks is unused.
+2. CI shows the plan: `Plan: 0 to add, 0 to change, 1 to destroy`, on the `payroll-users` group (80 members) [example figure].
+3. ada reviews, sees "destroy" and asks why: this group opens the payroll tool. The merge request is closed, nobody lost access.
+4. If someone makes the same removal by hand in the console, the nightly plan flags the drift the next morning, and I recreate the group by applying the code.
+5. With `prevent_destroy` on that group, even a merge done by mistake fails instead of deleting it.
+
 **The answer to avoid**: "The web console is enough, it has a history." The history says who clicked, not why, and nothing is reviewed before it applies.
 
 **My 30-second answer**:
@@ -361,6 +548,8 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 ### "How do you write a script that touches accounts safely?"
 
 **In plain words.** A script that touches accounts acts on hundreds of people in a few seconds, so a small mistake becomes a big outage. Three typical accidents: a badly copied address suspends a director instead of grace; the HRIS export comes back empty because of an outage, and the script believes all 800 employees have left; the script crashes halfway through a departure, and grace keeps half of her access. Each safeguard in the answer answers one of those accidents.
+
+**Concrete example.** Each safeguard, against the accident it prevents:
 
 | Safeguard | The accident it prevents | Concretely |
 |---|---|---|
@@ -405,6 +594,17 @@ $ offboard --employee E1042 --dry-run
 - The rollback is prepared (remove the profile from the group) and tested on ring 0.
 - Example: a firewall profile that would have cut the sales team's video tool, stopped at ring 1.
 
+**Concrete example.** The firewall profile, ring by ring, with a stop criterion written beforehand: more than 5 related tickets [example figures]:
+
+| Ring | Who | What happened |
+|---|---|---|
+| 0 | IT team, 12 devices, 2 days | nothing broken; rollback tested: profile removed from the group in 10 minutes |
+| 1 | volunteers from every job, 30 devices including 10 in sales | 6 "video call cut" tickets in sales: criterion reached, profile removed the same day |
+| 1 again | the same people, fixed profile (video tool port opened) | no ticket in 3 days |
+| 2 and 3 | half the fleet, then the rest | rollout finished in 2 weeks |
+
+Without rings, all 300 laptops would have lost video calls the same morning.
+
 **The answer to avoid**: "I push it to the whole fleet, it's faster." A mistake hits everyone at once, often before the first ticket.
 
 **My 30-second answer**:
@@ -423,6 +623,16 @@ $ offboard --employee E1042 --dry-run
 - For a conditional access rule, report-only mode for a week, then the list of who would have been blocked.
 - For a device profile, ring 0 on the team's own machines.
 
+**Concrete example.** One test per kind of change, and what each one caught before production [example figures]:
+
+| Change | Test | What the test caught |
+|---|---|---|
+| a group resource renamed in the Terraform code | plan reviewed in the merge request | `1 to add, 1 to destroy`: the group and its access would have been deleted then recreated; I add a `moved` block |
+| new group rule in the identity provider | test organization filled with fake accounts | the rule also added interns to the finance group |
+| departure script | unit tests with a fake API client | an HR record without a manager crashed the file transfer |
+| conditional access rule | one week in report-only mode | 23 logins would have been blocked, including the payroll service account |
+| proxy profile | ring 0 on the IT team's laptops | it broke the video tool's automatic update |
+
 **The answer to avoid**: "I test on my own account." My admin account looks like no employee account, so the test proves almost nothing.
 
 **My 30-second answer**:
@@ -440,6 +650,8 @@ To choose, I ask three questions, in this order:
 1. **Is it a state that must stay true over time?** For example "the `team-data` group exists and gives access to the data warehouse". Then Terraform: every night it compares what exists with what is written, and reports the difference.
 2. **Is it a sequence of actions, triggered by an event, where a mistake is costly?** For example grace's departure: suspend, cut sessions, lock the laptop, transfer files. Then a versioned, tested script with a dry-run mode.
 3. **Is it a small chain of a few APIs around a human approval?** For example ada asks for a Figma licence, grace approves in chat, ada is added to the group. Then a no-code <span class="term" data-term="workflow-automation">workflow</span> tool like n8n or Okta Workflows.
+
+**Concrete example.** The three tools at acme.example:
 
 | Tool | Made for | Example at acme.example | Why not the other two |
 |---|---|---|---|
@@ -469,6 +681,18 @@ To choose, I ask three questions, in this order:
 - The narrowest permission scope that is enough, a service identity in production, and every action logged.
 - Every step can be replayed without side effects, and a failure opens a ticket instead of leaving a half-done state.
 
+**Concrete example.** A script that removes unused licences, run in dry-run mode first [example figures]:
+
+``` { .text .ex-illus title="Illustration · licence script run with -WhatIf" }
+PS> .\Remove-UnusedLicense.ps1 -InactiveDays 90 -WhatIf
+What if: remove the licence of grace@acme.example (last login 124 days ago)
+What if: remove the licence of ada@acme.example (last login 97 days ago)
+Planned total: 17 licences on 17 accounts, cap 20: OK. Nothing was changed.
+Identity used: application "licences-auto", rights limited to users and licences
+```
+
+For real, a network outage stops it at the 9th account: rerun, it skips the 8 already done ("licence already removed, skipping") and opens a ticket for the 9th instead of stopping silently.
+
 **The answer to avoid**: "Yes, I run my scripts with my global admin account." A script bug then has every right on the tenant.
 
 **My 30-second answer**:
@@ -488,6 +712,16 @@ To choose, I ask three questions, in this order:
 - For each tool: an owner, a decision (connect to SSO and SCIM, replace with the tool already paid for, close), a review before renewal.
 - I offer a fast purchasing path for small tools without sensitive data.
 
+**Concrete example.** What I find in one month at acme.example, and what I decide [example figures]:
+
+| Tool found | How I found it | My decision |
+|---|---|---|
+| marketing's survey tool, 12 accounts, paid by card | expense report | replaced by the forms tool we already pay for, answers exported before closing |
+| diagram tool, 45 users | OAuth consents "Sign in with Google" | kept, connected to SSO and SCIM, named owner: grace |
+| PDF extension that reads all of Drive, 3 users | OAuth consents | closed, consents removed, ada gets an approved alternative |
+
+The fast path: a tool under 500 euros a year with no sensitive data [example threshold] is approved within 48 hours. Going through IT becomes quicker than paying with a card.
+
 **The answer to avoid**: "I forbid any purchase outside IT." Shadow IT moves to personal accounts, even less visible.
 
 **My 30-second answer**:
@@ -505,6 +739,19 @@ To choose, I ask three questions, in this order:
 - I spot duplicate tools (three survey tools) and consolidate at renewal.
 - An archive licence rather than a full licence for a suspended account we keep.
 - Example: 40 licences of a drawing tool without a login for three months [example figure], freed after a message to the people concerned.
+
+**Concrete example.** The quarterly review of a drawing tool, line by line [example figures]:
+
+``` { .text .ex-illus title="Illustration · licence review of a drawing tool" }
+paid licences                          200
+active in the last 30 days             120   kept
+inactive for 1 to 3 months              15   kept, reviewed next quarter
+inactive for more than 3 months         40   message to the people, no answer within 15 days: removed
+former employees' accounts (no SCIM)    25   removed, 3 of them under legal hold: archive licence
+at renewal: 135 full licences and 3 archive licences, instead of 200
+```
+
+The former employees' line is the telling one: it disappears for good the day the tool is connected to SCIM.
 
 **The answer to avoid**: "I negotiate a discount with the vendor." I pay less for licences nobody uses.
 
@@ -524,6 +771,14 @@ To choose, I ask three questions, in this order:
 - Archive or delete after the set period, for example 30 to 90 days.
 - Limit the transfer to what the policy allows: a mailbox can hold private or HR exchanges.
 
+**Concrete example.** grace's departure (manager: ada), over three months:
+
+1. Day 0, 6 p.m.: account suspended, sessions cut; an auto-reply says to write to ada.
+2. Day 3: ownership of her files (1,200 files [example figure]) moves to ada, stored in a "grace archive" folder. The contracts grace handled stay shared with the team without interruption.
+3. Day 3: the mailbox is redirected to ada for 30 days, as the policy says; the folder of HR exchanges is not passed on (how to exclude it depends on the tool, to check).
+4. Day 7: legal reports that grace is named in a dispute with a supplier: a legal hold is placed, deletion is blocked.
+5. Day 90: without that dispute, the account would have been deleted; here it stays suspended with an archive licence until the hold is lifted.
+
 **The answer to avoid**: "I delete the account on the day they leave." Shared files disappear for the whole team, and any retention obligation is breached.
 
 **My 30-second answer**:
@@ -540,6 +795,15 @@ To choose, I ask three questions, in this order:
 - A message retention period approved by legal.
 - Channels shared with other companies (<span class="term" data-term="slack-connect">Slack Connect</span>) approved by an admin and reviewed every quarter; guest accounts for contractors.
 - App installation subject to approval, because an app can read every channel it is added to.
+
+**Concrete example.** Four situations at acme.example, without and with the setting:
+
+| Situation | Without the setting | With the setting |
+|---|---|---|
+| grace leaves on a Friday | her Slack account stays active, she still reads #sales from her phone | SCIM deactivates Slack as soon as she is suspended in the identity provider |
+| a salesperson adds a summary bot to #clients | the bot reads every message and file in the channel, nobody knows | the request reaches IT, I check the permissions it asks for before approving |
+| a Slack Connect channel with a contractor whose mission ended six months ago | the contractor still sees new messages | the quarterly review spots it, I close the channel |
+| legal looks for a message from three years ago | it was deleted, or kept with no clear rule | the approved retention period says whether it still exists |
 
 **The answer to avoid**: "Everyone can install whatever app they want." An app added to a channel reads all its messages, shared files included.
 
@@ -558,6 +822,15 @@ To choose, I ask three questions, in this order:
 - Automatic forwarding of mail outside: forbidden, with an alert, because it is a classic technique after a compromise.
 - Retention periods, and a <span class="term" data-term="dlp">DLP</span> in audit mode first to measure false positives.
 - I close what is dangerous and offer an approved path for the real need, like a space shared with a partner.
+
+**Concrete example.** What I find on day one on acme.example's tenant, and what I set [example figures]:
+
+| Setting | Found at default | What I set | The path offered for the real need |
+|---|---|---|---|
+| external sharing | 2,300 files open to "anyone with the link" | forbidden by default, allowed for the `partners` group with a warning | a shared drive with the partner, created on request |
+| OAuth apps | 140 connected apps, none classified | allow list of the 20 most used, the rest blocked | an app request form |
+| automatic forwarding | 14 rules forwarding to external addresses | forbidden, with an alert | none: external forwarding has no legitimate use here |
+| DLP | no rule | "credit card numbers" rule in audit mode for a month | I read the false positives before blocking |
 
 **The answer to avoid**: "I block external sharing for everyone." Teams that work with partners move to personal accounts.
 
@@ -578,6 +851,20 @@ To choose, I ask three questions, in this order:
 - Teams become groups, fed from the identity provider or the HRIS, for sharing, mailing lists and some cross-cutting settings.
 - Few super admins (at least two), with a security key; delegated roles for support.
 
+**Concrete example.** acme.example's tree, then what happens when ada changes team:
+
+``` { .text .ex-illus title="Illustration · units and groups of acme.example" }
+acme.example                  (common settings: 2-step verification, internal sharing)
+|-- employees                 (everyone, whatever the team)
+|   |-- finance               (external sharing closed, stricter DLP)
+|-- contractors               (no personal Drive, time-limited access)
+|-- service-accounts          (no interactive login)
+|-- former-employees          (suspended accounts, archive licence)
+groups: team-sales, team-data, team-core (fed from the HRIS)
+```
+
+ada moves from sales to data: the HRIS removes her from `team-sales` and adds her to `team-data`. She stays in `employees`, so no security setting changes. With one unit per team, that move would have applied other sharing rules to her without anyone deciding it.
+
 **The answer to avoid**: "One unit per team, like the org chart." A reorganization moves people between units and changes their security settings by accident.
 
 **My 30-second answer**:
@@ -594,6 +881,20 @@ To choose, I ask three questions, in this order:
 - Then the order "risk reduced over disruption caused": super admins, 2-step verification, SPF, DKIM and DMARC, automatic forwarding blocked, third-party apps classified, external sharing, Vault, alerts.
 - Each change goes to a pilot OU first, with an article and a procedure for the helpdesk.
 - I rely on Google's security checklist and the CIS benchmark, and I rerun the audit every quarter.
+
+**Concrete example.** The output of my audit script, on day one and three months later [example figures]:
+
+``` { .text .ex-illus title="Illustration · tenant audit, before and after" }
+                                    day 1           day 90
+super admins                        9               3
+accounts without 2-step verification 180 of 600     0 (except listed service accounts)
+connected third-party apps          140, 0 classified  25 trusted, the rest blocked
+files public by link                2,300           180, each confirmed by its owner
+external automatic forwarding       allowed         forbidden, alert on
+DMARC                               missing         p=quarantine, p=reject planned next quarter
+```
+
+That table is what I show the committee: it proves progress without vague sentences.
 
 **The answer to avoid**: "I change settings one by one in the console." I can neither prove progress nor know which change broke what.
 
@@ -612,6 +913,19 @@ To choose, I ask three questions, in this order:
 - Then `p=quarantine` on a share of mail, then `p=reject`, with a criterion to move on written beforehand.
 - I mention the Gmail and Yahoo requirements for bulk senders since February 2024.
 
+**Concrete example.** Moving acme.example to reject, week by week [example durations]:
+
+``` { .text .ex-illus title="Illustration · schedule for moving DMARC to reject" }
+week 1   _dmarc.acme.example  TXT  "v=DMARC1; p=none; rua=mailto:dmarc@acme.example"
+week 2   reports show 3 sources: Google (aligned), marketing tool (fails), payroll tool (fails)
+week 3   the marketing tool signs with DKIM for our domain, the payroll tool is added to SPF
+week 5   criterion met (99% of legitimate mail aligned for two weeks): p=quarantine; pct=25
+week 7   p=quarantine; pct=100
+week 9   p=reject: the fake mail from accounting@acme.example is refused before it reaches the client
+```
+
+Without weeks 1 to 3, the payslips would have been rejected on the day of the switch. The `pct` tag, which applies the policy to a share of mail, may disappear from the next DMARC version (to check).
+
 **The answer to avoid**: "I set DMARC to reject straight away." Payroll or marketing mail, sent by forgotten tools, gets rejected too.
 
 **My 30-second answer**:
@@ -628,6 +942,15 @@ To choose, I ask three questions, in this order:
 - A <span class="term" data-term="legal-hold">legal hold</span> on the people covered by a dispute: it takes precedence over every rule.
 - I do not delete a former employee's account while a rule requires it: I keep it suspended, with an archive licence.
 - Meet recordings and files in shared drives fall under the same rules.
+
+**Concrete example.** Legal places a hold on grace and two colleagues; the normal rule deletes mail after one year:
+
+| Situation | Normal rule | With the legal hold |
+|---|---|---|
+| a mail from grace last year | deleted at one year | kept until legal lifts the hold |
+| a mail from ada, who is not covered | deleted at one year | deleted at one year: the hold only covers the named people |
+| grace leaves the company during the dispute | account deleted at 90 days | account suspended, archive licence, nothing deleted |
+| the Meet recording of grace's meeting with the supplier | deleted with her Drive files | kept, it falls under the same hold (exact coverage to check in Vault) |
 
 **The answer to avoid**: "I set automatic deletion after one year to free space." Deletion cannot be undone: if litigation comes, the evidence is gone.
 
@@ -646,6 +969,14 @@ To choose, I ask three questions, in this order:
 - <span class="term" data-term="context-aware-access">Context-Aware Access</span> makes Drive or Gmail depend on the device state, like the identity provider's conditional access.
 - Alert center alerts go to the security team's tool, not to a console nobody opens.
 
+**Concrete example.** Who does what, step by step, at acme.example [example figures]:
+
+1. I export the list: 140 connected apps; 15 of them cover 90% of users.
+2. I classify those 15 with security: 12 trusted, 2 limited (read-only calendar), 1 blocked.
+3. I announce a date, then block the other 125. ada sees her productivity extension refused, with a link to the request form.
+4. ada makes the request; security sees the extension reads the whole mailbox, suggests an app already trusted, ada adopts it.
+5. The same month, grace opens Drive from her family computer: Context-Aware Access refuses, because the device is not managed, and shows the procedure to use her company laptop instead.
+
 **The answer to avoid**: "I block all third-party apps at once." The tools teams use every day break the next morning.
 
 **My 30-second answer**:
@@ -661,6 +992,17 @@ To choose, I ask three questions, in this order:
 - The IT team and volunteers on Rapid Release, everyone else on Scheduled Release: IT sees new features before the questions arrive.
 - I read the Google Workspace Updates blog every week and sort each new feature: no impact, to announce, to turn off, to study.
 - For a feature that changes habits, an article and a short message to employees; for a risky feature (a new kind of sharing), I turn it off while I study it.
+
+**Concrete example.** Sorting one week of the updates blog, on fictitious features that show the shape:
+
+| Feature (fictitious) | My classification | What I do |
+|---|---|---|
+| new calendar layout | to announce | a short message to employees the day before it reaches Scheduled Release |
+| new way to share a folder with people outside the domain | to turn off | I turn it off for everyone, study it with security, then open it to the `partners` group |
+| keyboard shortcut added in Docs | no impact | nothing |
+| assistant that summarizes mail | to study | I check with legal what it reads and where the data goes, the IT team tests it on Rapid Release |
+
+On Thursday, when questions reach support, the article already exists.
 
 **The answer to avoid**: "I discover new features when employees mention them." A risky feature, like a new kind of sharing, has been on for weeks.
 
@@ -682,6 +1024,14 @@ To choose, I ask three questions, in this order:
 - A change: a planned modification, with assessed risk and a rollback.
 - I use these four words from <span class="term" data-term="itil">ITIL</span> 4 (2019) without the weight: no approval board for every profile.
 
+**Concrete example.** The same 3rd floor Wi-Fi, through the four words:
+
+1. Monday, ada: "no more Wi-Fi". It is an **incident**: the helpdesk moves her to the guest network, she is working again within five minutes.
+2. Four Mondays in a row, six people on the 3rd floor open the same ticket. The helpdesk opens a **problem** linking these 24 incidents [example figure].
+3. grace, at level 3, finds the cause: the 3rd floor access point restarts every Monday at 9 a.m. for an automatic update.
+4. The fix is a **change**: move the update to Sunday night, with a written rollback, applied on Tuesday.
+5. Meanwhile, team-core asks for a screen for a new hire: it is a **request**, served by the portal form, with no diagnosis at all.
+
 **The answer to avoid**: "Everything is a ticket." If I do not tell incident from problem, I fix the same Wi-Fi every Monday without ever finding out why.
 
 **My 30-second answer**:
@@ -699,6 +1049,18 @@ To choose, I ask three questions, in this order:
 - I handle first the categories where frequency times duration is largest, following the <span class="term" data-term="pareto-principle">Pareto principle</span>.
 - Depending on the cause: computed group, form with automatic approval, <span class="term" data-term="knowledge-base">knowledge base</span> article, or a problem to fix.
 - I measure <span class="term" data-term="ticket-deflection">ticket deflection</span> and watch satisfaction to check I have not just moved the load.
+
+**Concrete example.** One month of tickets, sorted by total time rather than by count [example figures]:
+
+| Category | Count | Time per ticket | Total time | My answer |
+|---|---|---|---|---|
+| access request | 130 | 20 min | 43 h | computed groups per team, form with owner approval |
+| laptop setup | 20 | 2 h | 40 h | automatic MDM enrolment, zero-touch |
+| other | 120 | 15 min | 30 h | I reread them by hand to find the next category |
+| Wi-Fi | 30 | 30 min | 15 h | a problem to fix, not an article |
+| password | 100 | 5 min | 8 h | self-service reset, but last |
+
+Three months later: 50 access requests instead of 130, and satisfaction does not drop.
 
 **The answer to avoid**: "I automate the most frequent category." I may save little time if those tickets take two minutes each.
 
@@ -718,6 +1080,15 @@ To choose, I ask three questions, in this order:
 - I keep an "I don't know" entry triaged by a human, otherwise people go around it by direct message.
 - I measure searches with no result and articles never read, and I delete what is wrong.
 
+**Concrete example.** What the portal numbers tell me in a given month, and what I do about it [example figures]:
+
+| Signal | What I do |
+|---|---|
+| "printer" searched 60 times with no result | I write a short article, "Add the 2nd floor printer", from that month's tickets |
+| the "Set up the old VPN" article not read for six months, and wrong | I delete it |
+| the passkey article read 300 times, but 40 tickets on the same topic afterwards | I reread it with a new hire: step 3 shows a screen that changed, I fix it |
+| 25 direct messages to grace for a Figma licence | I move the request into the chat tool, with owner approval and a log |
+
 **The answer to avoid**: "I write an article for each tool." The articles describe tools, not the questions people ask, and nobody reads them.
 
 **My 30-second answer**:
@@ -735,6 +1106,17 @@ To choose, I ask three questions, in this order:
 - A helpdesk procedure has its goal in the title, the required role, the identity check, numbered steps, a check of the result and the escalation criterion.
 - Every article has an owner and a review date; a new feature that changes a screen triggers a review.
 
+**Concrete example.** One case reaches level 3 six times in a month [example figure]: an employee lost the phone holding her passkey. grace solves it, then writes the procedure; the next month, no case reaches level 3.
+
+``` { .text .ex-illus title="Illustration · helpdesk procedure" }
+Goal: restore access for someone who lost their passkey
+Required role: level 1 helpdesk, "MFA method management" role
+Identity check: video call with ID, or manager confirmation by phone
+Steps: 1. remove the old passkey  2. give a 1-hour temporary access code  3. have them register a new passkey
+Check: the person logs in to mail with the new passkey
+Escalate to level 3: identity cannot be verified, or suspicious logins in the log
+```
+
 **The answer to avoid**: "Level 3 is the experts we call when it gets complicated." The same cases come back every month, and level 3 becomes a bottleneck.
 
 **My 30-second answer**:
@@ -751,6 +1133,17 @@ To choose, I ask three questions, in this order:
 - I choose indicators that matter to employees: time to first response, resolution time for standard requests, share resolved through self-service.
 - Example: first response within 4 business hours for 90% of tickets [example value].
 - I always read a delay together with satisfaction: a ticket closed fast but reopened is not a success.
+
+**Concrete example.** acme.example's support dashboard for a given month, read line by line [example values]:
+
+| Indicator | Target (SLO) | Measured this month | What I read |
+|---|---|---|---|
+| first response within 4 business hours | 90% of tickets | 94% | met |
+| standard request solved within 2 business days | 85% | 88% | met, but see the next line |
+| reopened tickets | under 5% | 12% | tickets closed too fast: the delay target alone would have hidden the problem |
+| share solved through self-service | 30% | 22% | access articles are missing |
+
+The day support moves to a provider, the first line becomes an SLA, with a penalty written in the contract.
 
 **The answer to avoid**: "A 4-hour SLA on every ticket." With no contract or penalty, it is not an SLA, and a deadline alone pushes people to close badly solved tickets fast.
 
@@ -772,6 +1165,19 @@ To choose, I ask three questions, in this order:
 - Restore with phishing-resistant MFA, registered on a video call with ID.
 - Security leads the investigation, I execute and provide the logs; I warn the person by phone, not on the compromised mailbox.
 
+**Concrete example.** The first hour on grace's account, minute by minute [example times]:
+
+``` { .text .ex-illus title="Illustration · timeline of the first hour" }
+09:02  alert: grace logs in from another continent, 20 minutes after a login in Paris
+09:05  account suspended, sessions and tokens revoked
+09:08  removed: the rule forwarding invoices to an external address,
+       an unknown OAuth app authorized yesterday, an MFA method registered last night at 23:40
+09:15  logs exported to the security team's tool, before they expire
+09:30  security finds 3 mails sent to clients with fake bank details: it warns finance
+09:40  I call grace on her phone, not on her compromised mailbox
+10:00  grace registers a passkey on a video call, ID shown, her account is reopened
+```
+
 **The answer to avoid**: "I change her password." The attacker stays logged in, the authorized app still reads the mailbox, and the forwarding rule keeps running.
 
 **My 30-second answer**:
@@ -789,6 +1195,14 @@ To choose, I ask three questions, in this order:
 - Then the cause: why did the profile reach 200 devices without going through the rings?
 - A blameless <span class="term" data-term="postmortem">postmortem</span>, with actions: rings mandatory for network profiles, automatic stop criterion.
 
+**Concrete example.** Who does what, step by step, on the morning of the outage [example figures]:
+
+1. 9:00 a.m.: 30 tickets in ten minutes. ada takes the incident commander role, opens a single channel, and has an SMS sent: "Wi-Fi down on laptops, plug in the desk cable or tether to your phone".
+2. 9:15 a.m.: grace removes the profile from the group in the MDM.
+3. 9:30 a.m.: the 140 laptops in the office plug into the cable and get the removal within minutes; the 60 people working from home tether to their phone.
+4. 11:00 a.m.: everyone has Wi-Fi back. The cause is found: the profile was assigned to the "all-laptops" group instead of "ring-0", two names too close in the console.
+5. Postmortem: network profiles can now only target ring 0 at first, and moving to the next ring stops on its own above 5 related tickets [example threshold].
+
 **The answer to avoid**: "I push a fixed profile and that's it." Laptops with no network receive nothing.
 
 **My 30-second answer**:
@@ -805,6 +1219,16 @@ To choose, I ask three questions, in this order:
 - Sessions already open often keep working until they expire: the outage shows first among the morning's joiners.
 - I had prepared a communication channel outside the suite (status page, SMS), the emergency accounts and a <span class="term" data-term="runbook">runbook</span>.
 - I read the provider's availability commitment in the contract, and on my side I measure the share of successful logins.
+
+**Concrete example.** The morning of the outage, what each person goes through, and what was prepared [example times]:
+
+| Time | What happens | What I had prepared |
+|---|---|---|
+| 7:50 a.m. | the identity provider stops answering | a probe that tries a login every 5 minutes and alerts me at the first failure |
+| 8:00 a.m. | grace, logged in since yesterday, keeps working: her session has not expired | nothing to do, but I know it only lasts until sessions expire |
+| 8:05 a.m. | ada arrives, can open neither mail nor chat | a status page outside the suite, announced by SMS |
+| 8:20 a.m. | an urgent departure must be cut off during the outage | a non-federated emergency account in the suite, which can still suspend the account |
+| 10:30 a.m. | the service is back | the runbook says what to check: successful logins, access rules, alerts |
 
 **The answer to avoid**: "It's a SaaS, it never goes down." On the day it does, I have neither a channel to warn employees nor an account to act.
 
@@ -829,6 +1253,15 @@ To choose, I ask three questions, in this order:
 - I explain the risk in business terms (his account is the favourite target of payment fraud), and I keep a written record if the request is maintained.
 - Expected outcome: the need is solved, the rule stays the same for everyone.
 
+**Concrete example.** The same fictitious scenario, split along the STAR method, with numbers I will replace with mine:
+
+| Step | What happened |
+|---|---|
+| Situation | a travelling sales director asks for an MFA exemption: SMS codes arrive 5 minutes late abroad [example figure] |
+| Task | keep the rule for everyone without blocking him during his client tour week |
+| Action | no to the exemption; passkey registered on his phone with him, in ten minutes; a mail sums up the risk (payment fraud) and the decision |
+| Result | login in two seconds instead of five minutes; the next month, 12 other executives move to passkeys on their own [example figure] |
+
 **The answer to avoid**: "I gave in, it was an executive." Or the reverse: "I said no, it's the rule." Both show I did not look for the real need.
 
 **My 30-second answer**:
@@ -846,6 +1279,16 @@ To choose, I ask three questions, in this order:
 - I formalize who decides what with a <span class="term" data-term="raci">RACI</span> matrix for the sensitive moments: contentious departure, compromised account, monitoring request.
 - I share the numbers with them every month: cut-off delay, non-compliant devices, access tickets.
 
+**Concrete example.** The RACI matrix for a contentious departure at acme.example (R: does it; A: decides; C: consulted; I: informed):
+
+| Action | HR | Security | IT (me) | Manager |
+|---|---|---|---|---|
+| set the cut-off time | A | C | I | C |
+| cut access at that time | I | C | R, A | I |
+| decide on an investigation into downloaded files | C | A | R (provides the logs) | I |
+
+The agreement on delays: a normal departure is entered in the HRIS at least five days ahead [example delay]; an immediate departure goes through a call and an emergency form, and IT cuts access within 15 minutes.
+
 **The answer to avoid**: "Security decides, I apply." The interviewer hears someone who executes, not someone who makes rules workable without blocking work.
 
 **My 30-second answer**:
@@ -861,6 +1304,16 @@ To choose, I ask three questions, in this order:
 - For the automation: the situation in numbers before (for example, departures cut off in three days on average), what I built, the number after, and what I would do differently.
 - For the mistake: I pick a real one, explain how I detected it, what I did to limit the impact, and the guardrail I added (rings, dry-run mode, safety cap).
 - I talk about what the system allowed, not about who clicked: that is the spirit of the blameless postmortem.
+
+**Concrete example.** The fictitious scenario in numbers, before and after, then the timeline of the mistake [example figures]:
+
+| Measure | Before | After |
+|---|---|---|
+| average time to cut off a departure | 3 days | under an hour |
+| access left behind found by the next-day check, per month | 12 | 0 |
+| helpdesk time spent on departures, per month | 15 h | 1 h (reviewing the dry run) |
+
+The mistake: 6:05 p.m., the first version suspends two service accounts with no HR record; 6:20 p.m., the check's alert flags it; 6:30 p.m., both accounts are reactivated; the next day, I add the exclusion list and the cap of ten accounts per run.
 
 **The answer to avoid**: "I have never made a mistake in production." The interviewer does not believe it, and learns nothing about how I react.
 
@@ -878,6 +1331,16 @@ To choose, I ask three questions, in this order:
 - What it breaks and for whom, and what I offer those people.
 - The rollout plan in rings and the rollback for each step.
 - What I ask the committee for, in one sentence.
+
+**Concrete example.** The one-page document I bring to the committee for mandatory passkeys [example figures]:
+
+``` { .text .ex-illus title="Illustration · one-page document for the committee" }
+Problem: 3 accounts taken over by phishing this quarter, all with SMS MFA.
+Options: keep SMS (nothing changes); code app (still phishable); passkeys (chosen).
+What breaks, and for whom: 40 people without a company phone: I give them a security key.
+Rollout: IT team in January, volunteers in February, everyone on 1 March; rollback: the rule goes back to report-only mode.
+What I ask: "approve mandatory passkeys for everyone on 1 March".
+```
 
 **The answer to avoid**: "I present the technical solution in detail." The committee knows neither what will break nor what it is asked to decide.
 

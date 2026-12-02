@@ -137,3 +137,17 @@ def test_every_interview_question_has_plain_words_trap_and_oral_answer(docs, rol
         if not all(marker in section.split("\n## ")[0] for marker in ORAL_ANSWER_MARKERS[lang])
     ]
     assert sections and not missing
+
+
+EXAMPLE_ROLES = ["workplace-engineer"]
+EXAMPLE_LABEL = {"fr": "**Exemple concret.**", "en": "**Concrete example.**"}
+
+
+@pytest.mark.parametrize("lang", ["fr", "en"])
+@pytest.mark.parametrize("role", EXAMPLE_ROLES)
+def test_every_interview_question_has_a_concrete_example(docs, role, lang):
+    suffix = ".en.md" if lang == "en" else ".md"
+    text = (docs / "entretiens" / role / f"questions{suffix}").read_text(encoding="utf-8")
+    sections = re.split(r"^### ", text, flags=re.M)[1:]
+    missing = [s.splitlines()[0] for s in sections if EXAMPLE_LABEL[lang] not in s.split("\n## ")[0]]
+    assert sections and not missing

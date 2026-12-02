@@ -22,6 +22,14 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - Ma posture : chaque demande qui revient est le signe qu'il manque une automatisation ou une page en libre-service.
 - Exemple : au lieu de créer à la main les comptes de chaque arrivant de `team-core`, j'écris la règle qui le fait depuis le SIRH, et le test qui le vérifie.
 
+**Exemple concret.** Le même besoin, l'arrivée d'ada dans `team-core`, vu par trois métiers :
+
+| Métier | Ce qu'il fait pour ada | Ce qui se passe à la 50e arrivée |
+|---|---|---|
+| support | crée le compte, ajoute les groupes, installe les applications, à la main | 50 tickets, et 50 postes un peu différents |
+| exploitation | garde le fournisseur d'identité et le MDM en marche | rien ne change pour l'arrivée elle-même |
+| workplace engineer | écrit la règle « fiche SIRH créée, donc compte et groupes créés », avec son test | aucun ticket, la même configuration pour tous |
+
 **La phrase à éviter** : « Je fais du support, mais avec des scripts. » Le recruteur entend un technicien qui va plus vite, pas quelqu'un qui supprime le besoin du ticket.
 
 **Ma réponse en 30 secondes** :
@@ -40,6 +48,17 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - Je mesure par catégorie de tickets, par une question courte après chaque ticket fermé et par une enquête semestrielle, et je publie trois actions après chaque enquête.
 - Une équipe qui contourne l'IT (un outil acheté par carte) me donne un signal produit, pas un manque de discipline.
 
+**Exemple concret.** Le tableau de bord que je publie chaque mois chez acme.example [chiffres d'exemple] :
+
+``` { .text .ex-illus title="Illustration · tableau de bord IT du mois" }
+Arrivants prêts à 9 h       : 46 sur 50 (92 %, promesse 95 %)
+Délai moyen d'un accès      : 3 jours en janvier, 4 h en juin (formulaire automatisé)
+Satisfaction après ticket   : 4,3 sur 5 (312 réponses)
+Première catégorie          : « accès à l'outil de paie », 18 % des tickets
+Signal produit              : 3 équipes paient un outil de notes par carte bancaire
+Actions publiées            : accès paie en libre-service, offre groupée pour l'outil de notes
+```
+
 **La phrase à éviter** : « Les salariés sont contents, on a peu de plaintes. » Peu de plaintes peut vouloir dire que les gens contournent l'IT, pas qu'ils sont satisfaits.
 
 **Ma réponse en 30 secondes** :
@@ -57,6 +76,17 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - Mois 2, prouver : un gain rapide et peu risqué, comme un formulaire qui automatise la demande d'accès la plus fréquente.
 - Mois 3, orienter : une feuille de route de trois à cinq chantiers chiffrés, validée avec la sécurité et la RH, avec ce que je ne ferai pas.
 - Je vérifie aussi tout de suite deux risques graves : les comptes de secours (des comptes administrateur de dernier recours, voir [plus bas](#quest-ce-quun-compte-de-secours-et-comment-le-proteges-tu)) existent-ils, et les administrateurs ont-ils une MFA forte ?
+
+**Exemple concret.** Mes 90 jours chez acme.example, sous forme de calendrier [chiffres d'exemple] :
+
+``` { .text .ex-illus title="Illustration · mes 90 premiers jours" }
+Semaine 1      : je vérifie les 2 comptes de secours et la MFA des 6 administrateurs
+Semaines 1 à 4 : je suis 10 arrivées et 10 départs, je classe 380 tickets par catégorie
+Fin du mois 1  : point de départ : coupure au départ en 2 jours, 70 % des SaaS sous SSO
+Mois 2         : gain rapide : la demande d'accès la plus fréquente passe par un formulaire
+Mois 3         : feuille de route de 4 chantiers chiffrés, validée par la sécurité et la RH
+                 et ce que je ne fais pas : pas de changement de MDM cette année
+```
 
 **La phrase à éviter** : « Je migre tout vers mon outil préféré dès le premier mois. » Je change des choses avant de comprendre ce qui casse vraiment, et je perds la confiance des équipes.
 
@@ -77,6 +107,14 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - <span class="term" data-term="saml">SAML 2.0</span> (OASIS, 2005) fait passer par le navigateur une assertion XML signée par le fournisseur d'identité ; OpenID Connect (2014) un jeton JWT au-dessus d'OAuth 2.0.
 - En pratique : SAML pour beaucoup de SaaS établis, OIDC pour les applications récentes et mobiles ; je vérifie surtout si l'éditeur réserve le SSO à son offre la plus chère.
 
+**Exemple concret.** Ce que vivent ada et grace dans l'outil de gestion de projet, selon ce qui est branché :
+
+| Ce qui est branché | ada arrive lundi | grace part vendredi |
+|---|---|---|
+| ni SSO ni SCIM | un mot de passe de plus, et un compte créé à la main par ticket | son mot de passe marche encore lundi |
+| SSO seul | elle se connecte, puis tombe sur « compte inexistant » (sauf si l'éditeur crée le compte à la première connexion) | elle ne peut plus se connecter, mais son compte reste, avec sa licence payée et ses jetons d'API |
+| SSO et SCIM | son compte existe avant 9 h, dans les bons groupes | son compte est désactivé et sa licence libérée à 18 h |
+
 **La phrase à éviter** : « Avec le SSO, le départ est géré. » Le SSO bloque la connexion, mais le compte reste ouvert dans l'application, avec sa licence payée et parfois un jeton d'API encore valide.
 
 **Ma réponse en 30 secondes** :
@@ -95,6 +133,20 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - Tout est journalisé, et une vérification à J+1 confirme qu'il ne reste aucun accès.
 - Pour un départ conflictuel (licenciement, soupçon de fraude), la coupure se déclenche à la main pendant l'entretien de départ, coordonnée avec la RH et le manager, sans attendre 18 h.
 
+**Exemple concret.** Le journal du départ de grace, tel que je veux pouvoir le relire le lendemain [chiffres d'exemple] :
+
+``` { .text .ex-illus title="Illustration · départ de grace, journal du soir" }
+17:30      RH : départ de grace saisi dans le SIRH, effet 18:00
+18:00      fournisseur d'identité : compte suspendu, 4 sessions et 2 jetons révoqués
+18:01      SCIM : 11 applications, comptes désactivés, 11 licences libérées
+18:02      MDM : portable non rendu, verrouillage envoyé
+18:02      2 tâches ouvertes : outil de comptabilité et outil de signature (sans SSO)
+18:05      fichiers et boîte mail : transfert à ada (sa manager) lancé
+J+1 09:00  vérification : 0 session, 0 compte actif, 2 tâches fermées : OK
+```
+
+Si la vérification de J+1 trouve un compte encore actif, elle ouvre un ticket à mon nom au lieu de passer inaperçue.
+
 **La phrase à éviter** : « Je désactive son compte dans le fournisseur d'identité, c'est tout. » C'est le critère éliminatoire classique : sessions ouvertes, jetons d'API et applications sans SSO restent utilisables.
 
 **Ma réponse en 30 secondes** :
@@ -111,6 +163,15 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - Je ne donne jamais un accès à une personne : je le donne à un groupe calculé depuis un attribut du SIRH (équipe, métier, pays), donc changer d'équipe retire l'ancien groupe le jour même.
 - Pour les accès sur demande, une <span class="term" data-term="access-review">revue d'accès</span> trimestrielle par le propriétaire de l'accès, avec la dernière connexion affichée.
 - Exemple : après trois changements d'équipe, ada cumulait les droits de trois équipes ; avec des groupes calculés, elle n'a plus que ceux de `team-data`.
+
+**Exemple concret.** Le parcours d'ada, avec et sans groupes calculés :
+
+| Étape | Accès donnés à la main | Groupes calculés depuis le SIRH |
+|---|---|---|
+| arrivée en finance | groupe finance ajouté par ticket | entre dans `team-finance` (règle « équipe égale finance ») |
+| passage en data | data ajouté, finance oublié | sort de `team-finance` et entre dans `team-data` le jour même |
+| passage au produit | produit ajouté, finance et data oubliés | sort de `team-data` et entre dans `team-product` |
+| résultat | trois jeux de droits, dont la paie | un seul jeu de droits, celui de son équipe actuelle |
 
 **La phrase à éviter** : « Je donne les accès à la demande, au cas par cas. » Chaque accès donné à la main reste après le changement d'équipe, et personne ne sait plus pourquoi il existe.
 
@@ -129,6 +190,13 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - Deux méthodes inscrites par personne, et une récupération vérifiée en visio avec pièce d'identité, jamais par un simple appel au support.
 - Non aux changements tous les 90 jours : le NIST SP 800-63B (2017, confirmé en 2025) demande de changer seulement en cas de compromission.
 
+**Exemple concret.** Le même faux site, deux résultats :
+
+1. ada reçoit un mail « votre session expire » avec un lien vers `acme-example-login.com`, une copie parfaite de la page de connexion.
+2. Avec un code SMS : elle tape son mot de passe et le code, le faux site les rejoue aussitôt sur le vrai, et l'attaquant est connecté.
+3. Avec sa passkey : le navigateur ne trouve aucune passkey enregistrée pour ce nom de domaine, rien n'est envoyé, l'attaquant n'a que le mot de passe, qui ne suffit pas.
+4. Mon ordre de déploiement : les 12 administrateurs la semaine 1, `team-core` la semaine 2, puis un service par semaine [chiffres d'exemple].
+
 **La phrase à éviter** : « On a la MFA par SMS, on est protégés. » Le SMS et les codes à six chiffres tombent face à un simple faux site de connexion.
 
 **Ma réponse en 30 secondes** :
@@ -145,6 +213,14 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - Deux comptes, non rattachés à une personne, protégés par des clés FIDO2 rangées dans un coffre.
 - Toute connexion déclenche une alerte immédiate à la sécurité.
 - Je le teste chaque trimestre : un compte jamais testé ne marche pas le jour où il sert, un compte sans alerte est une porte dérobée.
+
+**Exemple concret.** Le lundi où il sert, pas à pas :
+
+1. 9 h : j'active une règle d'accès conditionnel qui exige une méthode MFA que personne n'a encore inscrite. Tout le monde est bloqué, moi compris.
+2. grace et moi ouvrons le coffre et prenons la clé FIDO2 du compte `breakglass-01`.
+3. Je me connecte : la sécurité reçoit l'alerte dans la minute et m'appelle pour confirmer que c'est voulu.
+4. Je désactive la règle, tout le monde se reconnecte ; l'incident a duré 25 minutes [chiffre d'exemple].
+5. Je referme : clé remise au coffre, connexion justifiée dans le ticket, et la règle repart en mode rapport seulement.
 
 **La phrase à éviter** : « On a un compte admin partagé dont tout le monde connaît le mot de passe. » C'est une porte dérobée : personne ne sait qui l'utilise, et rien n'alerte quand il sert.
 
@@ -163,6 +239,17 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - Les causes fréquentes : <span class="term" data-term="clock-skew">décalage d'horloge</span>, audience ou adresse de retour qui ne correspond pas, certificat de signature renouvelé d'un seul côté, identifiant au mauvais format.
 - Je ne « répare » pas en désactivant la vérification de signature ni en montant la tolérance d'horloge à une heure.
 - Pour l'avenir, une liste des applications SAML avec l'échéance de leur certificat et une alerte 30 jours avant.
+
+**Exemple concret.** L'assertion de ce matin, comparée champ par champ au réglage de l'application d'achats :
+
+| Champ | Ce que l'application attend | Ce que l'assertion contient | Verdict |
+|---|---|---|---|
+| audience | `https://achats.example/saml` | `https://achats.example/saml` | identique |
+| adresse de retour | `https://achats.example/acs` | `https://achats.example/acs` | identique |
+| identifiant | adresse mail | adresse mail | identique |
+| certificat de signature | empreinte `3F:A2` (l'ancien) | signée avec `9C:41` (renouvelé hier) | **la cause** |
+
+Correctif : je charge le nouveau certificat dans l'application, sans toucher à la vérification de signature. L'alerte 30 jours avant l'échéance aurait évité la panne.
 
 **La phrase à éviter** : « Je désactive la vérification de signature pour débloquer tout le monde. » La connexion remarche, mais n'importe qui peut fabriquer une fausse assertion et se connecter.
 
@@ -183,6 +270,20 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - La promesse : à 9 h, poste chiffré, compte actif, passkey à inscrire en deux minutes, applications de l'équipe installées.
 - Je mesure la part des arrivants prêts à 9 h, et je conviens avec la RH d'un délai de saisie minimum.
 
+**Exemple concret.** L'arrivée d'ada, depuis sa fiche RH jusqu'à 9 h [chiffres d'exemple] :
+
+``` { .text .ex-illus title="Illustration · arrivée d'ada à distance" }
+J-14       RH saisit l'arrivée d'ada dans le SIRH (délai minimum convenu : 10 jours ouvrés)
+J-10       compte ada@acme.example créé, désactivé, dans team-core
+J-7        Mac commandé, numéro de série visible dans Apple Business Manager
+J-3        Mac livré chez ada à Bordeaux, encore emballé
+J-1 18:00  compte activé
+J 08:50    ada allume le Mac : enrôlement au MDM, FileVault, 9 applications de l'équipe
+J 09:00    ada inscrit sa passkey en 2 minutes : prête
+```
+
+Ce lundi-là, 48 arrivants sur 50 sont prêts à 9 h ; les 2 autres ont été saisis la veille par la RH, ce qui alimente ma discussion sur le délai minimum.
+
 **La phrase à éviter** : « L'IT prépare chaque portable à la main la semaine d'avant. » À 50 arrivants, ça ne tient pas, et chaque poste préparé à la main est un peu différent.
 
 **Ma réponse en 30 secondes** :
@@ -199,6 +300,16 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - Avec la <span class="term" data-term="declarative-device-management">gestion déclarative</span> d'Apple (2021, étendue au Mac en 2022), le serveur envoie un état voulu, l'appareil l'applique et le maintient seul, puis signale ses changements.
 - C'est la même idée que GitOps : je décris le résultat, pas les étapes.
 - Je vérifie ce que mon outil supporte avant de planifier une migration, et je surveille l'échéance annuelle du certificat de notification Apple.
+
+**Exemple concret.** Une mise à jour de macOS à imposer avant vendredi, avec les deux façons de donner l'ordre :
+
+| Situation | MDM par commandes | Gestion déclarative |
+|---|---|---|
+| ce que le serveur envoie | une commande « installe la mise à jour », puis il redemande l'état plus tard | un état voulu : « macOS en version 15.2 au plus tard vendredi 18 h » [version d'exemple] |
+| ada repousse la mise à jour | le serveur renvoie des commandes et interroge le Mac jusqu'à ce que ça passe | le Mac affiche lui-même les rappels et installe à l'échéance |
+| je veux savoir où en est le parc | j'attends le prochain inventaire | le Mac signale de lui-même son changement de version |
+
+Les déclarations disponibles dépendent de la version de macOS et de mon MDM : à vérifier avant de promettre une date.
 
 **La phrase à éviter** : « Un MDM, c'est un antivirus. » Le MDM configure et inventorie les appareils ; détecter les attaques, c'est le rôle de l'EDR.
 
@@ -217,6 +328,15 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - L'accès conditionnel refuse les applications sensibles aux appareils non conformes.
 - J'écris ce que l'entreprise voit sur un appareil personnel, pour la confiance et le RGPD.
 
+**Exemple concret.** Quatre demandes, une seule question : qu'est-ce que je peux prouver ?
+
+| Demande | Ce que je peux prouver | Ma réponse |
+|---|---|---|
+| grace, développeuse, veut une distribution Linux courante | disque chiffré, mises à jour, écran verrouillé, remontés par osquery | oui, mêmes accès qu'avec un Mac |
+| un développeur veut une distribution que mon agent ne sait pas inventorier | rien | un Mac ou un environnement de développement distant |
+| ada, commerciale, veut ses mails sur son téléphone personnel | inscription utilisateur : données de l'entreprise séparées, code de verrouillage | oui pour le mail et l'agenda ; à son départ, seules les données de l'entreprise sont effacées |
+| le même téléphone, non inscrit | rien | mail refusé par l'accès conditionnel, avec une page qui explique comment s'inscrire |
+
 **La phrase à éviter** : « Non, la politique l'interdit. » Les développeurs installent Linux quand même, et l'IT ne voit plus rien.
 
 **Ma réponse en 30 secondes** :
@@ -234,6 +354,16 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - Je vérifie la gestion déclarative des Mac, l'enrôlement zero-touch et ce qui est vraiment géré sur Linux (souvent l'inventaire et quelques réglages).
 - Un seul MDM par plateforme, et la conformité de l'appareil remontée au fournisseur d'identité pour l'accès conditionnel.
 - Quel que soit le MDM choisi, Apple Business Manager reste nécessaire pour les Mac : ce n'est pas un MDM, c'est le registre d'Apple qui envoie chaque Mac neuf vers le MDM choisi. JumpCloud, Jamf ou Intune se branchent tous de la même façon sur ABM.
+
+**Exemple concret.** Trois parcs fictifs, trois réponses différentes [chiffres d'exemple] :
+
+| Parc décrit | Mon choix | Pourquoi pas l'autre option |
+|---|---|---|
+| 300 postes, 80 % Windows, Microsoft 365 et Entra ID | Intune | souvent inclus dans la licence Microsoft (à vérifier selon l'offre), et la conformité remonte directement à Entra ID ; JumpCloud ajouterait un annuaire de plus |
+| 150 postes sur Google Workspace, 40 % Mac, 40 % Windows, 20 % Linux | JumpCloud | Jamf ne gère que les appareils Apple, il me faudrait un second outil pour 90 postes |
+| 120 postes sur Google Workspace, 90 % Mac | Jamf ou Kandji | un outil tout-en-un va en général moins loin sur les Mac (gestion déclarative, applications), à vérifier sur la version du moment |
+
+Dans les trois cas, les Mac arrivent par Apple Business Manager, branché sur le MDM choisi.
 
 **La phrase à éviter** : « Jamf, c'est le meilleur. » Le recruteur entend un nom d'outil, pas une réponse au parc décrit, qui compte aussi des PC et du Linux.
 
@@ -254,6 +384,19 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - Je compare l'inventaire du MDM à celui des achats : un portable absent des deux est le plus dangereux.
 - L'accès conditionnel refuse l'application de paie à un poste non chiffré, et la preuve est exportée chaque mois pour l'audit.
 
+**Exemple concret.** Le rapprochement que je fais chaque mois entre trois sources [chiffres d'exemple] :
+
+``` { .text .ex-illus title="Illustration · rapprochement mensuel achats, MDM, osquery" }
+Achats (factures)       : 412 portables
+MDM, inscrits           : 405, dont 405 chiffrés (le rapport dit 100 %)
+osquery, agents actifs  : 408, dont 406 chiffrés
+Écarts :
+  3 portables vus par osquery mais pas par le MDM : sortis du MDM, dont 2 non chiffrés
+  4 portables achetés, vus par aucun des deux : 2 en stock, 1 volé et déclaré, 1 introuvable
+```
+
+Les 2 postes non chiffrés n'ouvrent déjà plus la paie grâce à l'accès conditionnel ; le portable introuvable, le plus dangereux, devient un ticket au nom de son dernier utilisateur.
+
 **La phrase à éviter** : « Le MDM me dit 100 %. » Il dit 100 % des postes qu'il connaît. Un portable sorti du MDM ou jamais inscrit n'apparaît pas.
 
 **Ma réponse en 30 secondes** :
@@ -270,6 +413,17 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - Pour la faille du jour : je mesure l'exposition avec osquery (combien de postes ont la version vulnérable), je pousse le correctif en accéléré, avec un redémarrage imposé après préavis.
 - Pour le reste : anneaux, puis échéance avec un nombre limité de reports.
 - Je mesure la part des postes à jour à J+14, et je publie la liste des retardataires à leurs managers.
+
+**Exemple concret.** La matinée de la faille, heure par heure [chiffres d'exemple] :
+
+``` { .text .ex-illus title="Illustration · faille du navigateur inscrite au catalogue KEV" }
+08:30      alerte : faille du navigateur ajoutée au catalogue KEV, version corrigée publiée
+08:45      osquery : 214 postes sur 410 ont une version vulnérable
+09:30      correctif poussé à l'anneau 0 (équipe IT, 12 postes), je teste la visio et le SSO
+11:00      correctif poussé à tout le parc, préavis : redémarrage imposé ce soir à 19 h
+J+1 09:00  osquery : 9 postes encore vulnérables, tous éteints hier ; liste envoyée aux managers
+J+2 08:30  échéance de 48 h : 0 poste vulnérable
+```
 
 **La phrase à éviter** : « J'attends le cycle de mise à jour du mois prochain. » Une faille activement exploitée n'attend pas : les délais dépendent du risque, pas du calendrier.
 
@@ -289,6 +443,16 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - Une équipe qui a besoin de pilotes ou de machines virtuelles : droits permanents avec <span class="term" data-term="edr">EDR</span> et justification revue chaque année.
 - Je pilote le changement avec des développeurs volontaires avant de serrer pour tous.
 
+**Exemple concret.** Trois profils chez acme.example, trois réponses [chiffres d'exemple] :
+
+| Qui | Usage réel | Ce que je donne | Pourquoi pas l'option voisine |
+|---|---|---|---|
+| ada, commerciale | un outil par trimestre | le catalogue en libre-service | des droits temporaires ouvriraient une porte dont elle n'a pas besoin |
+| grace, développeuse | 3 ou 4 outils par semaine | des droits de 30 minutes à la demande, journalisés | avec le seul catalogue, il lui manquerait la moitié des outils, donc 4 tickets par semaine |
+| `team-core`, pilotes et machines virtuelles | réglages système tous les jours | des droits permanents, un EDR, une revue annuelle | 30 minutes, à redemander dix fois par jour : l'équipe contournerait |
+
+Pilote : 10 développeurs volontaires pendant un mois, en moyenne 3 demandes de droits par semaine chacun, aucun bloqué plus de 2 minutes.
+
 **La phrase à éviter** : « Jamais d'admin, c'est la règle. » Les développeurs perdent des heures en tickets ou contournent avec une machine personnelle.
 
 **Ma réponse en 30 secondes** :
@@ -306,6 +470,8 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - Exemple : ada ouvre la paie depuis un café avec son Mac de l'entreprise : accès accordé. Depuis l'ordinateur familial : refusé, l'appareil n'est pas géré. Au bureau sans sa passkey : refusé aussi, le réseau ne compte plus.
 - Le <span class="term" data-term="vpn">VPN</span>, je le garde au début, puis je le retire application par application. Une vieille application qui ne marche qu'en interne, comme l'intranet RH, passe derrière un <span class="term" data-term="ztna">ZTNA</span> : un portier placé devant cette seule application, au lieu d'ouvrir tout le réseau.
 - J'active chaque nouvelle règle d'abord en <span class="term" data-term="report-only-mode">mode rapport seulement</span> : une semaine à voir qui aurait été bloqué, sans bloquer personne.
+
+**Exemple concret.** Ce qui change si le mot de passe de grace est volé :
 
 | | VPN | Zero trust (accès conditionnel et ZTNA) |
 |---|---|---|
@@ -330,6 +496,19 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - Côté <span class="term" data-term="gdpr">RGPD</span>, ce que collectent l'EDR, le MDM et la DLP doit être nécessaire, annoncé aux salariés et conservé une durée limitée.
 - J'écris ce qui est collecté, pourquoi, qui le lit et combien de temps : c'est ce qui permet de dire non à une demande de surveillance excessive.
 
+**Exemple concret.** Le dossier de preuves exporté chaque mois, prêt avant que l'auditeur le demande [chiffres d'exemple] :
+
+``` { .text .ex-illus title="Illustration · dossier de preuves du mois" }
+preuves/2026-11/
+├── departs.csv          14 départs, heure de saisie RH et heure de coupure
+├── revues-acces.pdf     6 revues signées par les propriétaires des accès
+├── mfa.csv              100 % des comptes, 2 méthodes ou plus
+├── chiffrement.csv      export du MDM et résultat de la requête osquery
+└── journal-audit/       journal du fournisseur d'identité, gardé 13 mois
+```
+
+Côté surveillance : la direction demande des captures d'écran des postes. Mon document dit que l'EDR collecte les processus et les connexions réseau, pas l'écran ; la demande sort du but annoncé, donc je dis non et je propose les journaux qui existent déjà.
+
 **La phrase à éviter** : « On prépare l'audit le mois d'avant. » Les consoles gardent les journaux peu de temps : les preuves de l'an dernier n'existent plus.
 
 **Ma réponse en 30 secondes** :
@@ -350,6 +529,14 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - Je protège les ressources critiques par `prevent_destroy`, et le jeton de Terraform vit dans un gestionnaire de secrets.
 - Exemple : un groupe calculé par règle au lieu d'une liste de personnes, qui ne garde plus personne après un départ.
 
+**Exemple concret.** Le vendredi du groupe retiré, rejoué avec la configuration dans Git :
+
+1. grace ouvre une merge request qui retire un groupe qu'elle croit inutile.
+2. La CI affiche le plan : `Plan: 0 to add, 0 to change, 1 to destroy`, sur le groupe `paie-utilisateurs` (80 membres) [chiffre d'exemple].
+3. ada relit, voit « destroy » et demande pourquoi : ce groupe ouvre l'outil de paie. La merge request est fermée, personne n'a perdu l'accès.
+4. Si quelqu'un fait le même retrait à la main dans la console, le plan de la nuit signale l'écart le lendemain matin, et je recrée le groupe en appliquant le code.
+5. Avec `prevent_destroy` sur ce groupe, même une fusion faite par erreur échoue au lieu de le supprimer.
+
 **La phrase à éviter** : « La console web suffit, elle a un historique. » L'historique dit qui a cliqué, pas pourquoi, et rien n'est relu avant d'être appliqué.
 
 **Ma réponse en 30 secondes** :
@@ -361,6 +548,8 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 ### « Comment écris-tu un script qui touche aux comptes sans risque ? »
 
 **En clair.** Un script qui touche aux comptes agit sur des centaines de personnes en quelques secondes, donc une petite erreur devient une grosse panne. Trois accidents typiques : une adresse mal copiée fait suspendre un directeur au lieu de grace ; l'export du SIRH revient vide à cause d'une panne, et le script croit que les 800 salariés sont partis ; le script plante à la moitié d'un départ, et grace garde la moitié de ses accès. Chaque garde-fou de la réponse répond à l'un de ces accidents.
+
+**Exemple concret.** Chaque garde-fou, face à l'accident qu'il évite :
 
 | Garde-fou | L'accident qu'il évite | Concrètement |
 |---|---|---|
@@ -405,6 +594,17 @@ $ offboard --employee E1042 --dry-run
 - Le retour arrière est préparé (retirer le profil du groupe) et testé sur l'anneau 0.
 - Exemple : un profil pare-feu qui aurait coupé l'outil de visio des commerciaux, arrêté à l'anneau 1.
 
+**Exemple concret.** Le profil pare-feu, anneau par anneau, avec un critère d'arrêt écrit avant : plus de 5 tickets liés [chiffres d'exemple] :
+
+| Anneau | Qui | Ce qui s'est passé |
+|---|---|---|
+| 0 | équipe IT, 12 postes, 2 jours | rien de cassé ; retour arrière testé : profil retiré du groupe en 10 minutes |
+| 1 | volontaires de chaque métier, 30 postes dont 10 commerciaux | 6 tickets « visio coupée » chez les commerciaux : critère atteint, profil retiré le jour même |
+| 1 bis | les mêmes, profil corrigé (port de l'outil de visio ouvert) | aucun ticket en 3 jours |
+| 2 et 3 | la moitié du parc, puis le reste | déploiement terminé en 2 semaines |
+
+Sans anneaux, les 300 portables auraient perdu la visio le même matin.
+
 **La phrase à éviter** : « Je le pousse à tout le parc, c'est plus rapide. » Une erreur touche tout le monde à la fois, souvent avant le premier ticket.
 
 **Ma réponse en 30 secondes** :
@@ -423,6 +623,16 @@ $ offboard --employee E1042 --dry-run
 - Pour une règle d'accès conditionnel, le mode rapport seulement pendant une semaine, puis la liste de qui aurait été bloqué.
 - Pour un profil de poste, l'anneau 0 sur des machines de l'équipe.
 
+**Exemple concret.** Un test par type de changement, et ce que chacun a attrapé avant la production [chiffres d'exemple] :
+
+| Changement | Test | Ce que le test a attrapé |
+|---|---|---|
+| ressource d'un groupe renommée dans le code Terraform | plan relu en merge request | `1 to add, 1 to destroy` : le groupe et ses accès auraient été supprimés puis recréés ; j'ajoute un bloc `moved` |
+| nouvelle règle de groupe dans le fournisseur d'identité | organisation de test peuplée de comptes fictifs | la règle ajoutait aussi les stagiaires au groupe finance |
+| script de départ | tests unitaires avec un faux client d'API | une fiche RH sans manager faisait planter le transfert des fichiers |
+| règle d'accès conditionnel | une semaine en mode rapport seulement | 23 connexions auraient été bloquées, dont le compte de service de la paie |
+| profil de proxy | anneau 0 sur les postes de l'équipe IT | il cassait la mise à jour automatique de l'outil de visio |
+
 **La phrase à éviter** : « Je teste sur mon propre compte. » Mon compte d'administrateur ne ressemble à aucun compte de salarié, donc le test ne prouve presque rien.
 
 **Ma réponse en 30 secondes** :
@@ -440,6 +650,8 @@ Pour choisir, je me pose trois questions, dans cet ordre :
 1. **Est-ce un état qui doit rester vrai dans le temps ?** Par exemple « le groupe `team-data` existe et donne accès à l'entrepôt de données ». Alors Terraform : il compare chaque nuit ce qui existe à ce qui est écrit, et signale la différence.
 2. **Est-ce une suite d'actions, déclenchée par un événement, où une erreur coûte cher ?** Par exemple le départ de grace : suspendre, couper les sessions, verrouiller le portable, transférer les fichiers. Alors un script versionné, testé, avec mode simulation.
 3. **Est-ce une petite chaîne de quelques API autour d'une validation humaine ?** Par exemple ada demande une licence Figma, grace valide dans le chat, ada est ajoutée au groupe. Alors un outil de <span class="term" data-term="workflow-automation">workflow</span> no-code comme n8n ou Okta Workflows.
+
+**Exemple concret.** Les trois outils chez acme.example :
 
 | Outil | Fait pour | Exemple chez acme.example | Pourquoi pas les deux autres |
 |---|---|---|---|
@@ -469,6 +681,18 @@ Pour choisir, je me pose trois questions, dans cet ordre :
 - La portée de droits la plus étroite qui suffit, une identité de service en production, et chaque action journalisée.
 - Chaque étape rejouable sans effet de bord, et un échec qui ouvre un ticket plutôt que de laisser un état partiel.
 
+**Exemple concret.** Un script qui retire les licences inutilisées, lancé d'abord en simulation [chiffres d'exemple] :
+
+``` { .text .ex-illus title="Illustration · script de licences lancé avec -WhatIf" }
+PS> .\Remove-UnusedLicense.ps1 -InactiveDays 90 -WhatIf
+WhatIf : retirer la licence de grace@acme.example (dernière connexion il y a 124 jours)
+WhatIf : retirer la licence de ada@acme.example (dernière connexion il y a 97 jours)
+Total prévu : 17 licences sur 17 comptes, plafond 20 : OK. Rien n'a été modifié.
+Identité utilisée : application « licences-auto », droits limités aux utilisateurs et licences
+```
+
+En vrai, une coupure réseau l'arrête au 9e compte : relancé, il passe les 8 déjà faits (« licence déjà retirée, je passe ») et ouvre un ticket pour le 9e au lieu de s'arrêter en silence.
+
 **La phrase à éviter** : « Oui, je lance mes scripts avec mon compte admin global. » Une erreur de script a alors tous les droits du tenant.
 
 **Ma réponse en 30 secondes** :
@@ -488,6 +712,16 @@ Pour choisir, je me pose trois questions, dans cet ordre :
 - Pour chaque outil : un propriétaire, une décision (brancher au SSO et à SCIM, remplacer par l'outil déjà payé, fermer), une revue avant renouvellement.
 - J'offre une voie d'achat rapide pour les petits outils sans données sensibles.
 
+**Exemple concret.** Ce que je trouve en un mois chez acme.example, et ce que je décide [chiffres d'exemple] :
+
+| Outil trouvé | Comment je l'ai trouvé | Ma décision |
+|---|---|---|
+| outil de sondage du marketing, 12 comptes, payé par carte | note de frais | remplacé par l'outil de formulaires déjà payé, réponses exportées avant fermeture |
+| outil de diagrammes, 45 utilisateurs | consentements OAuth « Se connecter avec Google » | gardé, branché au SSO et à SCIM, propriétaire nommé : grace |
+| extension PDF qui lit tout Drive, 3 utilisateurs | consentements OAuth | fermée, consentements retirés, ada reçoit une alternative validée |
+
+La voie rapide : un outil à moins de 500 € par an et sans données sensibles [seuil d'exemple] est validé en 48 heures. Passer par l'IT devient plus court que payer avec sa carte.
+
 **La phrase à éviter** : « J'interdis tout achat hors IT. » Le shadow IT se déplace vers des comptes personnels, encore moins visibles.
 
 **Ma réponse en 30 secondes** :
@@ -505,6 +739,19 @@ Pour choisir, je me pose trois questions, dans cet ordre :
 - Je repère les outils en double (trois outils de sondage) et je regroupe au renouvellement.
 - Une licence d'archivage plutôt qu'une licence complète pour un compte suspendu qu'on garde.
 - Exemple : 40 licences d'un outil de dessin sans connexion depuis trois mois [chiffre d'exemple], libérées après un message aux personnes concernées.
+
+**Exemple concret.** La revue trimestrielle d'un outil de dessin, ligne par ligne [chiffres d'exemple] :
+
+``` { .text .ex-illus title="Illustration · revue des licences d'un outil de dessin" }
+licences payées                       200
+actives sur les 30 derniers jours     120   gardées
+inactives depuis 1 à 3 mois            15   gardées, revues au trimestre suivant
+inactives depuis plus de 3 mois        40   message aux personnes, sans réponse sous 15 jours : retirées
+comptes d'anciens salariés (sans SCIM) 25   retirées, dont 3 sous conservation légale : licence d'archivage
+au renouvellement : 135 licences complètes et 3 d'archivage, au lieu de 200
+```
+
+La ligne des anciens salariés est la plus parlante : elle disparaît pour de bon le jour où l'outil est branché à SCIM.
 
 **La phrase à éviter** : « Je négocie une remise avec l'éditeur. » Je paie moins cher des licences dont personne ne se sert.
 
@@ -524,6 +771,14 @@ Pour choisir, je me pose trois questions, dans cet ordre :
 - Archiver ou supprimer après la durée fixée, par exemple 30 à 90 jours.
 - Limiter le transfert à ce que la politique prévoit : une boîte peut contenir des échanges privés ou RH.
 
+**Exemple concret.** Le départ de grace, manager : ada, vu sur trois mois :
+
+1. Jour 0, 18 h : compte suspendu, sessions coupées ; une réponse automatique indique d'écrire à ada.
+2. Jour 3 : la propriété de ses fichiers (1 200 fichiers [chiffre d'exemple]) passe à ada, rangée dans un dossier « Archive grace ». Les contrats suivis par grace restent partagés avec l'équipe sans interruption.
+3. Jour 3 : la boîte est redirigée 30 jours vers ada, comme le prévoit la politique ; le dossier des échanges RH n'est pas transmis (la façon de l'exclure dépend de l'outil, à vérifier).
+4. Jour 7 : le juridique signale que grace est citée dans un litige avec un fournisseur : une conservation légale est posée, la suppression est bloquée.
+5. Jour 90 : sans ce litige, le compte aurait été supprimé ; ici, il reste suspendu avec une licence d'archivage jusqu'à la levée de la conservation.
+
 **La phrase à éviter** : « Je supprime le compte le jour du départ. » Les fichiers partagés disparaissent pour toute l'équipe, et une éventuelle obligation de conservation est violée.
 
 **Ma réponse en 30 secondes** :
@@ -540,6 +795,15 @@ Pour choisir, je me pose trois questions, dans cet ordre :
 - Une durée de conservation des messages validée par le juridique.
 - Les canaux partagés avec d'autres entreprises (<span class="term" data-term="slack-connect">Slack Connect</span>) validés par un administrateur et revus chaque trimestre ; des comptes invités pour les prestataires.
 - L'installation d'applications soumise à validation, parce qu'une application peut lire tous les canaux où elle est ajoutée.
+
+**Exemple concret.** Quatre situations chez acme.example, sans et avec le réglage :
+
+| Situation | Sans le réglage | Avec le réglage |
+|---|---|---|
+| grace part un vendredi | son compte Slack reste actif, elle lit encore #ventes depuis son téléphone | SCIM désactive Slack dès sa suspension dans le fournisseur d'identité |
+| un commercial ajoute un bot de résumé à #clients | le bot lit tous les messages et fichiers du canal, personne ne le sait | la demande arrive à l'IT, je regarde les droits demandés avant de valider |
+| un canal Slack Connect avec un prestataire, mission finie depuis six mois | le prestataire voit encore les nouveaux messages | la revue trimestrielle le repère, je ferme le canal |
+| le juridique cherche un message d'il y a trois ans | il a été supprimé, ou il est gardé sans règle claire | la durée de conservation validée dit s'il existe encore |
 
 **La phrase à éviter** : « Tout le monde peut installer les applications qu'il veut. » Une application ajoutée à un canal lit tous ses messages, y compris les fichiers partagés.
 
@@ -558,6 +822,15 @@ Pour choisir, je me pose trois questions, dans cet ordre :
 - Le transfert automatique des mails vers l'extérieur : interdit, avec alerte, parce que c'est une technique classique après une compromission.
 - Les durées de conservation, et une <span class="term" data-term="dlp">DLP</span> en mode audit d'abord pour mesurer les faux positifs.
 - Je ferme ce qui est dangereux et j'offre une voie validée pour le besoin réel, comme un espace partagé avec un partenaire.
+
+**Exemple concret.** Ce que je constate le premier jour sur le tenant d'acme.example, et ce que je règle [chiffres d'exemple] :
+
+| Réglage | Constaté par défaut | Ce que je règle | La voie offerte pour le vrai besoin |
+|---|---|---|---|
+| partage externe | 2 300 fichiers ouverts à « toute personne disposant du lien » | interdit par défaut, autorisé au groupe `partenaires` avec avertissement | un drive partagé avec le partenaire, créé sur demande |
+| applications OAuth | 140 applications connectées, aucune classée | liste autorisée des 20 plus utilisées, le reste bloqué | un formulaire de demande d'application |
+| transfert automatique | 14 règles qui transfèrent vers des adresses externes | interdit, avec alerte | aucune : le transfert externe n'a pas d'usage légitime ici |
+| DLP | aucune règle | règle « numéros de carte bancaire » en mode audit un mois | je lis les faux positifs avant de bloquer |
 
 **La phrase à éviter** : « Je bloque le partage externe pour tout le monde. » Les équipes qui travaillent avec des partenaires passent par des comptes personnels.
 
@@ -578,6 +851,20 @@ Pour choisir, je me pose trois questions, dans cet ordre :
 - Les équipes deviennent des groupes, alimentés depuis le fournisseur d'identité ou le SIRH, pour le partage, les listes et certains réglages transverses.
 - Peu de super-administrateurs (au moins deux), avec clé de sécurité ; des rôles délégués pour le support.
 
+**Exemple concret.** L'arbre d'acme.example, puis ce qui se passe quand ada change d'équipe :
+
+``` { .text .ex-illus title="Illustration · unités et groupes d'acme.example" }
+acme.example                  (réglages communs : validation en deux étapes, partage interne)
+|-- salaries                  (tout le monde, quelle que soit l'équipe)
+|   |-- finance               (partage externe fermé, DLP plus stricte)
+|-- prestataires              (pas de Drive personnel, accès limité dans le temps)
+|-- comptes-de-service        (pas de connexion interactive)
+|-- anciens-salaries          (comptes suspendus, licence d'archivage)
+groupes : team-ventes, team-data, team-core (alimentés par le SIRH)
+```
+
+ada passe des ventes à la data : le SIRH la retire de `team-ventes` et l'ajoute à `team-data`. Elle reste dans `salaries`, donc aucun réglage de sécurité ne change. Avec une unité par équipe, ce déménagement lui aurait appliqué d'autres règles de partage sans que personne ne le décide.
+
 **La phrase à éviter** : « Une unité par équipe, comme l'organigramme. » Une réorganisation déplace des gens d'unité et leur change des réglages de sécurité par accident.
 
 **Ma réponse en 30 secondes** :
@@ -594,6 +881,20 @@ Pour choisir, je me pose trois questions, dans cet ordre :
 - Puis l'ordre « risque réduit sur gêne causée » : super-administrateurs, validation en deux étapes, SPF, DKIM et DMARC, transfert automatique interdit, applications tierces classées, partage externe, Vault, alertes.
 - Chaque changement passe d'abord sur une UO pilote, avec un article et une procédure pour le helpdesk.
 - Je m'appuie sur la liste de contrôle de Google et le référentiel CIS, et je refais l'audit chaque trimestre.
+
+**Exemple concret.** La sortie de mon script d'audit, le premier jour puis trois mois plus tard [chiffres d'exemple] :
+
+``` { .text .ex-illus title="Illustration · audit du tenant, avant et après" }
+                                    jour 1          jour 90
+super-administrateurs               9               3
+comptes sans validation en 2 étapes 180 sur 600     0 (hors comptes de service listés)
+applications tierces connectées     140, 0 classée  25 approuvées, le reste bloqué
+fichiers publics par lien           2 300           180, tous avec un propriétaire qui les a confirmés
+transfert automatique externe       autorisé        interdit, alerte active
+DMARC                               absent          p=quarantine, p=reject prévu au trimestre suivant
+```
+
+C'est ce tableau que je montre au comité : il prouve le progrès sans phrase vague.
 
 **La phrase à éviter** : « Je change les réglages un par un dans la console. » Je ne peux ni prouver le progrès, ni savoir quel changement a cassé quoi.
 
@@ -612,6 +913,19 @@ Pour choisir, je me pose trois questions, dans cet ordre :
 - Puis `p=quarantine` sur une part des mails, puis `p=reject`, avec un critère de passage écrit avant.
 - Je cite les exigences de Gmail et Yahoo pour les gros expéditeurs depuis février 2024.
 
+**Exemple concret.** Le passage en rejet du domaine acme.example, semaine par semaine [durées d'exemple] :
+
+``` { .text .ex-illus title="Illustration · calendrier du passage de DMARC en rejet" }
+semaine 1   _dmarc.acme.example  TXT  "v=DMARC1; p=none; rua=mailto:dmarc@acme.example"
+semaine 2   les rapports montrent 3 sources : Google (aligné), outil marketing (échec), outil de paie (échec)
+semaine 3   l'outil marketing signe en DKIM avec notre domaine, l'outil de paie est ajouté à SPF
+semaine 5   critère atteint (99 % des mails légitimes alignés pendant deux semaines) : p=quarantine; pct=25
+semaine 7   p=quarantine; pct=100
+semaine 9   p=reject : le faux mail de compta@acme.example est refusé avant d'arriver chez le client
+```
+
+Sans les semaines 1 à 3, les bulletins de paie auraient été rejetés le jour du passage en rejet. Le paramètre `pct`, qui applique la règle à une part des mails, pourrait disparaître de la prochaine version de DMARC (à vérifier).
+
 **La phrase à éviter** : « Je passe DMARC en rejet directement. » Les mails de la paie ou du marketing, envoyés par des outils oubliés, sont rejetés eux aussi.
 
 **Ma réponse en 30 secondes** :
@@ -628,6 +942,15 @@ Pour choisir, je me pose trois questions, dans cet ordre :
 - Une <span class="term" data-term="legal-hold">conservation légale</span> sur les personnes visées par un contentieux : elle passe avant toute règle.
 - Je ne supprime pas le compte d'un ancien salarié tant qu'une règle l'exige : je le garde suspendu, avec une licence d'archivage.
 - Les enregistrements Meet et les fichiers des drives partagés entrent dans les mêmes règles.
+
+**Exemple concret.** Le juridique pose une conservation légale sur grace et deux collègues ; la règle normale supprime les mails au bout d'un an :
+
+| Situation | Règle normale | Avec la conservation légale |
+|---|---|---|
+| un mail de grace de l'an dernier | supprimé à un an | gardé tant que le juridique ne lève pas la conservation |
+| un mail d'ada, qui n'est pas visée | supprimé à un an | supprimé à un an : la conservation ne touche que les personnes visées |
+| grace quitte l'entreprise pendant le litige | compte supprimé à 90 jours | compte suspendu, licence d'archivage, rien n'est supprimé |
+| l'enregistrement Meet d'une réunion de grace avec le fournisseur | supprimé avec ses fichiers Drive | gardé, il entre dans la même conservation (couverture exacte à vérifier dans Vault) |
 
 **La phrase à éviter** : « Je règle une suppression automatique à un an pour faire de la place. » Une suppression est irréversible : si un contentieux arrive, les preuves ont disparu.
 
@@ -646,6 +969,14 @@ Pour choisir, je me pose trois questions, dans cet ordre :
 - L'<span class="term" data-term="context-aware-access">accès contextuel</span> conditionne Drive ou Gmail à l'état de l'appareil, comme l'accès conditionnel du fournisseur d'identité.
 - Les alertes du centre d'alertes vont dans l'outil de la sécurité, pas dans une console que personne n'ouvre.
 
+**Exemple concret.** Qui fait quoi, pas à pas, chez acme.example [chiffres d'exemple] :
+
+1. J'exporte la liste : 140 applications connectées ; 15 d'entre elles couvrent 90 % des utilisateurs.
+2. Je classe ces 15 avec la sécurité : 12 approuvées, 2 limitées (lecture seule de l'agenda), 1 bloquée.
+3. J'annonce une date, puis je bloque les 125 autres. ada voit son extension de productivité refusée, avec un lien vers le formulaire de demande.
+4. ada fait la demande ; la sécurité voit que l'extension lit toute la boîte mail, propose une application déjà approuvée, ada l'adopte.
+5. Le même mois, grace ouvre Drive depuis son ordinateur familial : l'accès contextuel refuse, parce que l'appareil n'est pas géré, et affiche la procédure pour passer par son portable de l'entreprise.
+
 **La phrase à éviter** : « Je bloque toutes les applications tierces d'un coup. » Les outils dont les équipes se servent tous les jours cassent le lendemain.
 
 **Ma réponse en 30 secondes** :
@@ -661,6 +992,17 @@ Pour choisir, je me pose trois questions, dans cet ordre :
 - L'équipe IT et des volontaires en Rapid Release, le reste en Scheduled Release : l'IT voit les nouveautés avant que les questions arrivent.
 - Je lis chaque semaine le blog Google Workspace Updates et je classe chaque nouveauté : sans effet, à annoncer, à désactiver, à étudier.
 - Pour une nouveauté qui change les habitudes, un article et un court message aux salariés ; pour une fonction risquée (un nouveau type de partage), je la désactive le temps de l'étudier.
+
+**Exemple concret.** Le tri d'une semaine du blog des nouveautés, sur des nouveautés fictives qui montrent la forme :
+
+| Nouveauté (fictive) | Mon classement | Ce que je fais |
+|---|---|---|
+| nouvelle mise en page de l'agenda | à annoncer | un message court aux salariés la veille de l'arrivée en Scheduled Release |
+| nouveau mode de partage d'un dossier avec des personnes hors du domaine | à désactiver | je le coupe pour tous, j'étudie avec la sécurité, je l'ouvre ensuite au groupe `partenaires` |
+| raccourci clavier ajouté dans Docs | sans effet | rien |
+| assistant qui résume les mails | à étudier | je vérifie avec le juridique ce qu'il lit et où vont les données, l'équipe IT le teste en Rapid Release |
+
+Le jeudi, quand les questions arrivent au support, l'article existe déjà.
 
 **La phrase à éviter** : « Je découvre les nouveautés quand les salariés m'en parlent. » Une fonction risquée, comme un nouveau type de partage, est active depuis des semaines.
 
@@ -682,6 +1024,14 @@ Pour choisir, je me pose trois questions, dans cet ordre :
 - Un changement : une modification planifiée, avec risque évalué et retour arrière.
 - J'utilise ces quatre mots d'<span class="term" data-term="itil">ITIL</span> 4 (2019) sans la lourdeur : pas de comité d'approbation pour chaque profil.
 
+**Exemple concret.** Le même Wi-Fi du 3e étage, à travers les quatre mots :
+
+1. Lundi, ada : « plus de Wi-Fi ». C'est un **incident** : le helpdesk la fait passer sur le réseau invité, elle travaille dans les cinq minutes.
+2. Quatre lundis de suite, six personnes du 3e ouvrent le même ticket. Le helpdesk ouvre un **problème** qui relie ces 24 incidents [chiffre d'exemple].
+3. grace, en N3, trouve la cause : la borne du 3e redémarre chaque lundi à 9 h pour une mise à jour automatique.
+4. La correction est un **changement** : déplacer la mise à jour au dimanche soir, avec un retour arrière écrit, appliqué mardi.
+5. Pendant ce temps, team-core demande un écran pour une recrue : c'est une **demande**, servie par le formulaire du portail, sans aucun diagnostic.
+
 **La phrase à éviter** : « Tout est un ticket. » Si je ne distingue pas incident et problème, je répare le même Wi-Fi tous les lundis sans jamais chercher pourquoi.
 
 **Ma réponse en 30 secondes** :
@@ -699,6 +1049,18 @@ Pour choisir, je me pose trois questions, dans cet ordre :
 - Je traite d'abord les catégories où fréquence fois durée est le plus grand, par le <span class="term" data-term="pareto-principle">principe de Pareto</span>.
 - Selon la cause : groupe calculé, formulaire avec validation automatique, article de la <span class="term" data-term="knowledge-base">base de connaissances</span>, ou problème à corriger.
 - Je mesure la <span class="term" data-term="ticket-deflection">déviation des tickets</span> et je surveille la satisfaction pour vérifier que je n'ai pas seulement déplacé la charge.
+
+**Exemple concret.** Un mois de tickets, trié par temps total plutôt que par nombre [chiffres d'exemple] :
+
+| Catégorie | Nombre | Temps par ticket | Temps total | Ma réponse |
+|---|---|---|---|---|
+| demande d'accès | 130 | 20 min | 43 h | groupes calculés par équipe, formulaire avec validation du propriétaire |
+| installation de poste | 20 | 2 h | 40 h | inscription automatique dans le MDM, zero-touch |
+| autres | 120 | 15 min | 30 h | je relis à la main pour trouver la catégorie suivante |
+| Wi-Fi | 30 | 30 min | 15 h | un problème à corriger, pas un article |
+| mot de passe | 100 | 5 min | 8 h | réinitialisation en libre-service, mais en dernier |
+
+Trois mois plus tard : 50 demandes d'accès au lieu de 130, et la satisfaction ne baisse pas.
 
 **La phrase à éviter** : « J'automatise la catégorie la plus fréquente. » Je peux gagner peu de temps si ces tickets se traitent en deux minutes.
 
@@ -718,6 +1080,15 @@ Pour choisir, je me pose trois questions, dans cet ordre :
 - Je garde une entrée « je ne sais pas » triée par un humain, sinon les gens contournent par message direct.
 - Je mesure les recherches sans résultat et les articles jamais lus, et je supprime ce qui est faux.
 
+**Exemple concret.** Ce que me disent les chiffres du portail un mois donné, et ce que j'en fais [chiffres d'exemple] :
+
+| Signal | Ce que je fais |
+|---|---|
+| « imprimante » cherché 60 fois sans résultat | j'écris un article court, « Ajouter l'imprimante du 2e », à partir des tickets du mois |
+| l'article « Configurer l'ancien VPN » jamais lu depuis six mois, et faux | je le supprime |
+| l'article sur les passkeys lu 300 fois, mais 40 tickets sur le même sujet ensuite | je le relis avec une recrue : l'étape 3 montre un écran qui a changé, je la corrige |
+| 25 messages directs à grace pour une licence Figma | je mets la demande dans l'outil de discussion, avec validation du propriétaire et journal |
+
 **La phrase à éviter** : « J'écris un article pour chaque outil. » Les articles décrivent les outils, pas les questions que les gens se posent, et personne ne les lit.
 
 **Ma réponse en 30 secondes** :
@@ -735,6 +1106,17 @@ Pour choisir, je me pose trois questions, dans cet ordre :
 - Une procédure de helpdesk a un but en titre, le rôle requis, la vérification d'identité, des étapes numérotées, la vérification du résultat et le critère d'escalade.
 - Chaque article a un propriétaire et une date de relecture ; une nouveauté qui change un écran déclenche la relecture.
 
+**Exemple concret.** Un cas remonte six fois en N3 en un mois [chiffre d'exemple] : une salariée a perdu le téléphone qui portait sa passkey. grace le règle, puis écrit la procédure ; le mois suivant, aucun cas ne remonte.
+
+``` { .text .ex-illus title="Illustration · procédure de helpdesk" }
+But : rétablir l'accès d'une personne qui a perdu sa passkey
+Rôle requis : helpdesk N1, rôle « gestion des méthodes MFA »
+Vérification d'identité : visio avec pièce d'identité, ou validation du manager par téléphone
+Étapes : 1. retirer l'ancienne passkey  2. donner un code d'accès temporaire de 1 h  3. faire inscrire une nouvelle passkey
+Vérification : la personne se connecte à la messagerie avec la nouvelle passkey
+Escalade en N3 : identité impossible à vérifier, ou connexions suspectes dans le journal
+```
+
 **La phrase à éviter** : « Le N3, ce sont les experts qu'on appelle quand c'est compliqué. » Les mêmes cas remontent chaque mois, et le N3 devient un goulot.
 
 **Ma réponse en 30 secondes** :
@@ -751,6 +1133,17 @@ Pour choisir, je me pose trois questions, dans cet ordre :
 - Je choisis des indicateurs qui comptent pour les salariés : délai de première réponse, délai de résolution des demandes standard, part résolue en libre-service.
 - Exemple : première réponse sous 4 h ouvrées pour 90 % des tickets [valeur d'exemple].
 - Je lis toujours un délai avec la satisfaction : un ticket fermé vite mais rouvert n'est pas un succès.
+
+**Exemple concret.** Le tableau de bord du support d'acme.example un mois donné, lu ligne par ligne [valeurs d'exemple] :
+
+| Indicateur | Cible (SLO) | Mesuré ce mois | Ce que j'en lis |
+|---|---|---|---|
+| première réponse sous 4 h ouvrées | 90 % des tickets | 94 % | tenu |
+| demande standard résolue sous 2 jours ouvrés | 85 % | 88 % | tenu, mais voir la ligne suivante |
+| tickets rouverts | moins de 5 % | 12 % | des tickets fermés trop vite : la cible de délai seule aurait caché le problème |
+| part résolue en libre-service | 30 % | 22 % | les articles sur les accès manquent |
+
+Le jour où le support part chez un prestataire, la première ligne devient un SLA, avec une pénalité écrite au contrat.
 
 **La phrase à éviter** : « Un SLA de 4 heures sur tous les tickets. » Sans contrat ni pénalité, ce n'est pas un SLA, et le délai seul pousse à fermer vite des tickets mal résolus.
 
@@ -772,6 +1165,19 @@ Pour choisir, je me pose trois questions, dans cet ordre :
 - Rétablir avec une MFA résistante au phishing, inscrite en visio avec pièce d'identité.
 - La sécurité pilote l'enquête, j'exécute et je fournis les journaux ; je préviens la personne par téléphone, pas sur la boîte compromise.
 
+**Exemple concret.** La première heure sur le compte de grace, minute par minute [horaires d'exemple] :
+
+``` { .text .ex-illus title="Illustration · chronologie de la première heure" }
+09:02  alerte : connexion de grace depuis un autre continent, 20 minutes après une connexion à Paris
+09:05  compte suspendu, sessions et jetons révoqués
+09:08  retirés : la règle qui transférait les factures vers une adresse externe,
+       une application OAuth inconnue autorisée hier, une MFA inscrite cette nuit à 23:40
+09:15  journaux exportés vers l'outil de la sécurité, avant leur expiration
+09:30  la sécurité trouve 3 mails envoyés aux clients avec un faux RIB : elle prévient la finance
+09:40  j'appelle grace sur son téléphone, pas sur sa boîte compromise
+10:00  grace inscrit une passkey en visio, pièce d'identité montrée, son compte est rouvert
+```
+
 **La phrase à éviter** : « Je change son mot de passe. » L'attaquant reste connecté, l'application autorisée lit toujours la boîte, et la règle de transfert continue.
 
 **Ma réponse en 30 secondes** :
@@ -789,6 +1195,14 @@ Pour choisir, je me pose trois questions, dans cet ordre :
 - Ensuite la cause : pourquoi le profil a-t-il atteint 200 postes sans passer par les anneaux ?
 - Un <span class="term" data-term="postmortem">postmortem</span> sans recherche de coupable, avec des actions : anneaux obligatoires pour les profils réseau, critère d'arrêt automatique.
 
+**Exemple concret.** Qui fait quoi, pas à pas, le matin de la panne [chiffres d'exemple] :
+
+1. 9 h 00 : 30 tickets en dix minutes. ada prend le rôle de responsable d'incident, ouvre un canal unique, et fait envoyer un SMS : « Wi-Fi coupé sur les portables, branchez le câble du bureau ou partagez la connexion de votre téléphone ».
+2. 9 h 15 : grace retire le profil du groupe dans le MDM.
+3. 9 h 30 : les 140 portables au bureau se branchent au câble et reçoivent le retrait en quelques minutes ; les 60 personnes en télétravail passent par le partage de connexion de leur téléphone.
+4. 11 h 00 : tout le monde a retrouvé le Wi-Fi. La cause est trouvée : le profil a été affecté au groupe « tous-les-portables » au lieu du groupe « anneau-0 », aux noms trop proches dans la console.
+5. Postmortem : les profils réseau ne peuvent plus viser que l'anneau 0 au départ, et le passage à l'anneau suivant s'arrête seul au-delà de 5 tickets liés [seuil d'exemple].
+
 **La phrase à éviter** : « Je pousse un profil corrigé et c'est réglé. » Les portables sans réseau ne reçoivent rien.
 
 **Ma réponse en 30 secondes** :
@@ -805,6 +1219,16 @@ Pour choisir, je me pose trois questions, dans cet ordre :
 - Les sessions déjà ouvertes continuent souvent jusqu'à leur expiration : la panne se voit d'abord chez les arrivants du matin.
 - J'avais préparé un canal de communication hors de la suite (page de statut, SMS), les comptes de secours et un <span class="term" data-term="runbook">runbook</span>.
 - Je lis l'engagement de disponibilité du fournisseur dans le contrat, et je mesure de mon côté la part des connexions réussies.
+
+**Exemple concret.** Le matin de la panne, ce que vit chaque personne, et ce qui avait été préparé [horaires d'exemple] :
+
+| Heure | Ce qui se passe | Ce que j'avais préparé |
+|---|---|---|
+| 7 h 50 | le fournisseur d'identité ne répond plus | une sonde qui tente une connexion toutes les 5 minutes et m'alerte au premier échec |
+| 8 h 00 | grace, connectée depuis hier, continue à travailler : sa session n'a pas expiré | rien à faire, mais je sais que ça ne durera que jusqu'à l'expiration des sessions |
+| 8 h 05 | ada arrive, ne peut ouvrir ni la messagerie ni le chat | une page de statut hors de la suite, annoncée par SMS |
+| 8 h 20 | un départ urgent doit être coupé pendant la panne | un compte de secours de la suite, non fédéré, qui permet de suspendre le compte quand même |
+| 10 h 30 | le service revient | le runbook dit quoi vérifier : connexions réussies, règles d'accès, alertes |
 
 **La phrase à éviter** : « C'est un SaaS, il ne tombe jamais. » Le jour où il tombe, je n'ai ni canal pour prévenir les salariés, ni compte pour agir.
 
@@ -829,6 +1253,15 @@ Pour choisir, je me pose trois questions, dans cet ordre :
 - J'explique le risque en termes métier (son compte est la cible préférée des fraudes au virement), et je laisse une trace écrite si la demande est maintenue.
 - Résultat attendu : le besoin est résolu, la règle reste la même pour tous.
 
+**Exemple concret.** Le même scénario fictif, découpé selon la méthode STAR, avec les chiffres que je remplacerai par les miens :
+
+| Étape | Ce qui s'est passé |
+|---|---|
+| Situation | un directeur commercial en déplacement demande l'exemption de MFA : les codes SMS arrivent avec 5 minutes de retard à l'étranger [chiffre d'exemple] |
+| Tâche | garder la règle pour tous sans le bloquer la semaine de sa tournée clients |
+| Action | non à l'exemption ; passkey inscrite sur son téléphone avec lui, en dix minutes ; un mail récapitule le risque (fraude au virement) et la décision |
+| Résultat | connexion en deux secondes au lieu de cinq minutes ; le mois suivant, 12 autres dirigeants passent à la passkey d'eux-mêmes [chiffre d'exemple] |
+
 **La phrase à éviter** : « J'ai cédé, c'était un dirigeant. » Ou l'inverse : « J'ai dit non, c'est la règle. » Les deux montrent que je n'ai pas cherché le besoin réel.
 
 **Ma réponse en 30 secondes** :
@@ -846,6 +1279,16 @@ Pour choisir, je me pose trois questions, dans cet ordre :
 - Je formalise qui décide quoi avec une matrice <span class="term" data-term="raci">RACI</span> sur les moments sensibles : départ conflictuel, compte compromis, demande de surveillance.
 - Je partage les chiffres avec eux chaque mois : délai de coupure, postes non conformes, tickets d'accès.
 
+**Exemple concret.** La matrice RACI d'un départ conflictuel chez acme.example (R : fait ; A : décide ; C : consulté ; I : informé) :
+
+| Action | RH | Sécurité | IT (moi) | Manager |
+|---|---|---|---|---|
+| fixer l'heure de coupure | A | C | I | C |
+| couper les accès à l'heure dite | I | C | R, A | I |
+| décider d'une enquête sur les fichiers téléchargés | C | A | R (fournit les journaux) | I |
+
+L'accord sur les délais : un départ normal est saisi dans le SIRH au moins cinq jours avant [délai d'exemple] ; un départ immédiat passe par un appel et un formulaire d'urgence, et l'IT coupe en 15 minutes.
+
 **La phrase à éviter** : « La sécurité décide, j'applique. » Le recruteur entend quelqu'un qui exécute, pas qui rend les règles applicables sans bloquer le travail.
 
 **Ma réponse en 30 secondes** :
@@ -861,6 +1304,16 @@ Pour choisir, je me pose trois questions, dans cet ordre :
 - Pour l'automatisation : la situation chiffrée avant (par exemple, des départs coupés en trois jours en moyenne), ce que j'ai construit, le chiffre après, et ce que je referais autrement.
 - Pour l'erreur : je choisis une vraie erreur, j'explique comment je l'ai détectée, ce que j'ai fait pour limiter l'impact, et le garde-fou que j'ai ajouté (anneaux, mode simulation, plafond de sécurité).
 - Je parle de ce que le système permettait, pas de qui a cliqué : c'est l'esprit du postmortem sans recherche de coupable.
+
+**Exemple concret.** Le scénario fictif mis en chiffres, avant et après, puis la chronologie de l'erreur [chiffres d'exemple] :
+
+| Mesure | Avant | Après |
+|---|---|---|
+| délai moyen de coupure d'un départ | 3 jours | moins d'une heure |
+| accès restants trouvés par la vérification du lendemain, par mois | 12 | 0 |
+| temps du helpdesk passé sur les départs, par mois | 15 h | 1 h (relire le mode simulation) |
+
+L'erreur : 18 h 05, la première version suspend deux comptes de service sans fiche RH ; 18 h 20, l'alerte de la vérification la signale ; 18 h 30, les deux comptes sont réactivés ; le lendemain, j'ajoute la liste d'exclusion et le plafond de dix comptes par exécution.
 
 **La phrase à éviter** : « Je n'ai jamais fait d'erreur en production. » Le recruteur n'y croit pas, et il n'apprend rien sur ma façon de réagir.
 
@@ -878,6 +1331,16 @@ Pour choisir, je me pose trois questions, dans cet ordre :
 - Ce que ça casse et pour qui, et ce que je propose à ces personnes.
 - Le plan de déploiement par anneaux et le retour arrière de chaque étape.
 - Ce que je demande au comité, en une phrase.
+
+**Exemple concret.** Le document d'une page que j'apporte au comité pour les passkeys obligatoires [chiffres d'exemple] :
+
+``` { .text .ex-illus title="Illustration · document d'une page pour le comité" }
+Problème : 3 comptes pris par hameçonnage ce trimestre, tous avec une MFA par SMS.
+Options : SMS gardé (rien ne change) ; application à code (encore hameçonnable) ; passkeys (choix retenu).
+Ce qui casse, et pour qui : 40 personnes sans téléphone d'entreprise : je leur fournis une clé de sécurité.
+Déploiement : équipe IT en janvier, volontaires en février, tout le monde au 1er mars ; retour arrière : la règle repasse en mode rapport.
+Ce que je demande : « valider l'obligation des passkeys pour tous au 1er mars ».
+```
 
 **La phrase à éviter** : « Je présente la solution technique en détail. » Le comité ne sait ni ce qui va casser ni ce qu'on lui demande de décider.
 

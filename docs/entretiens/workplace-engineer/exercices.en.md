@@ -122,7 +122,8 @@ The web layer, a few lines around `handle_event`, turns the outcome into an HTTP
 | `rejected` | 401 | a fake call must trigger nothing, and I get an alert |
 | `duplicate`, `applied` | 200 | the HRIS stops resending |
 | `deferred` | 202 | the event is for later (a departure in three weeks, or a joiner whose account is created deactivated ahead of time). I keep it aside, and a small program run every 15 minutes checks whether the time has come: it deactivates the account at the departure time, and activates the joiner's account the evening before |
-| exception (SCIM error, timeout) | 500 | the HRIS resends later; since the handler is <span class="term" data-term="idempotency">idempotent</span>, the replay creates no duplicate |
+| `busy` | 503 with `Retry-After` | another worker is processing the same event right now; the HRIS resends a little later and then gets `duplicate` |
+| exception (SCIM error, timeout) | 500 | the event is released in the register, and the HRIS resends later; since the handler is <span class="term" data-term="idempotency">idempotent</span>, the replay creates no duplicate |
 
 The real SCIM client, with a timeout and an explicit error:
 
@@ -137,19 +138,40 @@ The real SCIM client, with a timeout and an explicit error:
 | <span class="term" data-term="webhook-signature">webhook signature</span> checked in constant time | a fake departure sent by anyone |
 | `employee_id` validated by a regular expression | a crafted value slipped into the SCIM filter |
 | lookup by `externalId`, the HRIS identifier | confusion after an email address change (marriage, corrected typo) |
-| events already applied are remembered | a duplicate when the HRIS resends |
+| events recorded in a table, with a unique key on `event_id` | a duplicate when the HRIS resends, after a restart, or when two workers receive the same event |
+| actions recomputed from the account's real state on every retry | an action done twice after a failure halfway |
 | future departure deferred | access cut three weeks too early |
 | early joiner created inactive then deferred | an account active three weeks before the start date, or an account never activated because nobody replays the event |
 | deactivation, never deletion | the loss of history and shared files |
 | <span class="term" data-term="dry-run">dry-run</span> mode | a first real run without review |
 | team sent in `department`, groups computed by a rule | a script that must know every group (see [exercise 9](#exercise-9-managing-identity-provider-groups-in-terraform)) |
 
-`processed` is an in-memory set for the example; for real, it is a table with a uniqueness constraint on `event_id`, to survive a restart.
+The event register is a real table, not an in-memory set. An in-memory set forgets everything on restart, and two workers running in parallel do not share it: the same departure would be processed twice. The table has a unique key on `event_id`, so only one worker can claim an event:
+
+``` { .python .ex-good title="Recommended · event_store.py" }
+--8<-- "workplace-engineer/01-jml-webhook/en/event_store.py"
+```
+
+What this register gives in three situations:
+
+| Situation | What happens |
+|---|---|
+| the service restarts, then the HRIS resends an event already applied | the `done` row is still in the table: `duplicate`, nothing is redone |
+| two workers receive the same event in the same second | the first inserts the row, the second hits the unique key: `busy`, it touches nothing |
+| the account is created, then the SCIM response is lost (timeout) | the event is released; on retry, `find_by_external_id` finds the account already created through the HRIS ID, so the plan no longer contains a creation: no duplicate |
+
+The last case shows why the register alone is not enough: each action must also be idempotent, which the `externalId` lookup before any creation guarantees. A claim abandoned by a crashed worker is taken over after 10 minutes [example delay].
 
 #### Tests
 
 ``` { .python .ex-good title="Recommended · test_jml.py" }
 --8<-- "workplace-engineer/01-jml-webhook/en/test_jml.py"
+```
+
+The rarer cases (on-time leaver, early joiner, changed email, restart, two workers, failure halfway):
+
+``` { .python .ex-good title="Recommended · test_jml_cases.py" }
+--8<-- "workplace-engineer/01-jml-webhook/en/test_jml_cases.py"
 ```
 
 #### What a Workplace Engineer adds
@@ -236,6 +258,9 @@ The value comes from the browser, so anyone can forge it. And Python's `xml.etre
 ``` { .python .ex-good title="Recommended · saml_inspect.py" }
 --8<-- "workplace-engineer/02-saml-inspect/en/saml_inspect.py"
 ```
+
+!!! warning "Decoding is not verifying"
+    This script reads the assertion, it does not prove it is authentic. Anyone can forge a `SAMLResponse` that decodes cleanly, with the right audience and the right dates. Only the cryptographic check of the XML signature, against the identity provider's certificate, proves it comes from it: that is the job of the application or of a maintained SAML library (xmlsec, for example, to check depending on the stack). I use this script to compare fields during a diagnosis, never to decide on access.
 
 #### The statement's case: a certificate renewed on one side only
 
@@ -478,12 +503,14 @@ D0   ada logs in with it, then registers her MFA
 What happens: the password sits for three days in a personal mailbox, maybe already compromised, and anyone who reads it can register their own MFA before ada. It is also exactly the scenario an attacker imitates when calling support pretending to be a new hire.
 
 ``` { .text .ex-good title="Recommended" }
-D0  video call with support or the manager, ID compared with the HR file
-D0  temporary access code, single use, valid for one hour, given during the call
-D0  ada registers a passkey on the managed laptop; the code is no longer usable
+D-10  HR checked ada's identity when she signed her contract, and recorded her phone number
+D0    ada reaches support through the channel set by the procedure (for example the number HR recorded)
+D0    the agent follows the checks written in the procedure, then an authorized role issues the code
+D0    temporary access code, single use, valid for one hour, logged with the agent's name
+D0    ada registers a passkey on the managed laptop; the code is no longer usable
 ```
 
-Identity providers offer this kind of code (Entra ID's *Temporary Access Pass*, for example, to check depending on the tool).
+Identity checking is not improvised by support. It is a written procedure approved by security and HR, which says: which proofs count, on which channel the code is handed over, who may issue it, how long it lives, and what is logged. A video call with an ID can be part of it, but on its own it can be bypassed (fake document, faked video): I combine it with information only HR knows, or with a channel registered in advance. Identity providers offer this kind of code (Entra ID's *Temporary Access Pass*, for example, to check depending on the tool).
 
 #### The cases that break the promise
 
@@ -936,6 +963,7 @@ Example plan produced for grace:
 
 - **Files**: ownership goes to the manager within the week; the suite does it in bulk (ownership transfer in Google Workspace, OneDrive access in Microsoft 365).
 - **Mailbox**: automatic reply and delegated access for a few weeks, limited to what the policy allows, because it can hold private or HR exchanges.
+- **Not just a technical step**: giving ada access to grace's mailbox and files means giving access to personal data. What the manager may see, for how long, and on what basis, is written in the policy approved by HR, legal and the data protection officer, and announced to employees. I never widen access case by case on a simple request: a request outside the policy (reading all of grace's old mail) goes to HR and legal, with a written trace.
 - **Retention**: a <span class="term" data-term="legal-hold">legal hold</span> suspends any deletion; the plan checks it before D+60.
 - **Licences**: an archive licence when the suite offers one, rather than a full licence for a suspended account.
 

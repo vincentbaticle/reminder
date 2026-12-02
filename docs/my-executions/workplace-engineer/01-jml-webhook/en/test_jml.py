@@ -5,6 +5,7 @@ import hmac
 import json
 from datetime import UTC, datetime
 
+from event_store import SqliteEventStore
 from jml import handle_event
 
 SECRET = b"test-secret"
@@ -56,10 +57,10 @@ def event(kind: str, effective_at: str, event_id: str = "evt-1") -> dict:
 
 # Good: the same event received twice creates a single account
 def test_same_joiner_twice_creates_one_account() -> None:
-    scim, processed = FakeScim(), set()
+    scim, store = FakeScim(), SqliteEventStore()
     body, sig = signed(event("joiner", "2026-12-01T09:00:00+00:00"))
-    assert handle_event(body, sig, SECRET, scim, processed, NOW) == "applied"
-    assert handle_event(body, sig, SECRET, scim, processed, NOW) == "duplicate"
+    assert handle_event(body, sig, SECRET, scim, store, NOW) == "applied"
+    assert handle_event(body, sig, SECRET, scim, store, NOW) == "duplicate"
     assert len(scim.users) == 1
 
 
@@ -68,7 +69,7 @@ def test_future_leaver_is_deferred() -> None:
     scim = FakeScim()
     scim.create_user({"externalId": "hris-10051", "active": True})
     body, sig = signed(event("leaver", "2026-12-15T18:00:00+00:00"))
-    assert handle_event(body, sig, SECRET, scim, set(), NOW) == "deferred"
+    assert handle_event(body, sig, SECRET, scim, SqliteEventStore(), NOW) == "deferred"
     assert scim.users["u1"]["active"] is True
 
 
@@ -76,13 +77,13 @@ def test_future_leaver_is_deferred() -> None:
 def test_bad_signature_changes_nothing() -> None:
     scim = FakeScim()
     body, _ = signed(event("joiner", "2026-12-01T09:00:00+00:00"))
-    assert handle_event(body, "sha256=forged", SECRET, scim, set(), NOW) == "rejected"
+    assert handle_event(body, "sha256=forged", SECRET, scim, SqliteEventStore(), NOW) == "rejected"
     assert scim.users == {}
 
 
 # Good: dry-run changes nothing and does not mark the event as applied
 def test_dry_run_changes_nothing() -> None:
-    scim, processed = FakeScim(), set()
+    scim, store = FakeScim(), SqliteEventStore()
     body, sig = signed(event("joiner", "2026-12-01T09:00:00+00:00"))
-    handle_event(body, sig, SECRET, scim, processed, NOW, dry_run=True)
-    assert scim.users == {} and processed == set()
+    handle_event(body, sig, SECRET, scim, store, NOW, dry_run=True)
+    assert scim.users == {} and store.status("evt-1") is None

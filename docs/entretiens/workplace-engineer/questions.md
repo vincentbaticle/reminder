@@ -15,26 +15,32 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 
 ### « Qu'est-ce qu'un workplace engineer, et en quoi diffère-t-il du support ou de l'exploitation IT ? »
 
-**En clair.** ada arrive lundi. Sans workplace engineer, quelqu'un crée à la main son compte, ses accès et prépare son portable. Avec, une règle le fait toute seule à partir de sa fiche RH. Le métier, c'est construire ce qui remplace les gestes répétés.
+**En clair.** Le workplace engineer est responsable de tout ce qu'un salarié utilise pour travailler : son compte, son ordinateur, ses outils en ligne, le réseau du bureau, le support. Il fait tourner ces services, les fait évoluer, règle les pannes difficiles, gère les fournisseurs, et arbitre entre sécurité, coût et confort des salariés. L'automatisation est l'un de ses moyens, pas la définition du métier.
 
-- Je définis le <span class="term" data-term="workplace-engineering">workplace engineering</span> par son périmètre : tout ce qu'un salarié utilise pour travailler, hors du produit vendu (identité, ordinateur, outils en ligne, réseau du bureau, support).
-- Le support traite les demandes une par une, l'exploitation fait tourner l'existant, la sécurité fixe les règles ; moi, je construis et j'automatise le système qui rend ces gestes inutiles ou sûrs.
-- Ma posture : chaque demande qui revient est le signe qu'il manque une automatisation ou une page en libre-service.
-- Exemple : au lieu de créer à la main les comptes de chaque arrivant de `team-core`, j'écris la règle qui le fait depuis le SIRH, et le test qui le vérifie.
+- Le périmètre : identité et accès, postes de travail, outils collaboratifs et SaaS, réseau du bureau, support, hors du produit que l'entreprise vend.
+- Administrer et faire évoluer ces services : un nouveau SaaS branché proprement, une migration de messagerie, une nouvelle règle d'accès.
+- Garantir leur disponibilité et régler les incidents complexes, ceux que le support ne peut pas résoudre (une connexion SSO cassée, un profil qui coupe le Wi-Fi).
+- Gérer les fournisseurs et les contrats, et accompagner les changements auprès des salariés.
+- Arbitrer : la règle la plus sûre n'est pas toujours la bonne si elle coûte une heure par jour à chacun.
+- L'automatisation, là où elle améliore le service : chaque demande qui revient est le signe qu'il manque une règle, un formulaire ou une page en libre-service.
 
-**Exemple concret.** Le même besoin, l'arrivée d'ada dans `team-core`, vu par trois métiers :
+**Exemple concret.** Une semaine type d'un workplace engineer chez acme.example [exemple] :
 
-| Métier | Ce qu'il fait pour ada | Ce qui se passe à la 50e arrivée |
+| Jour | Ce qu'il fait | Le rôle derrière |
 |---|---|---|
-| support | crée le compte, ajoute les groupes, installe les applications, à la main | 50 tickets, et 50 postes un peu différents |
-| exploitation | garde le fournisseur d'identité et le MDM en marche | rien ne change pour l'arrivée elle-même |
-| workplace engineer | écrit la règle « fiche SIRH créée, donc compte et groupes créés », avec son test | aucun ticket, la même configuration pour tous |
+| lundi | règle avec l'éditeur un SSO cassé depuis le renouvellement du certificat de l'outil de paie | résoudre un incident complexe |
+| mardi | compare deux offres de MDM et négocie la clause de sortie du contrat actuel | gérer les fournisseurs |
+| mercredi | écrit la règle qui crée les comptes depuis le SIRH, avec son test | automatiser |
+| jeudi | présente au comité le passage aux passkeys, et ce qu'il coûte aux commerciaux en déplacement | accompagner le changement, arbitrer |
+| vendredi | vérifie les sauvegardes de la configuration du fournisseur d'identité et le runbook de panne | garantir la disponibilité |
 
-**La phrase à éviter** : « Je fais du support, mais avec des scripts. » Le recruteur entend un technicien qui va plus vite, pas quelqu'un qui supprime le besoin du ticket.
+Le support, lui, traite les demandes une par une ; l'exploitation fait tourner l'existant. Le workplace engineer fait les deux à un niveau plus large, et améliore le service.
+
+**La phrase à éviter** : « Mon métier, c'est d'automatiser pour supprimer les tickets. » C'est une partie du travail, pas tout : le recruteur cherche aussi quelqu'un qui tient les services en marche, règle les pannes difficiles et gère les fournisseurs.
 
 **Ma réponse en 30 secondes** :
 
-> « Le workplace engineering, c'est tout ce qu'un salarié utilise pour travailler, hors du produit vendu : son identité, son ordinateur, ses outils en ligne, le réseau du bureau et le support. Le support traite les demandes une par une, l'exploitation fait tourner l'existant. Moi, je construis le système qui rend ces demandes inutiles. Par exemple, au lieu de créer à la main les comptes de chaque arrivant, j'écris la règle qui les crée depuis le SIRH, avec un test qui le vérifie. Chaque ticket qui revient me dit qu'il manque une automatisation ou une page en libre-service. »
+> « Le workplace engineer est responsable de tout ce qu'un salarié utilise pour travailler, hors du produit vendu : son identité, son ordinateur, ses outils en ligne, le réseau du bureau et le support. Je fais tourner ces services et je les fais évoluer, je règle les incidents que le support ne peut pas résoudre, et je gère les fournisseurs et leurs contrats. J'arbitre en permanence entre sécurité, coût et confort des salariés : une règle très sûre qui fait perdre une heure par jour à chacun n'est pas une bonne règle. J'automatise là où ça améliore le service, par exemple la création des comptes depuis le SIRH, avec un test. Et j'accompagne chaque changement, parce qu'une bonne configuration que personne ne comprend génère des tickets. »
 
 **À relire** : [Le métier : workplace engineering](../../knowledge/workplace.md#le-metier-workplace-engineering), [Vocabulaire](../../knowledge/workplace.md#vocabulaire)
 
@@ -113,7 +119,7 @@ Mois 3         : feuille de route de 4 chantiers chiffrés, validée par la séc
 |---|---|---|
 | ni SSO ni SCIM | un mot de passe de plus, et un compte créé à la main par ticket | son mot de passe marche encore lundi |
 | SSO seul | elle se connecte, puis tombe sur « compte inexistant » (sauf si l'éditeur crée le compte à la première connexion) | elle ne peut plus se connecter, mais son compte reste, avec sa licence payée et ses jetons d'API |
-| SSO et SCIM | son compte existe avant 9 h, dans les bons groupes | son compte est désactivé et sa licence libérée à 18 h |
+| SSO et SCIM | son compte existe avant 9 h, dans les bons groupes | son compte est désactivé à 18 h ; la licence est libérée si l'application le fait à la désactivation, sinon un contrôle mensuel la récupère |
 
 **La phrase à éviter** : « Avec le SSO, le départ est géré. » Le SSO bloque la connexion, mais le compte reste ouvert dans l'application, avec sa licence payée et parfois un jeton d'API encore valide.
 
@@ -128,7 +134,8 @@ Mois 3         : feuille de route de 4 chantiers chiffrés, validée par la séc
 **En clair.** grace part ce soir. Bloquer son mot de passe ne suffit pas : si elle est déjà connectée sur son téléphone, elle le reste tant que sa session n'est pas coupée. Un départ, c'est une chaîne d'étapes déclenchée par le SIRH, et une vérification le lendemain.
 
 - Le <span class="term" data-term="hris">SIRH</span> est la source de vérité : le départ y est saisi avec son heure, et c'est lui qui déclenche.
-- À 18 h, le fournisseur d'identité suspend le compte et révoque les sessions et les jetons (sans cette révocation, une personne déjà connectée le reste) ; SCIM désactive les comptes des applications et libère les licences ; le MDM verrouille le portable s'il n'est pas rendu.
+- À 18 h, le fournisseur d'identité suspend le compte et révoque ses sessions et ses jetons ; SCIM désactive les comptes des applications ; le MDM verrouille le portable s'il n'est pas rendu.
+- Révoquer dans le fournisseur d'identité ne coupe pas tout : chaque application garde sa propre session, parfois des heures, et certains jetons (API, OAuth) vivent jusqu'à leur expiration. Pour les applications sensibles, j'appelle aussi leur propre révocation, et je vérifie leur comportement réel une fois, à froid.
 - Les applications sans SSO ouvrent chacune une tâche nominative ; les fichiers et la boîte mail passent au manager selon la politique.
 - Tout est journalisé, et une vérification à J+1 confirme qu'il ne reste aucun accès.
 - Pour un départ conflictuel (licenciement, soupçon de fraude), la coupure se déclenche à la main pendant l'entretien de départ, coordonnée avec la RH et le manager, sans attendre 18 h.
@@ -138,7 +145,7 @@ Mois 3         : feuille de route de 4 chantiers chiffrés, validée par la séc
 ``` { .text .ex-illus title="Illustration · départ de grace, journal du soir" }
 17:30      RH : départ de grace saisi dans le SIRH, effet 18:00
 18:00      fournisseur d'identité : compte suspendu, 4 sessions et 2 jetons révoqués
-18:01      SCIM : 11 applications, comptes désactivés, 11 licences libérées
+18:01      SCIM : 11 applications, comptes désactivés (9 licences libérées d'office, 2 à libérer à la main)
 18:02      MDM : portable non rendu, verrouillage envoyé
 18:02      2 tâches ouvertes : outil de comptabilité et outil de signature (sans SSO)
 18:05      fichiers et boîte mail : transfert à ada (sa manager) lancé
@@ -151,7 +158,7 @@ Si la vérification de J+1 trouve un compte encore actif, elle ouvre un ticket �
 
 **Ma réponse en 30 secondes** :
 
-> « Tout part du SIRH : la RH y saisit le départ avec son heure, et c'est lui qui déclenche. À 18 h, le fournisseur d'identité suspend le compte de grace et coupe ses sessions et ses jetons, parce qu'une personne déjà connectée le reste sinon. SCIM ferme ses comptes dans les applications et libère les licences, le MDM verrouille son portable s'il n'est pas rendu. Les quelques applications sans SSO ouvrent chacune une tâche nominative, et ses fichiers passent à son manager selon la politique. Tout est journalisé, et le lendemain une vérification confirme qu'il ne lui reste aucun accès. »
+> « Tout part du SIRH : la RH y saisit le départ avec son heure, et c'est lui qui déclenche. À 18 h, le fournisseur d'identité suspend le compte de grace et révoque ses sessions et ses jetons. Mais chaque application garde sa propre session, donc pour les applications sensibles j'appelle aussi leur révocation. SCIM désactive ses comptes dans les applications, le MDM verrouille son portable s'il n'est pas rendu. Les quelques applications sans SSO ouvrent chacune une tâche nominative, et ses fichiers passent à son manager selon la politique. Tout est journalisé, et le lendemain une vérification confirme qu'il ne lui reste aucun accès. »
 
 **À relire** : [Joiner, mover, leaver](../../knowledge/workplace.md#joiner-mover-leaver-le-cycle-de-vie-pilote-par-le-sirh), [Scripts sur les API d'administration](../../knowledge/workplace.md#scripts-sur-les-api-dadministration), [Départ : conserver et transférer les données](../../knowledge/workplace.md#depart-conserver-et-transferer-les-donnees), [Exercice 1 : arrivées et départs](exercices.md#exercice-1-automatiser-arrivees-et-departs-depuis-le-sirh)
 
@@ -187,7 +194,7 @@ Si la vérification de J+1 trouve un compte encore actif, elle ouvre un ticket �
 
 - Une <span class="term" data-term="phishing-resistant-mfa">MFA résistante au phishing</span> (clé FIDO2 ou <span class="term" data-term="passkey">passkey</span>) lie la preuve au vrai nom de domaine, donc un faux site n'obtient rien ; SMS et codes se recopient.
 - Les administrateurs du fournisseur d'identité, du MDM et de la messagerie d'abord, puis tout le monde, groupe par groupe.
-- Deux méthodes inscrites par personne, et une récupération vérifiée en visio avec pièce d'identité, jamais par un simple appel au support.
+- Deux méthodes inscrites par personne, et une récupération qui suit une procédure de vérification d'identité écrite avec la sécurité et la RH (canal enregistré à l'avance, rôle autorisé, code à usage unique), jamais un simple appel au support.
 - Non aux changements tous les 90 jours : le NIST SP 800-63B (2017, confirmé en 2025) demande de changer seulement en cas de compromission.
 
 **Exemple concret.** Le même faux site, deux résultats :
@@ -201,7 +208,7 @@ Si la vérification de J+1 trouve un compte encore actif, elle ouvre un ticket �
 
 **Ma réponse en 30 secondes** :
 
-> « Je choisis une MFA résistante au phishing : une passkey ou une clé FIDO2. Elle est liée au vrai nom de domaine, donc un faux site ne peut rien en faire, alors qu'un code SMS se recopie. Je commence par les administrateurs du fournisseur d'identité, du MDM et de la messagerie, puis tout le monde, groupe par groupe. Chaque personne inscrit deux méthodes, et la récupération se fait en visio avec une pièce d'identité, jamais sur un simple appel. Et non, je ne fais pas changer les mots de passe tous les 90 jours : le NIST demande de les changer seulement en cas de compromission. »
+> « Je choisis une MFA résistante au phishing : une passkey ou une clé FIDO2. Elle est liée au vrai nom de domaine, donc un faux site ne peut rien en faire, alors qu'un code SMS se recopie. Je commence par les administrateurs du fournisseur d'identité, du MDM et de la messagerie, puis tout le monde, groupe par groupe. Chaque personne inscrit deux méthodes, et la récupération suit une procédure de vérification d'identité approuvée, jamais un simple appel au support. Et non, je ne fais pas changer les mots de passe tous les 90 jours : le NIST demande de les changer seulement en cas de compromission. »
 
 **À relire** : [MFA résistante au phishing](../../knowledge/workplace.md#mfa-resistante-au-phishing), [Idée reçue : changer son mot de passe tous les 90 jours](../../knowledge/workplace.md#idee-recue-changer-son-mot-de-passe-tous-les-90-jours), [Ingénierie sociale](../../knowledge/cybersecurite.md#ingenierie-sociale)
 
@@ -324,7 +331,7 @@ Les déclarations disponibles dépendent de la version de macOS et de mon MDM : 
 **En clair.** Je ne réponds ni oui ni non. Je demande : est-ce que je peux prouver que cet appareil est chiffré, à jour et verrouillé ? Si oui, il a accès ; sinon, il n'accède pas aux applications sensibles.
 
 - Linux : oui si je sais prouver les mêmes contrôles (chiffrement, mises à jour, écran verrouillé) avec un outil de configuration et un agent d'inventaire comme osquery ; sinon un Mac ou un environnement de développement distant.
-- Téléphone personnel (<span class="term" data-term="byod">BYOD</span>) : pas de prise de contrôle complète, mais une inscription utilisateur qui sépare les données de l'entreprise et n'efface qu'elles.
+- Téléphone personnel (<span class="term" data-term="byod">BYOD</span>) : pas de prise de contrôle complète, mais un mode d'inscription qui sépare les données de l'entreprise (inscription utilisateur sur iPhone, profil professionnel sur Android). Ce que je peux effacer sans toucher au reste dépend du système, du mode d'inscription et du MDM : je le vérifie avant de le promettre. Sur un ordinateur personnel, cette séparation n'existe souvent pas : je donne plutôt l'accès par le navigateur, en lecture seule, ou par un poste virtuel.
 - L'accès conditionnel refuse les applications sensibles aux appareils non conformes.
 - J'écris ce que l'entreprise voit sur un appareil personnel, pour la confiance et le RGPD.
 
@@ -341,7 +348,7 @@ Les déclarations disponibles dépendent de la version de macOS et de mon MDM : 
 
 **Ma réponse en 30 secondes** :
 
-> « Pour Linux, je dis oui si je sais prouver les mêmes contrôles qu'ailleurs, chiffrement, mises à jour, écran verrouillé, avec un outil de configuration et un agent comme osquery. Sinon, je propose un Mac ou un environnement de développement distant. Pour le téléphone personnel des commerciaux, je ne prends pas le contrôle complet de l'appareil : une inscription utilisateur sépare les données de l'entreprise et n'efface qu'elles. L'accès conditionnel refuse les applications sensibles à un appareil qui ne prouve pas sa conformité. Et j'écris noir sur blanc ce que l'entreprise voit sur un appareil personnel, pour la confiance et pour le RGPD. »
+> « Pour Linux, je dis oui si je sais prouver les mêmes contrôles qu'ailleurs, chiffrement, mises à jour, écran verrouillé, avec un outil de configuration et un agent comme osquery. Sinon, je propose un Mac ou un environnement de développement distant. Pour le téléphone personnel des commerciaux, je ne prends pas le contrôle complet de l'appareil : un mode d'inscription qui sépare les données de l'entreprise, et je vérifie ce que mon MDM sait vraiment effacer sans toucher au reste avant de le promettre. L'accès conditionnel refuse les applications sensibles à un appareil qui ne prouve pas sa conformité. Et j'écris noir sur blanc ce que l'entreprise voit sur un appareil personnel, pour la confiance et pour le RGPD. »
 
 **À relire** : [Linux et appareils personnels (BYOD)](../../knowledge/workplace.md#linux-et-appareils-personnels-byod), [Confiance de l'appareil et accès conditionnel](../../knowledge/workplace.md#confiance-de-lappareil-et-acces-conditionnel)
 
@@ -735,7 +742,7 @@ La voie rapide : un outil à moins de 500 € par an et sans données sensibles 
 **En clair.** L'entreprise paie 200 licences d'un outil de dessin, mais seulement 120 personnes s'y sont connectées ce mois-ci [chiffres d'exemple]. Les 80 autres sont souvent d'anciens salariés ou des comptes oubliés.
 
 - Je compare licences payées et comptes actifs dans les 30 derniers jours, outil par outil.
-- SCIM libère la licence au départ ; sans lui, je paie des mois de comptes fantômes.
+- SCIM désactive le compte au départ ; selon l'application et son contrat, la licence est libérée tout de suite ou reste comptée tant que le compte existe. Sans SCIM, je paie des mois de comptes fantômes ; avec, je vérifie quand même chaque mois licences payées contre comptes actifs.
 - Je repère les outils en double (trois outils de sondage) et je regroupe au renouvellement.
 - Une licence d'archivage plutôt qu'une licence complète pour un compte suspendu qu'on garde.
 - Exemple : 40 licences d'un outil de dessin sans connexion depuis trois mois [chiffre d'exemple], libérées après un message aux personnes concernées.
@@ -757,7 +764,7 @@ La ligne des anciens salariés est la plus parlante : elle disparaît pour de bo
 
 **Ma réponse en 30 secondes** :
 
-> « Je compare, outil par outil, les licences payées et les comptes actifs sur les 30 derniers jours. SCIM libère la licence au départ ; sans lui, je paie des mois de comptes fantômes. Je repère aussi les outils en double, comme trois outils de sondage, et je regroupe au renouvellement. Pour un compte suspendu qu'on doit garder, une licence d'archivage coûte moins cher qu'une licence complète. Exemple : 40 licences sans connexion depuis trois mois, libérées après un message aux personnes concernées. »
+> « Je compare, outil par outil, les licences payées et les comptes actifs sur les 30 derniers jours. SCIM désactive le compte au départ, mais selon l'application la licence n'est pas toujours libérée d'office, donc je garde ce contrôle mensuel. Je repère aussi les outils en double, comme trois outils de sondage, et je regroupe au renouvellement. Pour un compte suspendu qu'on doit garder, une licence d'archivage coûte moins cher qu'une licence complète. Exemple : 40 licences sans connexion depuis trois mois, libérées après un message aux personnes concernées. »
 
 **À relire** : [Prolifération SaaS et shadow IT](../../knowledge/workplace.md#proliferation-saas-et-shadow-it), [Coût total de possession](../../knowledge/culture-entreprise.md#cout-total-de-possession)
 
@@ -1111,7 +1118,7 @@ Trois mois plus tard : 50 demandes d'accès au lieu de 130, et la satisfaction n
 ``` { .text .ex-illus title="Illustration · procédure de helpdesk" }
 But : rétablir l'accès d'une personne qui a perdu sa passkey
 Rôle requis : helpdesk N1, rôle « gestion des méthodes MFA »
-Vérification d'identité : visio avec pièce d'identité, ou validation du manager par téléphone
+Vérification d'identité : selon la procédure écrite (canal enregistré par la RH, ou validation du manager par téléphone)
 Étapes : 1. retirer l'ancienne passkey  2. donner un code d'accès temporaire de 1 h  3. faire inscrire une nouvelle passkey
 Vérification : la personne se connecte à la messagerie avec la nouvelle passkey
 Escalade en N3 : identité impossible à vérifier, ou connexions suspectes dans le journal
@@ -1127,9 +1134,9 @@ Escalade en N3 : identité impossible à vérifier, ou connexions suspectes dans
 
 ### « Quels SLA ou SLO fixerais-tu au support ? »
 
-**En clair.** Un SLO est une cible que l'équipe se fixe, un SLA une promesse écrite dans un contrat, avec une pénalité. En IT interne, il n'y a de SLA que si le support est confié à un prestataire.
+**En clair.** Un SLO est une cible que l'équipe se fixe, un SLA un engagement de niveau de service écrit dans un contrat ou une convention, avec des recours prévus s'il n'est pas tenu (pénalité, avoir, droit de résilier : cela dépend du contrat). En IT interne, il n'y a de SLA que si le support est confié à un prestataire.
 
-- Je distingue le <span class="term" data-term="slo">SLO</span>, cible interne, du <span class="term" data-term="sla">SLA</span>, promesse contractuelle avec pénalité, qui n'existe en IT interne que si le support est confié à un prestataire.
+- Je distingue le <span class="term" data-term="slo">SLO</span>, cible interne, du <span class="term" data-term="sla">SLA</span>, engagement de niveau de service écrit dans un contrat, avec des recours possibles s'il n'est pas tenu (une pénalité n'est pas systématique). En IT interne, il existe surtout quand le support est confié à un prestataire.
 - Je choisis des indicateurs qui comptent pour les salariés : délai de première réponse, délai de résolution des demandes standard, part résolue en libre-service.
 - Exemple : première réponse sous 4 h ouvrées pour 90 % des tickets [valeur d'exemple].
 - Je lis toujours un délai avec la satisfaction : un ticket fermé vite mais rouvert n'est pas un succès.
@@ -1143,13 +1150,13 @@ Escalade en N3 : identité impossible à vérifier, ou connexions suspectes dans
 | tickets rouverts | moins de 5 % | 12 % | des tickets fermés trop vite : la cible de délai seule aurait caché le problème |
 | part résolue en libre-service | 30 % | 22 % | les articles sur les accès manquent |
 
-Le jour où le support part chez un prestataire, la première ligne devient un SLA, avec une pénalité écrite au contrat.
+Le jour où le support part chez un prestataire, la première ligne devient un SLA, avec les recours écrits au contrat (par exemple un avoir sur la facture du mois).
 
-**La phrase à éviter** : « Un SLA de 4 heures sur tous les tickets. » Sans contrat ni pénalité, ce n'est pas un SLA, et le délai seul pousse à fermer vite des tickets mal résolus.
+**La phrase à éviter** : « Un SLA de 4 heures sur tous les tickets. » Sans contrat ni recours prévu, ce n'est pas un SLA, et le délai seul pousse à fermer vite des tickets mal résolus.
 
 **Ma réponse en 30 secondes** :
 
-> « Je distingue le SLO, une cible interne, du SLA, une promesse dans un contrat avec pénalité, qui n'existe en IT interne que si le support est confié à un prestataire. Je choisis des indicateurs qui comptent pour les salariés : délai de première réponse, délai de résolution des demandes standard, part résolue en libre-service. Par exemple, une première réponse sous 4 heures ouvrées pour 90 % des tickets. Et je lis toujours un délai avec la satisfaction : un ticket fermé vite mais rouvert n'est pas un succès. »
+> « Je distingue le SLO, une cible interne, du SLA, un engagement écrit dans un contrat, avec des recours s'il n'est pas tenu, qui existe surtout quand le support est confié à un prestataire. Je choisis des indicateurs qui comptent pour les salariés : délai de première réponse, délai de résolution des demandes standard, part résolue en libre-service. Par exemple, une première réponse sous 4 heures ouvrées pour 90 % des tickets. Et je lis toujours un délai avec la satisfaction : un ticket fermé vite mais rouvert n'est pas un succès. »
 
 **À relire** : [Mesurer le succès (workplace)](../../knowledge/workplace.md#mesurer-le-succes), [Support et ITSM](../../knowledge/workplace.md#support-et-itsm)
 
@@ -1162,7 +1169,7 @@ Le jour où le support part chez un prestataire, la première ligne devient un S
 - Les signaux : <span class="term" data-term="impossible-travel">voyage impossible</span>, <span class="term" data-term="mfa-fatigue">fatigue de MFA</span>, nouvelle règle de transfert des mails, consentement OAuth inconnu.
 - Contenir : suspendre sans supprimer, révoquer sessions et jetons, retirer les MFA récentes, les consentements et les règles de transfert.
 - Préserver : exporter les journaux avant qu'ils n'expirent ; mesurer l'étendue : ce qui a été lu, partagé ou envoyé.
-- Rétablir avec une MFA résistante au phishing, inscrite en visio avec pièce d'identité.
+- Rétablir avec une MFA résistante au phishing, inscrite après la procédure de vérification d'identité approuvée.
 - La sécurité pilote l'enquête, j'exécute et je fournis les journaux ; je préviens la personne par téléphone, pas sur la boîte compromise.
 
 **Exemple concret.** La première heure sur le compte de grace, minute par minute [horaires d'exemple] :
@@ -1175,14 +1182,14 @@ Le jour où le support part chez un prestataire, la première ligne devient un S
 09:15  journaux exportés vers l'outil de la sécurité, avant leur expiration
 09:30  la sécurité trouve 3 mails envoyés aux clients avec un faux RIB : elle prévient la finance
 09:40  j'appelle grace sur son téléphone, pas sur sa boîte compromise
-10:00  grace inscrit une passkey en visio, pièce d'identité montrée, son compte est rouvert
+10:00  identité de grace vérifiée selon la procédure, passkey inscrite, compte rouvert
 ```
 
 **La phrase à éviter** : « Je change son mot de passe. » L'attaquant reste connecté, l'application autorisée lit toujours la boîte, et la règle de transfert continue.
 
 **Ma réponse en 30 secondes** :
 
-> « Je reconnais les signaux : un voyage impossible, des dizaines de demandes MFA, une nouvelle règle de transfert des mails. Je contiens d'abord : je suspends le compte sans le supprimer, je coupe les sessions et les jetons, et je retire la MFA inscrite récemment, les consentements OAuth et la règle de transfert. Changer le mot de passe seul ne sert à rien. Ensuite je préserve les preuves en exportant les journaux avant qu'ils n'expirent, et je regarde avec la sécurité, qui pilote l'enquête, ce qui a été lu ou envoyé. Je préviens grace par téléphone, pas par mail, et je rétablis son compte avec une passkey inscrite en visio. »
+> « Je reconnais les signaux : un voyage impossible, des dizaines de demandes MFA, une nouvelle règle de transfert des mails. Je contiens d'abord : je suspends le compte sans le supprimer, je coupe les sessions et les jetons, et je retire la MFA inscrite récemment, les consentements OAuth et la règle de transfert. Changer le mot de passe seul ne sert à rien. Ensuite je préserve les preuves en exportant les journaux avant qu'ils n'expirent, et je regarde avec la sécurité, qui pilote l'enquête, ce qui a été lu ou envoyé. Je préviens grace par téléphone, pas par mail, et je rétablis son compte avec une passkey, après la procédure de vérification d'identité. »
 
 **À relire** : [Compte compromis : contenir, puis enquêter](../../knowledge/workplace.md#compte-compromis-contenir-puis-enqueter), [Le cycle de vie d'un incident](../../knowledge/incidents.md#le-cycle-de-vie-dun-incident), [Exercice 6 : compte compromis](exercices.md#exercice-6-repondre-a-un-compte-compromis)
 
@@ -1391,7 +1398,7 @@ On me demande presque toujours « comment sais-tu que ça a marché ? ». Ma ré
 | conformité des postes | part des postes actifs inscrits au MDM, chiffrés et à jour à J+14 | 95 % [À prendre avec précaution : seuil d'exemple, à fixer avec la sécurité] | sans objet : pas de contrat externe |
 | fournisseur d'identité hébergé | part des connexions réussies sans erreur du fournisseur | 99,9 % par mois [À prendre avec précaution : valeur d'exemple] | l'engagement du fournisseur dans le contrat, par exemple 99,99 % [À prendre avec précaution : à vérifier dans le contrat réel] |
 | automatisation des demandes standard | part des demandes résolues sans geste du support | 60 % [À prendre avec précaution : valeur d'exemple] | sans objet : pas de contrat externe |
-| support de premier niveau confié à un prestataire | part des tickets pris en charge dans le délai | 95 % sous 4 h ouvrées [À prendre avec précaution : valeur d'exemple] | 90 % sous 4 h ouvrées, avec pénalité [À prendre avec précaution : valeur d'exemple, selon le contrat] |
+| support de premier niveau confié à un prestataire | part des tickets pris en charge dans le délai | 95 % sous 4 h ouvrées [À prendre avec précaution : valeur d'exemple] | 90 % sous 4 h ouvrées, avec un avoir prévu au contrat [À prendre avec précaution : valeur d'exemple, les recours dépendent du contrat] |
 
 ## Pièges à éviter
 

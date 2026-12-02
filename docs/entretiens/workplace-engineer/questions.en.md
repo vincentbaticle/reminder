@@ -15,26 +15,32 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 
 ### "What is a workplace engineer, and how is it different from support or IT operations?"
 
-**In plain words.** ada starts on Monday. Without a workplace engineer, someone creates her account and access by hand and sets up her laptop. With one, a rule does it on its own from her HR record. The job is to build what replaces repeated manual work.
+**In plain words.** The workplace engineer is responsible for everything an employee uses to work: their account, their computer, their online tools, the office network, support. They run those services, evolve them, fix the hard outages, manage vendors, and arbitrate between security, cost and employee comfort. Automation is one of their means, not the definition of the job.
 
-- I define <span class="term" data-term="workplace-engineering">workplace engineering</span> by its scope: everything an employee uses to work, outside the product the company sells (identity, computer, online tools, office network, support).
-- Support handles requests one by one, operations keeps the existing services running, security sets the rules; I build and automate the system that makes those gestures unnecessary or safe.
-- My stance: every request that comes back is a sign that an automation or a self-service page is missing.
-- Example: instead of creating every `team-core` joiner's accounts by hand, I write the rule that does it from the HRIS, and the test that checks it.
+- The scope: identity and access, workstations, collaboration tools and SaaS, office network, support, outside the product the company sells.
+- Run and evolve those services: a new SaaS connected properly, an email migration, a new access rule.
+- Keep them available and fix complex incidents, the ones support cannot solve (a broken SSO login, a profile that cuts Wi-Fi).
+- Manage vendors and contracts, and support employees through changes.
+- Arbitrate: the safest rule is not always the right one if it costs everyone an hour a day.
+- Automation, where it improves the service: every request that keeps coming back is a sign that a rule, a form or a self-service page is missing.
 
-**Concrete example.** The same need, ada joining `team-core`, seen by three jobs:
+**Concrete example.** A typical week of a workplace engineer at acme.example [example]:
 
-| Job | What it does for ada | What happens at the 50th joiner |
+| Day | What they do | The role behind it |
 |---|---|---|
-| support | creates the account, adds the groups, installs the apps, by hand | 50 tickets, and 50 slightly different laptops |
-| operations | keeps the identity provider and the MDM running | nothing changes for the joiner herself |
-| workplace engineer | writes the rule "HRIS record created, so account and groups created", with its test | no ticket, the same configuration for everyone |
+| Monday | fixes with the vendor an SSO broken since the payroll tool's certificate was renewed | solving a complex incident |
+| Tuesday | compares two MDM offers and negotiates the exit clause of the current contract | managing vendors |
+| Wednesday | writes the rule that creates accounts from the HRIS, with its test | automating |
+| Thursday | presents the move to passkeys to the committee, and what it costs travelling sales people | supporting change, arbitrating |
+| Friday | checks the backups of the identity provider configuration and the outage runbook | keeping services available |
 
-**The answer to avoid**: "I do support, but with scripts." The interviewer hears a faster technician, not someone who removes the need for the ticket.
+Support, for its part, handles requests one by one; operations keeps the existing systems running. The workplace engineer does both at a wider level, and improves the service.
+
+**The answer to avoid**: "My job is to automate to get rid of tickets." It is part of the work, not all of it: the interviewer also looks for someone who keeps services running, fixes hard outages and manages vendors.
 
 **My 30-second answer**:
 
-> "Workplace engineering is everything an employee uses to work, outside the product the company sells: their identity, their computer, their online tools, the office network and support. Support handles requests one by one, operations keeps the existing systems running. I build the system that makes those requests unnecessary. For example, instead of creating each new hire's accounts by hand, I write the rule that creates them from the HRIS, with a test that checks it. Every ticket that keeps coming back tells me an automation or a self-service page is missing."
+> "The workplace engineer is responsible for everything an employee uses to work, outside the product the company sells: their identity, their computer, their online tools, the office network and support. I run and evolve those services, I fix the incidents support cannot solve, and I manage vendors and their contracts. I constantly arbitrate between security, cost and employee comfort: a very safe rule that costs everyone an hour a day is not a good rule. I automate where it improves the service, for example creating accounts from the HRIS, with a test. And I support every change, because a good configuration nobody understands generates tickets."
 
 **Read next**: [The role: workplace engineering](../../knowledge/workplace.md#the-role-workplace-engineering), [Terminology](../../knowledge/workplace.md#terminology)
 
@@ -113,7 +119,7 @@ Month 3       : roadmap of 4 costed projects, approved by security and HR
 |---|---|---|
 | neither SSO nor SCIM | one more password, and an account created by hand through a ticket | her password still works on Monday |
 | SSO only | she logs in, then gets "account not found" (unless the vendor creates the account at first login) | she can no longer log in, but her account stays, with its paid licence and its API tokens |
-| SSO and SCIM | her account exists before 9 a.m., in the right groups | her account is disabled and her licence freed at 6 p.m. |
+| SSO and SCIM | her account exists before 9 a.m., in the right groups | her account is disabled at 6 p.m.; the licence is freed if the app does it on deactivation, otherwise a monthly check recovers it |
 
 **The answer to avoid**: "With SSO, leavers are handled." SSO blocks the login, but the account stays open in the application, with its paid licence and sometimes a still-valid API token.
 
@@ -128,7 +134,8 @@ Month 3       : roadmap of 4 costed projects, approved by security and HR
 **In plain words.** grace leaves tonight. Blocking her password is not enough: if she is already logged in on her phone, she stays logged in until her session is cut. A departure is a chain of steps triggered by the HRIS, plus a check the next day.
 
 - The <span class="term" data-term="hris">HRIS</span> is the source of truth: the departure is entered there with its time, and it is the trigger.
-- At 6 p.m., the identity provider suspends the account and revokes sessions and tokens (without that revocation, someone already logged in stays logged in); SCIM deactivates application accounts and frees the licences; the MDM locks the laptop if it has not been returned.
+- At 6 p.m., the identity provider suspends the account and revokes its sessions and tokens; SCIM deactivates application accounts; the MDM locks the laptop if it has not been returned.
+- Revoking in the identity provider does not cut everything: each application keeps its own session, sometimes for hours, and some tokens (API, OAuth) live until they expire. For sensitive applications, I also call their own revocation, and I check their real behaviour once, in a calm moment.
 - Applications without SSO each open a named task; files and the mailbox go to the manager according to the policy.
 - Everything is logged, and a check on D+1 confirms that no access remains.
 - For a contentious departure (dismissal, suspected fraud), the cut-off is triggered by hand during the exit meeting, coordinated with HR and the manager, without waiting for 6 p.m.
@@ -138,7 +145,7 @@ Month 3       : roadmap of 4 costed projects, approved by security and HR
 ``` { .text .ex-illus title="Illustration · grace's departure, evening log" }
 17:30      HR: grace's departure entered in the HRIS, effective 18:00
 18:00      identity provider: account suspended, 4 sessions and 2 tokens revoked
-18:01      SCIM: 11 applications, accounts disabled, 11 licences freed
+18:01      SCIM: 11 applications, accounts disabled (9 licences freed automatically, 2 to free by hand)
 18:02      MDM: laptop not returned, lock sent
 18:02      2 tasks opened: accounting tool and signature tool (no SSO)
 18:05      files and mailbox: transfer to ada (her manager) started
@@ -151,7 +158,7 @@ If the D+1 check finds an account still active, it opens a ticket in my name ins
 
 **My 30-second answer**:
 
-> "Everything starts from the HRIS: HR enters the departure with its time, and the HRIS triggers it. At 6 p.m., the identity provider suspends grace's account and cuts her sessions and tokens, because someone already logged in stays logged in otherwise. SCIM closes her accounts in the applications and frees the licences, the MDM locks her laptop if it is not returned. The few apps without SSO each open a named task, and her files go to her manager according to the policy. Everything is logged, and the next day a check confirms she has no access left."
+> "Everything starts from the HRIS: HR enters the departure with its time, and the HRIS triggers it. At 6 p.m., the identity provider suspends grace's account and revokes her sessions and tokens. But each application keeps its own session, so for sensitive applications I also call their revocation. SCIM disables her accounts in the applications, the MDM locks her laptop if it is not returned. The few apps without SSO each open a named task, and her files go to her manager according to the policy. Everything is logged, and the next day a check confirms she has no access left."
 
 **Read next**: [Joiner, mover, leaver](../../knowledge/workplace.md#joiner-mover-leaver-the-lifecycle-driven-by-the-hris), [Scripts against admin APIs](../../knowledge/workplace.md#scripts-against-admin-apis), [Departure: retaining and transferring data](../../knowledge/workplace.md#departure-retaining-and-transferring-data), [Exercise 1: joiners and leavers](exercices.md#exercise-1-automating-joiners-and-leavers-from-the-hris)
 
@@ -187,7 +194,7 @@ If the D+1 check finds an account still active, it opens a ticket in my name ins
 
 - <span class="term" data-term="phishing-resistant-mfa">Phishing-resistant MFA</span> (a FIDO2 key or a <span class="term" data-term="passkey">passkey</span>) binds the proof to the real domain name, so a fake site gets nothing; SMS and codes can be copied.
 - Administrators of the identity provider, the MDM and mail first, then everyone, group by group.
-- Two registered methods per person, and a recovery checked on a video call with ID, never through a plain call to support.
+- Two registered methods per person, and a recovery that follows an identity check procedure written with security and HR (channel registered in advance, authorized role, single-use code), never a plain call to support.
 - No to changes every 90 days: NIST SP 800-63B (2017, confirmed in 2025) asks for a change only after a compromise.
 
 **Concrete example.** The same fake site, two outcomes:
@@ -201,7 +208,7 @@ If the D+1 check finds an account still active, it opens a ticket in my name ins
 
 **My 30-second answer**:
 
-> "I choose phishing-resistant MFA: a passkey or a FIDO2 key. It is bound to the real domain name, so a fake site cannot use it, whereas an SMS code can be copied. I start with the admins of the identity provider, the MDM and email, then everyone, group by group. Each person enrols two methods, and recovery happens over video with an ID document, never on a simple phone call. And no, I do not force password changes every 90 days: NIST says to change them only after a compromise."
+> "I choose phishing-resistant MFA: a passkey or a FIDO2 key. It is bound to the real domain name, so a fake site cannot use it, whereas an SMS code can be copied. I start with the admins of the identity provider, the MDM and email, then everyone, group by group. Each person enrols two methods, and recovery follows an approved identity check procedure, never a simple call to support. And no, I do not force password changes every 90 days: NIST says to change them only after a compromise."
 
 **Read next**: [Phishing-resistant MFA](../../knowledge/workplace.md#phishing-resistant-mfa), [Misconception: changing passwords every 90 days](../../knowledge/workplace.md#misconception-changing-passwords-every-90-days), [Social engineering](../../knowledge/cybersecurite.md#social-engineering)
 
@@ -324,7 +331,7 @@ The available declarations depend on the macOS version and on my MDM: to check b
 **In plain words.** I answer neither yes nor no. I ask: can I prove this device is encrypted, up to date and locked? If yes, it gets access; if not, it does not reach sensitive applications.
 
 - Linux: yes if I can prove the same controls (encryption, updates, screen lock) with a configuration tool and an inventory agent like osquery; otherwise a Mac or a remote development environment.
-- Personal phone (<span class="term" data-term="byod">BYOD</span>): no full takeover, but a user enrollment that separates company data and only wipes that.
+- Personal phone (<span class="term" data-term="byod">BYOD</span>): no full takeover, but an enrollment mode that separates company data (User Enrollment on iPhone, work profile on Android). What I can wipe without touching the rest depends on the system, the enrollment mode and the MDM: I check it before promising it. On a personal computer, this separation often does not exist: I rather give access through the browser, read-only, or through a virtual desktop.
 - Conditional access refuses sensitive applications to non-compliant devices.
 - I write down what the company sees on a personal device, for trust and for GDPR.
 
@@ -341,7 +348,7 @@ The available declarations depend on the macOS version and on my MDM: to check b
 
 **My 30-second answer**:
 
-> "For Linux, I say yes if I can prove the same controls as elsewhere, encryption, updates, screen lock, with a configuration tool and an agent like osquery. Otherwise, I offer a Mac or a remote development environment. For sales people's personal phones, I do not take full control of the device: user enrolment separates company data and only wipes that. Conditional access refuses sensitive apps to a device that does not prove its compliance. And I write down plainly what the company can see on a personal device, for trust and for GDPR."
+> "For Linux, I say yes if I can prove the same controls as elsewhere, encryption, updates, screen lock, with a configuration tool and an agent like osquery. Otherwise, I offer a Mac or a remote development environment. For sales people's personal phones, I do not take full control of the device: an enrollment mode separates company data, and I check what my MDM can really wipe without touching the rest before promising it. Conditional access refuses sensitive apps to a device that does not prove its compliance. And I write down plainly what the company can see on a personal device, for trust and for GDPR."
 
 **Read next**: [Linux and personal devices (BYOD)](../../knowledge/workplace.md#linux-and-personal-devices-byod), [Device trust and conditional access](../../knowledge/workplace.md#device-trust-and-conditional-access)
 
@@ -735,7 +742,7 @@ The fast path: a tool under 500 euros a year with no sensitive data [example thr
 **In plain words.** The company pays for 200 licences of a drawing tool, but only 120 people logged in this month [example figures]. The other 80 are often former employees or forgotten accounts.
 
 - I compare paid licences with accounts active in the last 30 days, tool by tool.
-- SCIM frees the licence at departure; without it, I pay for months of ghost accounts.
+- SCIM disables the account at departure; depending on the application and its contract, the licence is freed at once or still counted while the account exists. Without SCIM, I pay for months of ghost accounts; with it, I still check paid licences against active accounts every month.
 - I spot duplicate tools (three survey tools) and consolidate at renewal.
 - An archive licence rather than a full licence for a suspended account we keep.
 - Example: 40 licences of a drawing tool without a login for three months [example figure], freed after a message to the people concerned.
@@ -757,7 +764,7 @@ The former employees' line is the telling one: it disappears for good the day th
 
 **My 30-second answer**:
 
-> "Tool by tool, I compare paid licences with accounts active in the last 30 days. SCIM frees the licence when someone leaves; without it, I pay for months of ghost accounts. I also spot duplicate tools, like three survey tools, and consolidate at renewal. For a suspended account we must keep, an archive licence costs less than a full one. Example: 40 licences with no login for three months, freed after a message to the people concerned."
+> "Tool by tool, I compare paid licences with accounts active in the last 30 days. SCIM disables the account when someone leaves, but depending on the application the licence is not always freed automatically, so I keep this monthly check. I also spot duplicate tools, like three survey tools, and consolidate at renewal. For a suspended account we must keep, an archive licence costs less than a full one. Example: 40 licences with no login for three months, freed after a message to the people concerned."
 
 **Read next**: [SaaS sprawl and shadow IT](../../knowledge/workplace.md#saas-sprawl-and-shadow-it), [Total cost of ownership](../../knowledge/culture-entreprise.md#total-cost-of-ownership)
 
@@ -1111,7 +1118,7 @@ Three months later: 50 access requests instead of 130, and satisfaction does not
 ``` { .text .ex-illus title="Illustration · helpdesk procedure" }
 Goal: restore access for someone who lost their passkey
 Required role: level 1 helpdesk, "MFA method management" role
-Identity check: video call with ID, or manager confirmation by phone
+Identity check: per the written procedure (channel registered by HR, or manager confirmation by phone)
 Steps: 1. remove the old passkey  2. give a 1-hour temporary access code  3. have them register a new passkey
 Check: the person logs in to mail with the new passkey
 Escalate to level 3: identity cannot be verified, or suspicious logins in the log
@@ -1127,9 +1134,9 @@ Escalate to level 3: identity cannot be verified, or suspicious logins in the lo
 
 ### "Which SLAs or SLOs would you set for support?"
 
-**In plain words.** An SLO is a target the team sets itself, an SLA a promise written in a contract, with a penalty. In internal IT, there is only an SLA if support is outsourced to a provider.
+**In plain words.** An SLO is a target the team sets itself, an SLA a service level commitment written in a contract or agreement, with remedies if it is missed (penalty, service credit, right to terminate: it depends on the contract). In internal IT, there is only an SLA if support is outsourced to a provider.
 
-- I tell the <span class="term" data-term="slo">SLO</span>, an internal target, from the <span class="term" data-term="sla">SLA</span>, a contractual promise with a penalty, which only exists in internal IT when support is outsourced to a provider.
+- I tell the <span class="term" data-term="slo">SLO</span>, an internal target, from the <span class="term" data-term="sla">SLA</span>, a service level commitment written in a contract, with possible remedies if it is missed (a penalty is not systematic). In internal IT, it mostly exists when support is outsourced to a provider.
 - I choose indicators that matter to employees: time to first response, resolution time for standard requests, share resolved through self-service.
 - Example: first response within 4 business hours for 90% of tickets [example value].
 - I always read a delay together with satisfaction: a ticket closed fast but reopened is not a success.
@@ -1143,13 +1150,13 @@ Escalate to level 3: identity cannot be verified, or suspicious logins in the lo
 | reopened tickets | under 5% | 12% | tickets closed too fast: the delay target alone would have hidden the problem |
 | share solved through self-service | 30% | 22% | access articles are missing |
 
-The day support moves to a provider, the first line becomes an SLA, with a penalty written in the contract.
+The day support moves to a provider, the first line becomes an SLA, with the remedies written in the contract (for example a credit on the month's invoice).
 
-**The answer to avoid**: "A 4-hour SLA on every ticket." With no contract or penalty, it is not an SLA, and a deadline alone pushes people to close badly solved tickets fast.
+**The answer to avoid**: "A 4-hour SLA on every ticket." With no contract or agreed remedy, it is not an SLA, and a deadline alone pushes people to close badly solved tickets fast.
 
 **My 30-second answer**:
 
-> "I separate the SLO, an internal target, from the SLA, a contractual promise with a penalty, which only exists in internal IT if support is outsourced. I pick indicators that matter to employees: time to first response, time to resolve standard requests, share solved through self-service. For example, a first response within 4 business hours for 90% of tickets. And I always read a delay together with satisfaction: a ticket closed fast but reopened is not a success."
+> "I separate the SLO, an internal target, from the SLA, a commitment written in a contract, with remedies if it is missed, which mostly exists when support is outsourced. I pick indicators that matter to employees: time to first response, time to resolve standard requests, share solved through self-service. For example, a first response within 4 business hours for 90% of tickets. And I always read a delay together with satisfaction: a ticket closed fast but reopened is not a success."
 
 **Read next**: [Measuring success (workplace)](../../knowledge/workplace.md#measuring-success), [Support and ITSM](../../knowledge/workplace.md#support-and-itsm)
 
@@ -1162,7 +1169,7 @@ The day support moves to a provider, the first line becomes an SLA, with a penal
 - The signals: <span class="term" data-term="impossible-travel">impossible travel</span>, <span class="term" data-term="mfa-fatigue">MFA fatigue</span>, a new mail forwarding rule, an unknown OAuth consent.
 - Contain: suspend without deleting, revoke sessions and tokens, remove recent MFA methods, consents and forwarding rules.
 - Preserve: export the logs before they expire; measure the scope: what was read, shared or sent.
-- Restore with phishing-resistant MFA, registered on a video call with ID.
+- Restore with phishing-resistant MFA, registered after the approved identity check procedure.
 - Security leads the investigation, I execute and provide the logs; I warn the person by phone, not on the compromised mailbox.
 
 **Concrete example.** The first hour on grace's account, minute by minute [example times]:
@@ -1175,14 +1182,14 @@ The day support moves to a provider, the first line becomes an SLA, with a penal
 09:15  logs exported to the security team's tool, before they expire
 09:30  security finds 3 mails sent to clients with fake bank details: it warns finance
 09:40  I call grace on her phone, not on her compromised mailbox
-10:00  grace registers a passkey on a video call, ID shown, her account is reopened
+10:00  grace's identity checked per the procedure, passkey registered, account reopened
 ```
 
 **The answer to avoid**: "I change her password." The attacker stays logged in, the authorized app still reads the mailbox, and the forwarding rule keeps running.
 
 **My 30-second answer**:
 
-> "I recognize the signals: an impossible journey, dozens of MFA prompts, a new mail forwarding rule. I contain first: I suspend the account without deleting it, cut sessions and tokens, and remove recently enrolled MFA, OAuth consents and the forwarding rule. Changing the password alone does nothing. Then I preserve evidence by exporting logs before they expire, and with security, who leads the investigation, I look at what was read or sent. I warn grace by phone, not by mail, and restore her account with a passkey enrolled over video."
+> "I recognize the signals: an impossible journey, dozens of MFA prompts, a new mail forwarding rule. I contain first: I suspend the account without deleting it, cut sessions and tokens, and remove recently enrolled MFA, OAuth consents and the forwarding rule. Changing the password alone does nothing. Then I preserve evidence by exporting logs before they expire, and with security, who leads the investigation, I look at what was read or sent. I warn grace by phone, not by mail, and restore her account with a passkey, after the identity check procedure."
 
 **Read next**: [Compromised account: contain, then investigate](../../knowledge/workplace.md#compromised-account-contain-then-investigate), [The lifecycle of an incident](../../knowledge/incidents.md#the-lifecycle-of-an-incident), [Exercise 6: compromised account](exercices.md#exercise-6-responding-to-a-compromised-account)
 
@@ -1391,7 +1398,7 @@ I am almost always asked "how do you know it worked?". My answer follows the sam
 | device compliance | share of active devices enrolled in the MDM, encrypted and up to date on D+14 | 95% [Take with caution: example threshold, to set with security] | not applicable: no external contract |
 | hosted identity provider | share of successful logins without a provider error | 99.9% per month [Take with caution: example value] | the provider's commitment in the contract, for example 99.99% [Take with caution: to check in the real contract] |
 | automation of standard requests | share of requests resolved with no support gesture | 60% [Take with caution: example value] | not applicable: no external contract |
-| first-line support outsourced to a provider | share of tickets picked up within the deadline | 95% within 4 business hours [Take with caution: example value] | 90% within 4 business hours, with a penalty [Take with caution: example value, depending on the contract] |
+| first-line support outsourced to a provider | share of tickets picked up within the deadline | 95% within 4 business hours [Take with caution: example value] | 90% within 4 business hours, with a service credit set in the contract [Take with caution: example value, remedies depend on the contract] |
 
 ## Pitfalls to avoid
 

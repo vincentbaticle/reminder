@@ -47,7 +47,7 @@ Le <span class="term" data-term="workplace-engineering">workplace engineering</s
 
 **<span class="term" data-term="slo">SLO</span>** (*Service Level Objective*, objectif de niveau de service) : la cible interne que l'équipe se fixe sur un SLI. Exemple : 95 % des arrivants prêts à 9 h le premier jour.
 
-**<span class="term" data-term="sla">SLA</span>** (*Service Level Agreement*, accord de niveau de service) : la promesse contractuelle faite à un client, avec une pénalité si elle n'est pas tenue. En IT interne, il n'y a souvent pas de contrat ; il en existe un quand le support est confié à un prestataire extérieur.
+**<span class="term" data-term="sla">SLA</span>** (*Service Level Agreement*, accord de niveau de service) : l'engagement de niveau de service écrit dans un contrat ou une convention, avec des recours possibles s'il n'est pas tenu (pénalité, avoir sur la facture, droit de résilier) ; une pénalité n'est pas systématique, tout dépend du contrat. En IT interne, il n'y a souvent pas de contrat ; il en existe un quand le support est confié à un prestataire extérieur.
 
 | Mot | Question qu'il pose | Exemple |
 |---|---|---|
@@ -200,7 +200,7 @@ Location: https://tickets.acme.example/scim/v2/Users/7f3c9a
 }
 ```
 
-Au départ de grace, le fournisseur d'identité ne supprime pas le compte : il le désactive, ce qui garde l'historique et libère la licence.
+Au départ de grace, le fournisseur d'identité ne supprime pas le compte : il le désactive, ce qui garde l'historique. La licence est libérée si l'application le fait à la désactivation ; selon l'éditeur et le contrat, un compte désactivé peut rester compté, d'où le contrôle mensuel des licences payées contre les comptes actifs.
 
 ``` { .http .ex-ref title="Référence · désactivation au départ" }
 PATCH /scim/v2/Users/5b81e0 HTTP/1.1
@@ -307,7 +307,7 @@ sequenceDiagram
     I->>M: ada est l'utilisatrice attendue du portable n° de série C02X
     H->>I: grace part le 30 novembre à 18 h
     I->>I: suspend le compte, révoque les sessions
-    I->>A: désactive les comptes, libère les licences
+    I->>A: désactive les comptes
     I->>M: verrouille le portable, prépare sa réinitialisation
 ```
 
@@ -325,7 +325,7 @@ mover (ada passe dans team-data le 1er mars)
 
 leaver (grace, départ le 30 novembre à 18 h)
   J0 18:00  compte suspendu, sessions et jetons révoqués
-  J0 18:05  comptes des applications désactivés par SCIM, licences libérées
+  J0 18:05  comptes des applications désactivés par SCIM (licences libérées là où l'application le fait)
   J0 18:10  portable verrouillé à distance s'il n'est pas rendu
   J+1       transfert des fichiers et de la boîte mail au manager
   J+30      suppression ou archivage selon la durée de conservation
@@ -547,7 +547,7 @@ Dans le MDM classique, le serveur envoie des ordres et interroge sans arrêt les
 
 Les développeurs demandent souvent Linux. Il n'existe pas de protocole MDM unique pour Linux : je combine un outil de configuration (Ansible, ou l'agent Linux d'Intune pour certaines distributions, à vérifier), un agent d'inventaire comme [osquery](#edr-et-osquery) et le chiffrement imposé à l'installation. **Quand** : je l'accepte si je sais prouver les mêmes contrôles (chiffrement, mises à jour, écran verrouillé) ; sinon je propose un Mac ou un environnement de développement distant.
 
-Le <span class="term" data-term="byod">BYOD</span> (*Bring Your Own Device*) est l'usage d'un appareil personnel pour le travail, le plus souvent un téléphone. Je ne prends pas le contrôle complet d'un téléphone personnel : j'utilise l'**inscription utilisateur** (Apple User Enrollment, profil professionnel Android) qui sépare les données de l'entreprise et ne permet d'effacer que celles-ci.
+Le <span class="term" data-term="byod">BYOD</span> (*Bring Your Own Device*) est l'usage d'un appareil personnel pour le travail, le plus souvent un téléphone. Je ne prends pas le contrôle complet d'un téléphone personnel : j'utilise un mode d'inscription qui sépare les données de l'entreprise (Apple User Enrollment, profil professionnel Android). Ce qui peut être effacé sans toucher aux données personnelles dépend du système, du mode d'inscription et des capacités du MDM : je le vérifie avant de le promettre aux salariés. Sur un ordinateur personnel, cette séparation n'existe souvent pas ; je donne alors l'accès par le navigateur, avec des droits réduits, ou par un poste virtuel.
 
 **Risques.** Un MDM complet sur un appareil personnel donne à l'entreprise des données privées (applications installées, localisation selon les cas) et pose un problème de RGPD et de confiance. Un BYOD sans aucun contrôle laisse les documents de l'entreprise sur un téléphone non verrouillé. La voie médiane : séparation des données, et accès conditionnel qui refuse les applications sensibles aux appareils non conformes.
 
@@ -991,7 +991,7 @@ Le jour où grace part, ses documents, sa boîte mail et ses agendas contiennent
 
 | Étape | Quand | Exemple |
 |---|---|---|
-| suspendre le compte, révoquer les sessions | à l'heure du départ | grace ne peut plus se connecter, ses appareils sont déconnectés |
+| suspendre le compte, révoquer les sessions | à l'heure du départ | grace ne peut plus se connecter au fournisseur d'identité ; les sessions déjà ouvertes dans chaque application tombent selon leur propre durée, sauf si j'appelle aussi la révocation de l'application (à vérifier par application) |
 | transférer la propriété des fichiers | dans la semaine | les documents de grace passent à son manager |
 | rediriger ou partager la boîte mail | quelques semaines | réponse automatique et accès délégué au manager |
 | archiver ou supprimer | après la durée de conservation fixée | 30 à 90 jours selon la politique, sauf conservation légale |
@@ -1585,7 +1585,7 @@ Je sais que mon travail sert quand les salariés perdent moins de temps et que l
 [À prendre avec précaution : ordres de grandeur d'exemple, à fixer avec la sécurité, la RH et le métier]
 
 !!! noob "As noob"
-    Le SLO, c'est l'heure que la cantine se fixe pour que le repas soit prêt, 11 h 45 ; le SLA, c'est l'engagement écrit avec le prestataire de restauration, « prêt à midi ou remise sur la facture ». La cantine vise toujours plus tôt que la promesse, pour garder de la marge. La phrase à retenir : **le SLO est ma cible interne, le SLA est la promesse plus lâche, avec pénalité, écrite dans un contrat.**
+    Le SLO, c'est l'heure que la cantine se fixe pour que le repas soit prêt, 11 h 45 ; le SLA, c'est l'engagement écrit avec le prestataire de restauration, « prêt à midi ou remise sur la facture ». La cantine vise toujours plus tôt que la promesse, pour garder de la marge. La phrase à retenir : **le SLO est ma cible interne, le SLA est l'engagement plus lâche écrit dans un contrat, avec les recours que ce contrat prévoit.**
 
 ## Pièges à éviter
 

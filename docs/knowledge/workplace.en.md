@@ -47,7 +47,7 @@
 
 **<span class="term" data-term="slo">SLO</span>** (*Service Level Objective*): the internal target the team sets on an SLI. Example: 95% of new hires ready at 9 a.m. on day one.
 
-**<span class="term" data-term="sla">SLA</span>** (*Service Level Agreement*): the contractual promise made to a customer, with a penalty if it is not kept. In internal IT there is often no contract; there is one when support is handed to an outside provider.
+**<span class="term" data-term="sla">SLA</span>** (*Service Level Agreement*): the service level commitment written in a contract or agreement, with possible remedies if it is missed (penalty, service credit, right to terminate); a penalty is not systematic, it all depends on the contract. In internal IT there is often no contract; there is one when support is handed to an outside provider.
 
 | Word | Question it asks | Example |
 |---|---|---|
@@ -200,7 +200,7 @@ Location: https://tickets.acme.example/scim/v2/Users/7f3c9a
 }
 ```
 
-When grace leaves, the identity provider does not delete the account: it deactivates it, which keeps the history and frees the license.
+When grace leaves, the identity provider does not delete the account: it deactivates it, which keeps the history. The license is freed if the application does it on deactivation; depending on the vendor and the contract, a deactivated account may still be counted, hence the monthly check of paid licenses against active accounts.
 
 ``` { .http .ex-ref title="Reference · deactivation at departure" }
 PATCH /scim/v2/Users/5b81e0 HTTP/1.1
@@ -307,7 +307,7 @@ sequenceDiagram
     I->>M: ada is the expected user of laptop serial C02X
     H->>I: grace leaves November 30 at 6 p.m.
     I->>I: suspends the account, revokes sessions
-    I->>A: deactivates accounts, frees licenses
+    I->>A: deactivates accounts
     I->>M: locks the laptop, prepares its wipe
 ```
 
@@ -325,7 +325,7 @@ mover (ada moves to team-data on March 1)
 
 leaver (grace, leaves November 30 at 6 p.m.)
   D0 18:00  account suspended, sessions and tokens revoked
-  D0 18:05  application accounts deactivated through SCIM, licenses freed
+  D0 18:05  application accounts deactivated through SCIM (licenses freed where the application does it)
   D0 18:10  laptop locked remotely if not returned
   D+1       files and mailbox transferred to the manager
   D+30      deletion or archiving according to the retention period
@@ -547,7 +547,7 @@ In classic MDM, the server sends orders and keeps polling devices to know whethe
 
 Developers often ask for Linux. There is no single MDM protocol for Linux: I combine a configuration tool (Ansible, or the Intune Linux agent for some distributions, to check), an inventory agent such as [osquery](#edr-and-osquery) and encryption enforced at install time. **When**: I accept it if I can prove the same controls (encryption, updates, locked screen); otherwise I offer a Mac or a remote development environment.
 
-<span class="term" data-term="byod">BYOD</span> (*Bring Your Own Device*) is using a personal device for work, most often a phone. I do not take full control of a personal phone: I use **user enrollment** (Apple User Enrollment, Android work profile), which separates company data and only allows wiping that data.
+<span class="term" data-term="byod">BYOD</span> (*Bring Your Own Device*) is using a personal device for work, most often a phone. I do not take full control of a personal phone: I use an enrollment mode that separates company data (Apple User Enrollment, Android work profile). What can be wiped without touching personal data depends on the system, the enrollment mode and the MDM's capabilities: I check it before promising it to employees. On a personal computer, this separation often does not exist; I then give access through the browser, with reduced rights, or through a virtual desktop.
 
 **Risks.** Full MDM on a personal device gives the company private data (installed apps, location in some cases) and raises a GDPR and trust problem. BYOD with no control at all leaves company documents on an unlocked phone. The middle way: data separation, and conditional access that refuses sensitive applications to non-compliant devices.
 
@@ -991,7 +991,7 @@ On the day grace leaves, her documents, mailbox and calendars hold work the team
 
 | Step | When | Example |
 |---|---|---|
-| suspend the account, revoke sessions | at the departure time | grace can no longer log in, her devices are signed out |
+| suspend the account, revoke sessions | at the departure time | grace can no longer log in to the identity provider; sessions already open in each application end according to their own lifetime, unless I also call the application's revocation (to check per application) |
 | transfer file ownership | within the week | grace's documents go to her manager |
 | redirect or share the mailbox | a few weeks | auto-reply and delegated access for the manager |
 | archive or delete | after the set retention period | 30 to 90 days depending on the policy, except legal hold |
@@ -1585,7 +1585,7 @@ I know my work helps when employees lose less time and access is right, not when
 [Take with caution: example orders of magnitude, to set with security, HR and the business]
 
 !!! noob "As noob"
-    The SLO is the time the canteen sets itself for the meal to be ready, 11:45; the SLA is the written commitment with the catering provider, "ready at noon or a discount on the bill". The canteen always aims earlier than the promise, to keep a margin. The takeaway: **the SLO is my internal target, the SLA is the looser promise, with a penalty, written in a contract.**
+    The SLO is the time the canteen sets itself for the meal to be ready, 11:45; the SLA is the written commitment with the catering provider, "ready at noon or a discount on the bill". The canteen always aims earlier than the promise, to keep a margin. The takeaway: **the SLO is my internal target, the SLA is the looser commitment written in a contract, with the remedies that contract sets.**
 
 ## Pitfalls to avoid
 

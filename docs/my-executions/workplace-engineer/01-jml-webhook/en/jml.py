@@ -5,7 +5,6 @@ import hmac
 import json
 import logging
 import re
-from collections.abc import MutableSet
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Protocol
@@ -64,6 +63,17 @@ class ScimClient(Protocol):
     def create_user(self, payload: dict) -> dict: ...
 
     def set_active(self, user_id: str, active: bool) -> None: ...
+
+
+# Example: what the job expects from the event register (see event_store.py)
+class EventStore(Protocol):
+    """Where processed events are recorded, so a resend or a second worker changes nothing."""
+
+    def claim(self, event_id: str, now: datetime) -> str: ...
+
+    def mark_done(self, event_id: str) -> None: ...
+
+    def release(self, event_id: str) -> None: ...
 
 
 @dataclass(frozen=True)
@@ -128,22 +138,31 @@ def handle_event(
     signature: str,
     secret: bytes,
     client: ScimClient,
-    processed: MutableSet[str],
+    store: EventStore,
     now: datetime,
     dry_run: bool = False,
 ) -> str:
-    """Verify, deduplicate, plan and apply one HRIS event; return its outcome."""
+    """Verify, claim, plan and apply one HRIS event; return its outcome."""
     if not verify_signature(body, signature, secret):
         log.warning("invalid signature, event rejected")
         return "rejected"
     event = HrisEvent.parse(body)
-    if event.event_id in processed:
+    claim = store.claim(event.event_id, now)
+    if claim == "done":
         log.info("event=%s already applied", event.event_id)
         return "duplicate"
-    actions = plan_actions(event, client.find_by_external_id(event.employee_id), now)
-    apply(actions, client, dry_run)
-    if any(a.kind == "defer" for a in actions):
-        return "deferred"
-    if not dry_run:
-        processed.add(event.event_id)
+    if claim == "busy":
+        log.info("event=%s already being processed", event.event_id)
+        return "busy"
+    try:
+        actions = plan_actions(event, client.find_by_external_id(event.employee_id), now)
+        apply(actions, client, dry_run)
+    except Exception:
+        log.exception("event=%s failure, event released for a retry", event.event_id)
+        store.release(event.event_id)
+        raise
+    if dry_run or any(a.kind == "defer" for a in actions):
+        store.release(event.event_id)
+        return "deferred" if any(a.kind == "defer" for a in actions) else "applied"
+    store.mark_done(event.event_id)
     return "applied"

@@ -122,7 +122,8 @@ La couche web, quelques lignes autour de `handle_event`, traduit le résultat en
 | `rejected` | 401 | un faux appel ne doit rien déclencher, et je reçois une alerte |
 | `duplicate`, `applied` | 200 | le SIRH arrête de renvoyer |
 | `deferred` | 202 | l'événement est pour plus tard (un départ dans trois semaines, ou une arrivée dont le compte est créé désactivé en avance). Je le garde de côté, et un petit programme lancé toutes les 15 minutes regarde si l'heure est venue : il désactive le compte à l'heure du départ, et active celui de l'arrivée la veille au soir |
-| exception (SCIM en erreur, délai dépassé) | 500 | le SIRH renvoie plus tard ; comme le traitement est <span class="term" data-term="idempotency">idempotent</span>, le rejeu ne crée rien en double |
+| `busy` | 503 avec `Retry-After` | un autre worker traite déjà le même événement à cet instant ; le SIRH renvoie un peu plus tard et reçoit alors `duplicate` |
+| exception (SCIM en erreur, délai dépassé) | 500 | l'événement est libéré dans le registre, et le SIRH renvoie plus tard ; comme le traitement est <span class="term" data-term="idempotency">idempotent</span>, le rejeu ne crée rien en double |
 
 Le client SCIM réel, avec un délai maximal et une erreur explicite :
 
@@ -137,19 +138,40 @@ Le client SCIM réel, avec un délai maximal et une erreur explicite :
 | <span class="term" data-term="webhook-signature">signature du webhook</span> vérifiée en temps constant | un faux départ envoyé par n'importe qui |
 | `employee_id` validé par une expression régulière | une valeur piégée glissée dans le filtre SCIM |
 | recherche par `externalId`, l'identifiant du SIRH | la confusion après un changement d'adresse mail (mariage, faute de frappe corrigée) |
-| événements déjà appliqués mémorisés | un doublon quand le SIRH renvoie |
+| événements enregistrés dans une table, avec une clé unique sur `event_id` | un doublon quand le SIRH renvoie, après un redémarrage, ou quand deux workers reçoivent le même événement |
+| actions recalculées depuis l'état réel du compte à chaque rejeu | une action refaite en double après un échec à mi-chemin |
 | départ futur différé | des accès coupés trois semaines trop tôt |
 | arrivée anticipée créée inactive puis différée | un compte actif trois semaines avant l'arrivée, ou un compte jamais activé parce que personne ne rejoue l'événement |
 | désactivation, jamais suppression | la perte de l'historique et des fichiers partagés |
 | <span class="term" data-term="dry-run">mode simulation</span> | une première exécution réelle sans relecture |
 | équipe envoyée dans `department`, groupes calculés par règle | un script qui doit connaître chaque groupe (voir l'[exercice 9](#exercice-9-gerer-les-groupes-du-fournisseur-didentite-en-terraform)) |
 
-`processed` est un ensemble en mémoire pour l'exemple ; en vrai, c'est une table avec une contrainte d'unicité sur `event_id`, pour survivre à un redémarrage.
+Le registre des événements est une vraie table, pas un ensemble en mémoire. Un ensemble en mémoire oublie tout au redémarrage, et deux workers lancés en parallèle ne le partagent pas : le même départ serait traité deux fois. La table a une clé unique sur `event_id`, donc un seul worker peut réserver un événement :
+
+``` { .python .ex-good title="Recommandé · event_store.py" }
+--8<-- "workplace-engineer/01-jml-webhook/fr/event_store.py"
+```
+
+Ce que donne ce registre dans trois situations :
+
+| Situation | Ce qui se passe |
+|---|---|
+| le service redémarre, puis le SIRH renvoie un événement déjà appliqué | la ligne `done` est toujours dans la table : `duplicate`, rien n'est refait |
+| deux workers reçoivent le même événement à la même seconde | le premier insère la ligne, le second se heurte à la clé unique : `busy`, il ne touche à rien |
+| le compte est créé, puis la réponse SCIM se perd (délai dépassé) | l'événement est libéré ; au rejeu, `find_by_external_id` retrouve le compte déjà créé par l'identifiant du SIRH, donc le plan ne contient plus de création : pas de doublon |
+
+Le dernier cas montre pourquoi le registre ne suffit pas seul : chaque action doit aussi être idempotente, ce que garantit la recherche par `externalId` avant toute création. Une réservation abandonnée par un worker qui a planté est reprise après 10 minutes [délai d'exemple].
 
 #### Tests
 
 ``` { .python .ex-good title="Recommandé · test_jml.py" }
 --8<-- "workplace-engineer/01-jml-webhook/fr/test_jml.py"
+```
+
+Les cas plus rares (départ à l'heure, arrivée anticipée, adresse changée, redémarrage, deux workers, échec à mi-chemin) :
+
+``` { .python .ex-good title="Recommandé · test_jml_cases.py" }
+--8<-- "workplace-engineer/01-jml-webhook/fr/test_jml_cases.py"
 ```
 
 #### Ce qu'un Workplace Engineer ajoute
@@ -236,6 +258,9 @@ La valeur vient du navigateur, donc n'importe qui peut la fabriquer. Or le modul
 ``` { .python .ex-good title="Recommandé · saml_inspect.py" }
 --8<-- "workplace-engineer/02-saml-inspect/fr/saml_inspect.py"
 ```
+
+!!! warning "Décoder n'est pas vérifier"
+    Ce script lit l'assertion, il ne prouve pas qu'elle est authentique. N'importe qui peut fabriquer une `SAMLResponse` qui se décode proprement, avec la bonne audience et les bonnes dates. Seule la vérification cryptographique de la signature XML, avec le certificat du fournisseur d'identité, prouve qu'elle vient de lui : c'est le travail de l'application ou d'une bibliothèque SAML maintenue (xmlsec, par exemple, à vérifier selon la pile). J'utilise ce script pour comparer des champs pendant un diagnostic, jamais pour décider d'un accès.
 
 #### Le cas de l'énoncé : un certificat renouvelé d'un seul côté
 
@@ -478,12 +503,14 @@ J0   ada se connecte avec, puis inscrit sa MFA
 Ce qui se passe : le mot de passe dort trois jours dans une boîte personnelle, peut-être déjà compromise, et quiconque le lit peut inscrire sa propre MFA avant ada. C'est aussi exactement le scénario qu'imite un attaquant qui appelle le support en se faisant passer pour une nouvelle recrue.
 
 ``` { .text .ex-good title="Recommandé" }
-J0  visio avec le support ou le manager, pièce d'identité comparée au dossier RH
-J0  code d'accès temporaire, à usage unique, valable une heure, donné pendant la visio
-J0  ada inscrit une passkey sur le portable géré ; le code ne sert plus
+J-10  la RH a vérifié l'identité d'ada à la signature du contrat, et enregistré son numéro de téléphone
+J0    ada joint le support par le canal prévu par la procédure (par exemple le numéro enregistré par la RH)
+J0    l'agent suit les vérifications écrites dans la procédure, puis un rôle autorisé génère le code
+J0    code d'accès temporaire, à usage unique, valable une heure, journalisé avec le nom de l'agent
+J0    ada inscrit une passkey sur le portable géré ; le code ne sert plus
 ```
 
-Les fournisseurs d'identité proposent ce type de code (le *Temporary Access Pass* d'Entra ID, par exemple, à vérifier selon l'outil).
+La vérification d'identité ne s'improvise pas au support. C'est une procédure écrite et approuvée par la sécurité et la RH, qui dit : quelles preuves comptent, sur quel canal le code est remis, qui a le droit de le générer, combien de temps il vit, et ce qui est journalisé. Une visio avec pièce d'identité peut en faire partie, mais seule, elle se contourne (faux document, vidéo truquée) : je la combine avec une information que seule la RH connaît, ou avec un canal enregistré à l'avance. Les fournisseurs d'identité proposent ce type de code (le *Temporary Access Pass* d'Entra ID, par exemple, à vérifier selon l'outil).
 
 #### Les cas qui cassent la promesse
 
@@ -936,6 +963,7 @@ Exemple de plan produit pour grace :
 
 - **Fichiers** : la propriété passe au manager dans la semaine ; la suite le fait en masse (transfert de propriété dans Google Workspace, accès au OneDrive dans Microsoft 365).
 - **Boîte mail** : réponse automatique et accès délégué quelques semaines, limité à ce que prévoit la politique, parce qu'elle peut contenir des échanges privés ou RH.
+- **Ce n'est pas qu'un geste technique** : donner à ada l'accès à la boîte et aux fichiers de grace, c'est donner accès à des données personnelles. Ce que le manager peut voir, pendant combien de temps, et sur quelle base, est écrit dans la politique validée par la RH, le juridique et le délégué à la protection des données, et annoncé aux salariés. Je n'élargis jamais l'accès au cas par cas sur simple demande : une demande hors politique (lire tous les anciens mails de grace) part à la RH et au juridique, avec une trace écrite.
 - **Conservation** : la <span class="term" data-term="legal-hold">conservation légale</span> suspend toute suppression ; le plan la vérifie avant J+60.
 - **Licences** : une licence d'archivage quand la suite en propose, plutôt qu'une licence complète pour un compte suspendu.
 

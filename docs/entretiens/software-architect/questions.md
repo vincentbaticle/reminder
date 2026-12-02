@@ -107,10 +107,11 @@ Le rôle porte sur les <span class="term" data-term="trade-off">compromis</span>
 
 ### « Architecture hexagonale, clean architecture : quand valent-elles leur coût ? »
 
-- Elles servent à une chose : que les règles métier ne dépendent ni de la base, ni du framework, ni des API externes. C'est l'<span class="term" data-term="dependency-inversion">inversion des dépendances</span> appliquée à tout un service (Alistair Cockburn, ports et adaptateurs, 2005).
-- Elles valent leur coût quand la logique métier est riche, que le système vivra longtemps et que des technologies risquent de changer : je teste le métier avec un <span class="term" data-term="fake-object">fake</span> en millisecondes.
-- Elles ne valent rien pour un service qui lit et écrit des lignes : trois couches et des conversions pour rien.
-- Je les applique au cœur métier et je fais vérifier la règle de dépendance par un test automatique.
+- J'ouvre par un exemple, pas par une définition : dans une boutique, la règle « on ne paie jamais une commande annulée » vit dans une classe `PayOrder` qui ne connaît ni la base, ni le prestataire de paiement.
+- Elle déclare ce dont elle a besoin par des interfaces, les ports (« débite ce montant », « sauvegarde la commande »). Des adaptateurs les implémentent : l'API du prestataire, Postgres, et un <span class="term" data-term="fake-object">fake</span> en test (Alistair Cockburn, ports et adaptateurs, 2005). C'est l'<span class="term" data-term="dependency-inversion">inversion des dépendances</span> appliquée à tout un service.
+- Elles valent leur coût quand les règles sont riches et vont vivre longtemps, ou qu'une technique va changer : je teste la règle d'annulation en millisecondes, et changer de prestataire, c'est un nouvel adaptateur sans toucher à `PayOrder`.
+- Elles ne valent rien pour un service qui lit et écrit des lignes sans règle : des interfaces et des conversions pour rien.
+- Je les applique au cœur métier seulement, et je fais vérifier la règle de dépendance par un test automatique.
 
 **À relire** : [Architecture hexagonale et clean architecture](../../knowledge/architecture.md#architecture-hexagonale-et-clean-architecture), [D : inversion des dépendances](../../knowledge/principes-conception.md#d-inversion-des-dependances), [Fitness functions](../../knowledge/architecture.md#fitness-functions)
 

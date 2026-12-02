@@ -107,10 +107,11 @@ The role is about <span class="term" data-term="trade-off">trade-offs</span> bet
 
 ### "Hexagonal architecture, clean architecture: when are they worth their cost?"
 
-- They serve one purpose: business rules depend neither on the database, nor the framework, nor external APIs. It is <span class="term" data-term="dependency-inversion">dependency inversion</span> applied to a whole service (Alistair Cockburn, ports and adapters, 2005).
-- They are worth it when the business logic is rich, the system will live long and technologies may change: I test the business code with a <span class="term" data-term="fake-object">fake</span> in milliseconds.
-- They are worth nothing for a service that reads and writes rows: three layers and conversions for nothing.
-- I apply them to the business core and have the dependency rule checked by an automated test.
+- I open with an example, not a definition: in a shop, the rule "a cancelled order is never paid" lives in a `PayOrder` class that knows neither the database nor the payment provider.
+- It declares what it needs through interfaces, the ports ("charge this amount", "save the order"). Adapters implement them: the provider's API, Postgres, and a <span class="term" data-term="fake-object">fake</span> in tests (Alistair Cockburn, ports and adapters, 2005). It is <span class="term" data-term="dependency-inversion">dependency inversion</span> applied to a whole service.
+- They are worth it when the rules are rich and will live long, or when a technology is going to change: I test the cancellation rule in milliseconds, and changing provider means a new adapter without touching `PayOrder`.
+- They are worth nothing for a service that reads and writes rows with no rule: interfaces and conversions for nothing.
+- I apply them to the business core only, and have the dependency rule checked by an automated test.
 
 **Read next**: [Hexagonal and clean architecture](../../knowledge/architecture.md#hexagonal-and-clean-architecture), [D: dependency inversion](../../knowledge/principes-conception.md#d-dependency-inversion), [Fitness functions](../../knowledge/architecture.md#fitness-functions)
 

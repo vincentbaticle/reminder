@@ -237,46 +237,118 @@ Gain : découplage dans le temps (le consommateur peut être en panne) et ajout 
 
 <a class="pill pill-scope pill-scope-code" href="#carte-des-echelles">Échelle · Code</a> <a class="pill pill-scope pill-scope-app" href="#carte-des-echelles">Échelle · Application</a> <span class="pill pill-status pill-status-ok" title="Toujours valable, vérifié en novembre 2026">Valable · 11/2026</span> <a class="pill pill-nature pill-nature-decide" href="../architecture/#comment-lire-cette-page" title="Un choix que l'équipe ou les architectes doivent faire, puis écrire dans un ADR">À décider</a>
 
-L'**<span class="term" data-term="hexagonal-architecture">architecture hexagonale</span>** (Alistair Cockburn, 2005, aussi appelée « <span class="term" data-term="port-adapter">ports et adaptateurs</span> ») met le code métier au centre. Il ne connaît que des interfaces (les ports) ; la base, l'API HTTP et le broker sont des adaptateurs branchés sur ces ports. La **<span class="term" data-term="clean-architecture">clean architecture</span>** (Robert C. Martin, article de 2012, livre en 2017) pousse la même idée en cercles : les dépendances pointent toujours vers le métier.
+L'**<span class="term" data-term="hexagonal-architecture">architecture hexagonale</span>** (Alistair Cockburn, 2005, aussi appelée « <span class="term" data-term="port-adapter">ports et adaptateurs</span> ») tient en une phrase : **le code qui porte les règles de l'entreprise ne parle jamais directement à la base, au prestataire de paiement ou au framework web. Il dit ce dont il a besoin, et de petites classes à part font le branchement avec la vraie technique.**
+
+**Le problème, sur un exemple.** Je travaille sur une boutique en ligne. Le bouton « Payer » déclenche une règle simple : on ne paie jamais une commande annulée ; sinon on débite le client, puis on marque la commande payée. Dans la première version, tout est écrit dans la même méthode : la règle, la requête SQL et l'appel HTTP au prestataire de paiement (appelons-le AcmePay).
+
+Six mois plus tard, deux choses arrivent :
+
+1. **Je veux tester la règle « pas de paiement sur une commande annulée ».** Le test a besoin d'une vraie base et du réseau. Il met plusieurs secondes, et il échoue chaque fois que le bac à sable d'AcmePay est en panne, alors que la règle est juste.
+2. **L'entreprise quitte AcmePay pour un autre prestataire, PayFast.** Je dois ouvrir la méthode qui contient la règle métier pour changer l'URL, le format du JSON et les codes d'erreur. Je peux casser la règle alors qu'elle n'a pas changé d'une ligne.
+
+L'architecture hexagonale règle ces deux problèmes en coupant cette méthode en trois morceaux.
+
+**Les trois mots, sur la boutique.**
+
+| Mot | Ce que ça veut dire | Dans la boutique |
+|---|---|---|
+| **métier** (le centre, « l'hexagone ») | les règles de l'entreprise, qui restent vraies quand on change de technique | « on ne paie jamais une commande annulée, on débite, puis on marque payée » : la classe `PayOrder` |
+| **port** | la phrase par laquelle le métier dit ce dont il a besoin, avec ses mots à lui, écrite comme une interface | « débite tel montant pour telle commande » : l'interface `PaymentGateway` et sa méthode `charge()` |
+| **adaptateur** | la classe qui répond à cette phrase avec une vraie technique | `AcmePayGateway` appelle l'API d'AcmePay, `PayFastGateway` celle de PayFast, `FakeGateway` répond « accepté » en test sans réseau |
+
+Il y a deux sens d'adaptateurs. Les adaptateurs **entrants** appellent le métier : la route HTTP `POST /orders/42/pay`, un message reçu d'une file, une commande en ligne. Les adaptateurs **sortants** sont appelés par le métier : la base, le prestataire de paiement, l'envoi d'e-mail.
+
+**Ce qui se passe quand le client clique sur « Payer ».**
+
+1. La route HTTP (adaptateur entrant) lit la requête et appelle `PayOrder.run("o-42")`. Elle ne contient aucune règle.
+2. `PayOrder` (le métier) demande la commande au port `OrderRepository`, vérifie qu'elle n'est pas annulée, demande au port `PaymentGateway` de débiter 120 €, marque la commande payée et demande sa sauvegarde.
+3. `AcmePayGateway` (adaptateur sortant) traduit « débite 120 € » en appel HTTP vers AcmePay. `PostgresOrders` traduit « sauvegarde la commande » en `UPDATE`.
+
+Le jour du changement de prestataire, j'écris `PayFastGateway` et je change une ligne dans `main.py`. `PayOrder` ne bouge pas, ses tests non plus.
 
 !!! noob "As noob"
-    Imaginons une lampe et à une prise murale : la lampe (le code métier) ne sait pas si le courant vient d'une centrale ou d'un groupe électrogène, elle connaît seulement la forme de la prise (le port). En production on la branche sur le vrai réseau, en test sur une pile, sans jamais toucher à la lampe. La phrase à retenir : **le métier dessine ses prises, le reste du monde vient s'y brancher.**
+    Un grille-pain et une prise murale. Le grille-pain (le métier) a besoin d'une prise (le port). Il ne sait pas si le courant vient du réseau, d'un panneau solaire ou d'un groupe électrogène (les adaptateurs). Je change de fournisseur d'électricité sans ouvrir le grille-pain, et pour le tester je le branche sur un banc d'essai. **Le métier dessine la prise, la technique vient s'y brancher, jamais l'inverse.** Limite de l'image : en code, c'est le métier qui choisit la forme de sa prise selon son besoin, ce n'est pas une norme imposée par la technique.
 
-**À quelle échelle.** Ces deux modèles organisent le **code d'un service** : un port est une interface, un adaptateur est une classe. Ils ne disent rien du nombre de serveurs, du réseau ou des zones ; un même service hexagonal tourne aussi bien sur une seule machine que sur cent pods. Pour l'échelle des machines, voir [Haute disponibilité et reprise](#haute-disponibilite-et-reprise) et l'[architecture cellulaire](#architecture-cellulaire).
-
-Ce que l'architecture hexagonale évite : un cas d'usage qui appelle lui-même le prestataire et la base. Le jour où l'entreprise change de prestataire de paiement, il faut réécrire la règle métier, et chaque test du paiement a besoin du réseau et d'une vraie base.
+**Le code, avant et après.** Avant : la règle, le SQL et l'API d'AcmePay dans la même méthode. Pour tester la règle d'annulation, il faut une base et le réseau ; pour changer de prestataire, il faut rouvrir la règle.
 
 ``` { .python .ex-bad title="À éviter" }
-# À éviter : la règle métier connaît l'URL du prestataire et le SQL
+# À éviter : la règle métier, le SQL et l'API du prestataire dans la même méthode
 class PayOrder:
-    def run(self, order_id: str, amount_cents: int) -> bool:
+    def run(self, order_id: str) -> bool:
+        row = db.execute(
+            "SELECT status, total_cents FROM orders WHERE id = %s", (order_id,)
+        ).fetchone()
+        if row.status == "cancelled":
+            raise OrderCancelled(order_id)
+        response = requests.post(
+            "https://api.acme-pay.example/v1/charges",
+            json={"order": order_id, "amount": row.total_cents},
+            timeout=2,
+        )
+        if response.status_code != 201:
+            return False
+        db.execute("UPDATE orders SET status = 'paid' WHERE id = %s", (order_id,))
+        return True
+```
+
+Après : la même règle, mais elle ne parle plus qu'à deux ports.
+
+``` { .python .ex-good title="Recommandé · métier et ports" }
+# Bien : la commande, une donnée métier sans aucun import technique
+@dataclass
+class Order:
+    id: str
+    total_cents: int
+    status: str = "pending"
+
+
+# Bien : le port de paiement, ce dont le métier a besoin, avec ses mots
+class PaymentGateway(Protocol):
+    def charge(self, order_id: str, amount_cents: int) -> bool: ...
+
+
+# Bien : le port de stockage, lire et sauvegarder une commande
+class OrderRepository(Protocol):
+    def get(self, order_id: str) -> Order: ...
+    def save(self, order: Order) -> None: ...
+
+
+# Bien : le métier, qui ne connaît que les ports
+class PayOrder:
+    def __init__(self, orders: OrderRepository, gateway: PaymentGateway) -> None:
+        self.orders = orders
+        self.gateway = gateway
+
+    def run(self, order_id: str) -> bool:
+        order = self.orders.get(order_id)
+        if order.status == "cancelled":
+            raise OrderCancelled(order_id)
+        if not self.gateway.charge(order.id, order.total_cents):
+            return False
+        order.status = "paid"
+        self.orders.save(order)
+        return True
+```
+
+La technique est rangée dans les adaptateurs, et un seul fichier les branche :
+
+``` { .python .ex-good title="Recommandé · adaptateur et assemblage" }
+# Bien : l'adaptateur sortant, le seul fichier qui connaît l'URL et le JSON d'AcmePay
+class AcmePayGateway:
+    def charge(self, order_id: str, amount_cents: int) -> bool:
         response = requests.post(
             "https://api.acme-pay.example/v1/charges",
             json={"order": order_id, "amount": amount_cents},
             timeout=2,
         )
-        db.execute("UPDATE orders SET status = 'paid' WHERE id = %s", (order_id,))
         return response.status_code == 201
+
+
+# Bien : main.py, le seul endroit qui choisit quels adaptateurs brancher
+pay_order = PayOrder(orders=PostgresOrders(db), gateway=AcmePayGateway())
 ```
 
-La même chose avec un port :
-
-``` { .python .ex-good title="Recommandé" }
-# Bien : le port, l'interface dont le métier a besoin
-class PaymentGateway(Protocol):
-    def charge(self, order_id: str, amount_cents: int) -> bool: ...
-
-
-# Bien : le cas d'usage, qui ne connaît que le port
-class PayOrder:
-    def __init__(self, gateway: PaymentGateway) -> None:
-        self.gateway = gateway
-
-    def run(self, order_id: str, amount_cents: int) -> bool:
-        return self.gateway.charge(order_id, amount_cents)
-```
-
-En test, on branche un faux `PaymentGateway` ; en production, l'adaptateur du prestataire de paiement. Le détail des principes (<span class="term" data-term="dependency-inversion">inversion de dépendance</span>, SOLID) est dans [Principes de conception](principes-conception.md).
+Passer à PayFast, c'est écrire `PayFastGateway` et remplacer `AcmePayGateway()` dans `main.py`. En test, je passe des faux à la place (exemple plus bas). Le principe qui rend ça possible, l'<span class="term" data-term="dependency-inversion">inversion de dépendance</span>, est détaillé dans [Principes de conception](principes-conception.md).
 
 ```mermaid
 flowchart LR
@@ -302,6 +374,17 @@ flowchart LR
     acme -.->|implémente| gateway
     pg -.->|implémente| repo
 ```
+
+**Les mots qui trompent.**
+
+- « Hexagonale » ne veut pas dire « six de quelque chose ». Cockburn a dessiné un hexagone pour avoir de la place autour du centre pour plusieurs ports, au lieu de l'empilement haut et bas des couches classiques. Le nombre de côtés ne compte pas.
+- Un port n'est pas un port réseau comme `8080`. C'est une interface dans le code.
+- Ce n'est pas une architecture de serveurs ni de microservices. Elle organise le **code d'un service** : un port est une interface, un adaptateur est une classe. Le même service tourne aussi bien sur une machine que sur cent pods. Pour l'échelle des machines, voir [Haute disponibilité et reprise](#haute-disponibilite-et-reprise) et l'[architecture cellulaire](#architecture-cellulaire).
+- La **<span class="term" data-term="clean-architecture">clean architecture</span>** (Robert C. Martin, article de 2012, livre en 2017) dit la même chose avec des cercles : les dépendances pointent toujours vers le métier. Les variantes sont comparées plus bas.
+
+**Ma réponse en 30 secondes, en entretien.**
+
+> « L'architecture hexagonale, c'est séparer les règles métier de la technique. Je prends le paiement d'une commande : la règle « on ne paie pas une commande annulée » vit dans une classe qui ne connaît ni la base, ni le prestataire de paiement. Elle déclare ce dont elle a besoin par des interfaces, les ports, par exemple « débite ce montant ». Des adaptateurs implémentent ces ports : un pour l'API du prestataire, un pour Postgres, un faux pour les tests. J'y gagne deux choses concrètes : je teste les règles en millisecondes sans base ni réseau, et quand on change de prestataire, j'écris un nouvel adaptateur sans toucher au métier. Je ne l'applique pas à un CRUD sans règles : ce serait des fichiers en plus pour rien. »
 
 **Pourquoi.** Le métier change lentement, la technique change vite : on change de base, de prestataire de paiement, on ajoute une file de messages. Sans frontière, une règle métier finit écrite dans un contrôleur HTTP ou dans une requête SQL, et chaque changement technique la met en danger. Avec des ports :
 
@@ -366,11 +449,34 @@ class FakeGateway:
         return self.accept
 
 
-# Exemple : le test vérifie le résultat et le montant débité
+# Bien : un faux stockage, un dictionnaire en mémoire
+class InMemoryOrders:
+    def __init__(self, *orders: Order) -> None:
+        self.by_id = {order.id: order for order in orders}
+
+    def get(self, order_id: str) -> Order:
+        return self.by_id[order_id]
+
+    def save(self, order: Order) -> None:
+        self.by_id[order.id] = order
+
+
+# Exemple : une commande annulée n'est jamais débitée, vérifié en millisecondes
+def test_cancelled_order_is_never_charged() -> None:
+    gateway = FakeGateway(accept=True)
+    orders = InMemoryOrders(Order("o-42", total_cents=12_000, status="cancelled"))
+    with pytest.raises(OrderCancelled):
+        PayOrder(orders, gateway).run("o-42")
+    assert gateway.calls == []
+
+
+# Exemple : une commande normale est débitée du montant total, puis marquée payée
 def test_pay_order_charges_the_full_amount() -> None:
     gateway = FakeGateway(accept=True)
-    assert PayOrder(gateway).run("o-42", 12_000) is True
+    orders = InMemoryOrders(Order("o-42", total_cents=12_000))
+    assert PayOrder(orders, gateway).run("o-42") is True
     assert gateway.calls == [("o-42", 12_000)]
+    assert orders.get("o-42").status == "paid"
 ```
 
 La règle de dépendance vérifiée à chaque pipeline (import-linter, contrat `layers` : une couche du haut peut importer celles du bas, jamais l'inverse) :
@@ -2874,6 +2980,7 @@ Une solution d'architecture marche quand un chiffre bouge dans le bon sens sans 
 
 Les questions typiques :
 
+- « Explique l'architecture hexagonale avec un exemple. », « À quoi sert un port ? » Pour répondre : je pars d'un cas concret (payer une commande), je montre la règle métier qui ne connaît que des interfaces, l'adaptateur du prestataire de paiement qui les implémente et le faux utilisé en test, puis je dis quand je ne l'applique pas ([Architecture hexagonale et clean architecture](#architecture-hexagonale-et-clean-architecture)).
 - « Pourquoi le code d'un workflow Temporal doit-il être déterministe ? », « Comment des réplicas restent-ils identiques ? » Pour répondre : le moteur ou le réplica rejoue le code ou le journal, donc l'heure, le hasard et les appels externes doivent venir de la commande, de l'événement ou du moteur, pas du code lui-même ([Déterminisme et rejeu](#determinisme-et-rejeu)).
 - « Monolithe ou microservices pour un nouveau produit ? », « Qu'est-ce qu'un monolithe distribué ? » Pour répondre : je pars du nombre d'équipes et de la stabilité des frontières métier ([Quel style choisir](#quel-style-choisir)).
 - « Explique le théorème CAP », « Cohérence forte ou à terme pour un solde bancaire, et pour un compteur de likes ? » Pour répondre : je rappelle que le choix ne se pose que pendant une coupure réseau, puis je compare les deux cas ([CAP et PACELC](#cap-et-pacelc)), et [Le théorème CAP](textes-fondateurs.md#brewer-2000-puis-gilbert-et-lynch-2002-le-theoreme-cap).

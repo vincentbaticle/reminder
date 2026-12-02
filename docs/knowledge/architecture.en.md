@@ -237,46 +237,118 @@ Gain: decoupling in time (the consumer may be down) and adding consumers without
 
 <a class="pill pill-scope pill-scope-code" href="#map-of-scales">Scale · Code</a> <a class="pill pill-scope pill-scope-app" href="#map-of-scales">Scale · Application</a> <span class="pill pill-status pill-status-ok" title="Still valid, checked November 2026">Current · 11/2026</span> <a class="pill pill-nature pill-nature-decide" href="../architecture/#how-to-read-this-page" title="A choice the team or the architects must make, then record in an ADR">Decide</a>
 
-**<span class="term" data-term="hexagonal-architecture">Hexagonal architecture</span>** (Alistair Cockburn, 2005, also called "<span class="term" data-term="port-adapter">ports and adapters</span>") puts the business code at the center. It knows only interfaces (the ports); the database, the HTTP API and the broker are adapters plugged into those ports. **<span class="term" data-term="clean-architecture">Clean architecture</span>** (Robert C. Martin, 2012 article, 2017 book) pushes the same idea in circles: dependencies always point toward the business.
+**<span class="term" data-term="hexagonal-architecture">Hexagonal architecture</span>** (Alistair Cockburn, 2005, also called "<span class="term" data-term="port-adapter">ports and adapters</span>") fits in one sentence: **the code that holds the company's rules never talks directly to the database, the payment provider or the web framework. It says what it needs, and small separate classes do the wiring to the real technology.**
+
+**The problem, on an example.** I work on an online shop. The "Pay" button triggers a simple rule: a cancelled order is never paid; otherwise the customer is charged, then the order is marked as paid. In the first version, everything sits in the same method: the rule, the SQL query and the HTTP call to the payment provider (let's call it AcmePay).
+
+Six months later, two things happen:
+
+1. **I want to test the rule "no payment on a cancelled order".** The test needs a real database and the network. It takes several seconds, and it fails every time the AcmePay sandbox is down, even though the rule is right.
+2. **The company leaves AcmePay for another provider, PayFast.** I have to open the method that holds the business rule to change the URL, the JSON format and the error codes. I can break the rule even though not one line of it changed.
+
+Hexagonal architecture fixes both problems by cutting that method into three pieces.
+
+**The three words, on the shop.**
+
+| Word | What it means | In the shop |
+|---|---|---|
+| **business code** (the center, "the hexagon") | the company's rules, which stay true when the technology changes | "a cancelled order is never paid, charge, then mark as paid": the `PayOrder` class |
+| **port** | the sentence the business code uses to say what it needs, in its own words, written as an interface | "charge this amount for this order": the `PaymentGateway` interface and its `charge()` method |
+| **adapter** | the class that answers that sentence with a real technology | `AcmePayGateway` calls the AcmePay API, `PayFastGateway` the PayFast one, `FakeGateway` answers "accepted" in tests with no network |
+
+Adapters go in two directions. **Inbound** adapters call the business code: the HTTP route `POST /orders/42/pay`, a message received from a queue, a command line. **Outbound** adapters are called by the business code: the database, the payment provider, sending email.
+
+**What happens when the customer clicks "Pay".**
+
+1. The HTTP route (inbound adapter) reads the request and calls `PayOrder.run("o-42")`. It holds no rule.
+2. `PayOrder` (the business code) asks the `OrderRepository` port for the order, checks it is not cancelled, asks the `PaymentGateway` port to charge €120, marks the order as paid and asks for it to be saved.
+3. `AcmePayGateway` (outbound adapter) turns "charge €120" into an HTTP call to AcmePay. `PostgresOrders` turns "save the order" into an `UPDATE`.
+
+The day the provider changes, I write `PayFastGateway` and change one line in `main.py`. `PayOrder` does not move, nor do its tests.
 
 !!! noob "As noob"
-    Picture a lamp and a wall socket: the lamp (the business code) does not know whether the power comes from a power plant or a generator, it only knows the shape of the socket (the port). In production I plug it into the real grid, in tests into a battery, without ever touching the lamp. The one thing to remember: **the business code draws its sockets, the rest of the world plugs into them.**
+    A toaster and a wall socket. The toaster (the business code) needs a socket (the port). It does not know whether the power comes from the grid, a solar panel or a generator (the adapters). I change electricity supplier without opening the toaster, and to test it I plug it into a test bench. **The business code draws the socket, the technology plugs into it, never the other way around.** Limit of the picture: in code, the business code picks the shape of its socket from its own needs, it is not a standard imposed by the technology.
 
-**At which scale.** Both models organize **the code of one service**: a port is an interface, an adapter is a class. They say nothing about the number of servers, the network or the zones; the same hexagonal service runs just as well on one machine as on a hundred pods. For the machine scale, see [High availability and recovery](#high-availability-and-recovery) and [cell-based architecture](#cell-based-architecture).
-
-What hexagonal architecture avoids: a use case that calls the payment provider and the database itself. The day the company switches payment providers, the business rule must be rewritten, and every payment test needs the network and a real database.
+**The code, before and after.** Before: the rule, the SQL and the AcmePay API in the same method. To test the cancellation rule I need a database and the network; to change provider I have to reopen the rule.
 
 ``` { .python .ex-bad title="Avoid" }
-# Avoid: the business rule knows the provider URL and the SQL
+# Avoid: the business rule, the SQL and the provider API in the same method
 class PayOrder:
-    def run(self, order_id: str, amount_cents: int) -> bool:
+    def run(self, order_id: str) -> bool:
+        row = db.execute(
+            "SELECT status, total_cents FROM orders WHERE id = %s", (order_id,)
+        ).fetchone()
+        if row.status == "cancelled":
+            raise OrderCancelled(order_id)
+        response = requests.post(
+            "https://api.acme-pay.example/v1/charges",
+            json={"order": order_id, "amount": row.total_cents},
+            timeout=2,
+        )
+        if response.status_code != 201:
+            return False
+        db.execute("UPDATE orders SET status = 'paid' WHERE id = %s", (order_id,))
+        return True
+```
+
+After: the same rule, but it only talks to two ports.
+
+``` { .python .ex-good title="Recommended · business code and ports" }
+# Good: the order, business data with no technical import
+@dataclass
+class Order:
+    id: str
+    total_cents: int
+    status: str = "pending"
+
+
+# Good: the payment port, what the business code needs, in its own words
+class PaymentGateway(Protocol):
+    def charge(self, order_id: str, amount_cents: int) -> bool: ...
+
+
+# Good: the storage port, read and save an order
+class OrderRepository(Protocol):
+    def get(self, order_id: str) -> Order: ...
+    def save(self, order: Order) -> None: ...
+
+
+# Good: the business code, which only knows the ports
+class PayOrder:
+    def __init__(self, orders: OrderRepository, gateway: PaymentGateway) -> None:
+        self.orders = orders
+        self.gateway = gateway
+
+    def run(self, order_id: str) -> bool:
+        order = self.orders.get(order_id)
+        if order.status == "cancelled":
+            raise OrderCancelled(order_id)
+        if not self.gateway.charge(order.id, order.total_cents):
+            return False
+        order.status = "paid"
+        self.orders.save(order)
+        return True
+```
+
+The technology lives in the adapters, and one single file plugs them in:
+
+``` { .python .ex-good title="Recommended · adapter and wiring" }
+# Good: the outbound adapter, the only file that knows the AcmePay URL and JSON
+class AcmePayGateway:
+    def charge(self, order_id: str, amount_cents: int) -> bool:
         response = requests.post(
             "https://api.acme-pay.example/v1/charges",
             json={"order": order_id, "amount": amount_cents},
             timeout=2,
         )
-        db.execute("UPDATE orders SET status = 'paid' WHERE id = %s", (order_id,))
         return response.status_code == 201
+
+
+# Good: main.py, the only place that picks which adapters to plug in
+pay_order = PayOrder(orders=PostgresOrders(db), gateway=AcmePayGateway())
 ```
 
-The same thing with a port:
-
-``` { .python .ex-good title="Recommended" }
-# Good: the port, the interface the business code needs
-class PaymentGateway(Protocol):
-    def charge(self, order_id: str, amount_cents: int) -> bool: ...
-
-
-# Good: the use case, which only knows the port
-class PayOrder:
-    def __init__(self, gateway: PaymentGateway) -> None:
-        self.gateway = gateway
-
-    def run(self, order_id: str, amount_cents: int) -> bool:
-        return self.gateway.charge(order_id, amount_cents)
-```
-
-In tests, I plug in a fake `PaymentGateway`; in production, the payment provider's adapter. The underlying principles (<span class="term" data-term="dependency-inversion">dependency inversion</span>, SOLID) are in [Design principles](principes-conception.md).
+Moving to PayFast means writing `PayFastGateway` and replacing `AcmePayGateway()` in `main.py`. In tests, I pass fakes instead (example below). The principle that makes this possible, <span class="term" data-term="dependency-inversion">dependency inversion</span>, is detailed in [Design principles](principes-conception.md).
 
 ```mermaid
 flowchart LR
@@ -302,6 +374,17 @@ flowchart LR
     acme -.->|implements| gateway
     pg -.->|implements| repo
 ```
+
+**Misleading words.**
+
+- "Hexagonal" does not mean "six of something". Cockburn drew a hexagon to leave room around the center for several ports, instead of the top-to-bottom stack of classic layers. The number of sides does not matter.
+- A port is not a network port like `8080`. It is an interface in the code.
+- It is not a server or microservices architecture. It organizes **the code of one service**: a port is an interface, an adapter is a class. The same service runs just as well on one machine as on a hundred pods. For the machine scale, see [High availability and recovery](#high-availability-and-recovery) and [cell-based architecture](#cell-based-architecture).
+- **<span class="term" data-term="clean-architecture">Clean architecture</span>** (Robert C. Martin, 2012 article, 2017 book) says the same thing with circles: dependencies always point toward the business code. The variants are compared further down.
+
+**My 30-second answer in an interview.**
+
+> "Hexagonal architecture means keeping the business rules apart from the technology. I take paying for an order: the rule 'a cancelled order is never paid' lives in a class that knows neither the database nor the payment provider. It declares what it needs through interfaces, the ports, for example 'charge this amount'. Adapters implement those ports: one for the provider's API, one for Postgres, a fake one for tests. I get two concrete gains: I test the rules in milliseconds with no database or network, and when we change provider, I write a new adapter without touching the business code. I do not apply it to a CRUD with no rules: it would only add files."
 
 **Why.** The business changes slowly, technology changes fast: I switch databases, change payment provider, add a message queue. Without a boundary, a business rule ends up written in an HTTP controller or in an SQL query, and every technical change puts it at risk. With ports:
 
@@ -366,11 +449,34 @@ class FakeGateway:
         return self.accept
 
 
-# Example: the test checks the result and the amount charged
+# Good: a fake storage, an in-memory dictionary
+class InMemoryOrders:
+    def __init__(self, *orders: Order) -> None:
+        self.by_id = {order.id: order for order in orders}
+
+    def get(self, order_id: str) -> Order:
+        return self.by_id[order_id]
+
+    def save(self, order: Order) -> None:
+        self.by_id[order.id] = order
+
+
+# Example: a cancelled order is never charged, checked in milliseconds
+def test_cancelled_order_is_never_charged() -> None:
+    gateway = FakeGateway(accept=True)
+    orders = InMemoryOrders(Order("o-42", total_cents=12_000, status="cancelled"))
+    with pytest.raises(OrderCancelled):
+        PayOrder(orders, gateway).run("o-42")
+    assert gateway.calls == []
+
+
+# Example: a normal order is charged the full amount, then marked as paid
 def test_pay_order_charges_the_full_amount() -> None:
     gateway = FakeGateway(accept=True)
-    assert PayOrder(gateway).run("o-42", 12_000) is True
+    orders = InMemoryOrders(Order("o-42", total_cents=12_000))
+    assert PayOrder(orders, gateway).run("o-42") is True
     assert gateway.calls == [("o-42", 12_000)]
+    assert orders.get("o-42").status == "paid"
 ```
 
 The dependency rule checked on every pipeline (import-linter, `layers` contract: an upper layer may import the lower ones, never the reverse):
@@ -2874,6 +2980,7 @@ An architecture solution works when a number moves the right way without another
 
 The typical questions:
 
+- "Explain hexagonal architecture with an example.", "What is a port for?" How I answer: I start from a concrete case (paying for an order), I show the business rule that only knows interfaces, the payment provider adapter that implements them and the fake used in tests, then I say when I do not apply it ([Hexagonal and clean architecture](#hexagonal-and-clean-architecture)).
 - "Why must a Temporal workflow's code be deterministic?", "How do replicas stay identical?" How I answer: the engine or the replica replays the code or the log, so time, randomness and external calls must come from the command, the event or the engine, not from the code itself ([Determinism and replay](#determinism-and-replay)).
 - "Monolith or microservices for a new product?", "What is a distributed monolith?" How I answer: I start from the number of teams and how stable the business boundaries are ([Which style to choose](#which-style-to-choose)).
 - "Explain the CAP theorem", "Strong or eventual consistency for a bank balance, and for a like counter?" How I answer: I recall that the choice only arises during a network partition, then compare the two cases ([CAP and PACELC](#cap-and-pacelc)), and [The CAP theorem](textes-fondateurs.md#brewer-2000-then-gilbert-and-lynch-2002-the-cap-theorem).

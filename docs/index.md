@@ -93,7 +93,7 @@ hide:
 
     Carte des échelles (code, application, système, infrastructure, entreprise), styles d'architecture, architecture hexagonale (quand, pourquoi, comment), urbanisation du SI et TOGAF, DDD, CAP et PACELC, réplication et quorum, sagas, CQRS, résilience (retry, circuit breaker), haute disponibilité, RTO et RPO, estimation de capacité, C4 et fitness functions, tech radar d'entreprise.
 
-    *:material-calendar-check: Mis à jour le 27/11/2026*
+    *:material-calendar-check: Mis à jour le 02/12/2026*
 
     [:octicons-arrow-right-24: Ouvrir](knowledge/architecture.md)
 
@@ -471,7 +471,7 @@ Pour chaque métier, les questions posées avec une piste de réponse et des lie
 
     Attributs de qualité, styles et découpage, systèmes distribués, intégration, fiabilité, sécurité, coûts, modernisation, ADR et C4.
 
-    *:material-calendar-check: Mis à jour le 01/12/2026*
+    *:material-calendar-check: Mis à jour le 02/12/2026*
 
     [:octicons-arrow-right-24: Questions](entretiens/software-architect/questions.md) · [:octicons-arrow-right-24: Exercices](entretiens/software-architect/exercices.md)
 

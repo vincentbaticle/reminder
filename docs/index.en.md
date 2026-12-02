@@ -93,7 +93,7 @@ hide:
 
     Map of scales (code, application, system, infrastructure, enterprise), architecture styles, hexagonal architecture (when, why, how), information system urbanization and TOGAF, DDD, CAP and PACELC, replication and quorum, sagas, CQRS, resilience (retry, circuit breaker), high availability, RTO and RPO, capacity estimation, C4 and fitness functions, company tech radar.
 
-    *:material-calendar-check: Updated on 2026-11-27*
+    *:material-calendar-check: Updated on 2026-12-02*
 
     [:octicons-arrow-right-24: Open](knowledge/architecture.md)
 
@@ -471,7 +471,7 @@ For each role, the questions asked with an answer outline and links to the Knowl
 
     Quality attributes, styles and decomposition, distributed systems, integration, reliability, security, costs, modernization, ADRs and C4.
 
-    *:material-calendar-check: Updated on 2026-12-01*
+    *:material-calendar-check: Updated on 2026-12-02*
 
     [:octicons-arrow-right-24: Questions](entretiens/software-architect/questions.md) · [:octicons-arrow-right-24: Exercises](entretiens/software-architect/exercices.md)
 

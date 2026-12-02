@@ -491,7 +491,7 @@ For each role, the questions asked with an answer outline and links to the Knowl
 
     Product sense, discovery, prioritization and roadmap, metrics and A/B tests, execution with engineering, strategy and estimation, stakeholders.
 
-    *:material-calendar-check: Updated on 2026-12-01*
+    *:material-calendar-check: Updated on 2026-12-02*
 
     [:octicons-arrow-right-24: Questions](entretiens/product-manager/questions.md) · [:octicons-arrow-right-24: Exercises](entretiens/product-manager/exercices.md)
 

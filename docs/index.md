@@ -491,7 +491,7 @@ Pour chaque métier, les questions posées avec une piste de réponse et des lie
 
     Product sense, discovery, priorisation et feuille de route, métriques et A/B tests, exécution avec l'ingénierie, stratégie et estimation, parties prenantes.
 
-    *:material-calendar-check: Mis à jour le 01/12/2026*
+    *:material-calendar-check: Mis à jour le 02/12/2026*
 
     [:octicons-arrow-right-24: Questions](entretiens/product-manager/questions.md) · [:octicons-arrow-right-24: Exercices](entretiens/product-manager/exercices.md)
 

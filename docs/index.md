@@ -441,7 +441,7 @@ Pour chaque métier, les questions posées avec une piste de réponse et des lie
 
     Plateforme comme produit, mesure de la productivité, boucles interne et externe, golden paths, portail, migrations, assistants de code IA.
 
-    *:material-calendar-check: Mis à jour le 01/12/2026*
+    *:material-calendar-check: Mis à jour le 02/12/2026*
 
     [:octicons-arrow-right-24: Questions](entretiens/devx-engineer/questions.md) · [:octicons-arrow-right-24: Exercices](entretiens/devx-engineer/exercices.md)
 

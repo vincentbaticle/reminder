@@ -441,7 +441,7 @@ For each role, the questions asked with an answer outline and links to the Knowl
 
     Platform as a product, measuring productivity, inner and outer loops, golden paths, portal, migrations, AI coding assistants.
 
-    *:material-calendar-check: Updated on 2026-12-01*
+    *:material-calendar-check: Updated on 2026-12-02*
 
     [:octicons-arrow-right-24: Questions](entretiens/devx-engineer/questions.md) · [:octicons-arrow-right-24: Exercises](entretiens/devx-engineer/exercices.md)
 

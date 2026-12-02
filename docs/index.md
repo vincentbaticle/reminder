@@ -501,7 +501,7 @@ Pour chaque métier, les questions posées avec une piste de réponse et des lie
 
     SQL de réconciliation, dimensions de la qualité, conception de contrôles, investigation d'anomalies et cause racine, reporting réglementaire, pandas, expression de besoin et recette, parties prenantes.
 
-    *:material-calendar-check: Mis à jour le 01/12/2026*
+    *:material-calendar-check: Mis à jour le 02/12/2026*
 
     [:octicons-arrow-right-24: Questions](entretiens/data-analyst/questions.md) · [:octicons-arrow-right-24: Exercices](entretiens/data-analyst/exercices.md)
 

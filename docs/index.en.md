@@ -501,7 +501,7 @@ For each role, the questions asked with an answer outline and links to the Knowl
 
     Reconciliation SQL, data quality dimensions, designing checks, investigating data issues and root cause, regulatory reporting, pandas, business requirements and UAT, stakeholders.
 
-    *:material-calendar-check: Updated on 2026-12-01*
+    *:material-calendar-check: Updated on 2026-12-02*
 
     [:octicons-arrow-right-24: Questions](entretiens/data-analyst/questions.md) · [:octicons-arrow-right-24: Exercises](entretiens/data-analyst/exercices.md)
 

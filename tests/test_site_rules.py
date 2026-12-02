@@ -119,7 +119,7 @@ def test_every_code_block_declares_its_kind(docs):
     assert not untyped
 
 
-ORAL_ANSWER_ROLES = ["workplace-engineer", "ai-engineer"]
+ORAL_ANSWER_ROLES = ["workplace-engineer", "ai-engineer", "data-analyst"]
 ORAL_ANSWER_MARKERS = {
     "fr": ("**En clair.**", "**La phrase à éviter** :", "**Ma réponse en 30 secondes** :", "> « "),
     "en": ("**In plain words.**", "**The answer to avoid**:", "**My 30-second answer**:", '> "'),

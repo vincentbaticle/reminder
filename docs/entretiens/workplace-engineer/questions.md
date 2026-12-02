@@ -176,7 +176,7 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 
 ### « Comment fais-tu pour que 50 nouveaux arrivants soient prêts le même lundi ? », « Une recrue travaille à distance, comment reçoit-elle son portable ? »
 
-**En clair.** ada travaille depuis Bordeaux et commence lundi. Personne de l'IT ne touche son portable : le fabricant le livre chez elle, il se configure tout seul au premier démarrage. C'est l'enrôlement zero-touch.
+**En clair.** ada travaille depuis Bordeaux et commence lundi. Personne de l'IT ne touche son Mac : il est livré sous film chez elle. Au premier démarrage, il demande à Apple « à qui j'appartiens ? ». Apple Business Manager, le registre où l'entreprise retrouve tous ses Mac par numéro de série, répond « à acme.example, va chez son MDM ». Le MDM le configure alors tout seul. C'est l'enrôlement zero-touch.
 
 - L'<span class="term" data-term="zero-touch-enrollment">enrôlement zero-touch</span> : le portable est rattaché à l'entreprise par numéro de série dès l'achat (Apple Business Manager ou Windows Autopilot), livré emballé chez la personne, et s'inscrit seul au MDM au premier démarrage.
 - Les comptes sont créés depuis le SIRH dix jours avant, désactivés jusqu'à la veille, avec les groupes de l'équipe.
@@ -187,7 +187,7 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 
 **Ma réponse en 30 secondes** :
 
-> « J'utilise l'enrôlement zero-touch : le portable est rattaché à l'entreprise par son numéro de série dès l'achat, livré emballé chez la personne, et il s'inscrit tout seul au MDM au premier démarrage. Les comptes sont créés depuis le SIRH dix jours avant, désactivés jusqu'à la veille, avec les groupes de l'équipe. Ma promesse : à 9 h, poste chiffré, compte actif, passkey à inscrire en deux minutes, applications de l'équipe installées. Je mesure la part des arrivants prêts à 9 h, et je conviens avec la RH d'un délai de saisie minimum, parce qu'une arrivée saisie la veille casse la promesse. »
+> « J'utilise l'enrôlement zero-touch. Quand l'entreprise achète un Mac chez un revendeur agréé, son numéro de série arrive tout seul dans Apple Business Manager, le registre d'Apple qui dit à qui appartient chaque appareil et vers quel MDM l'envoyer. Le Mac est livré emballé chez la personne ; au premier démarrage, il consulte ce registre et s'inscrit tout seul au MDM, qui le configure. Sur Windows, c'est le même principe avec Autopilot. Les comptes sont créés depuis le SIRH dix jours avant, désactivés jusqu'à la veille, avec les groupes de l'équipe. Ma promesse : à 9 h, poste chiffré, compte actif, passkey à inscrire en deux minutes, applications de l'équipe installées. Je mesure la part des arrivants prêts à 9 h, et je conviens avec la RH d'un délai de saisie minimum, parce qu'une arrivée saisie la veille casse la promesse. »
 
 **À relire** : [Enrôlement zero-touch](../../knowledge/workplace.md#enrolement-zero-touch), [Arrivée et départ comme un produit](../../knowledge/workplace.md#arrivee-et-depart-comme-un-produit), [Onboarding (DevX)](../../knowledge/devx.md#onboarding), [Exercice 4 : arrivée à distance](exercices.md#exercice-4-concevoir-larrivee-zero-touch-dune-recrue-a-distance)
 
@@ -233,6 +233,7 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - Un outil spécialisé Apple (Jamf, Kandji) va plus loin sur les Mac ; je le choisis quand ils sont majoritaires.
 - Je vérifie la gestion déclarative des Mac, l'enrôlement zero-touch et ce qui est vraiment géré sur Linux (souvent l'inventaire et quelques réglages).
 - Un seul MDM par plateforme, et la conformité de l'appareil remontée au fournisseur d'identité pour l'accès conditionnel.
+- Quel que soit le MDM choisi, Apple Business Manager reste nécessaire pour les Mac : ce n'est pas un MDM, c'est le registre d'Apple qui envoie chaque Mac neuf vers le MDM choisi. JumpCloud, Jamf ou Intune se branchent tous de la même façon sur ABM.
 
 **La phrase à éviter** : « Jamf, c'est le meilleur. » Le recruteur entend un nom d'outil, pas une réponse au parc décrit, qui compte aussi des PC et du Linux.
 
@@ -298,19 +299,25 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 
 ### « Qu'est-ce que le zero trust pour les salariés ? Faut-il garder le VPN ? »
 
-**En clair.** Avant, être au bureau ou sur le VPN suffisait pour tout atteindre. Avec le zero trust, ada qui ouvre la paie depuis un café est vérifiée à chaque connexion : qui elle est, et si son portable est géré et à jour.
+**En clair.** Un VPN, c'est un badge qui ouvre tout l'immeuble : une fois connecté, le portable voit tous les serveurs internes. Si un attaquant vole le mot de passe de grace, il entre partout. Le zero trust remplace ce badge unique par un contrôle à la porte de chaque application : qui es-tu, ton portable est-il celui de l'entreprise et à jour, as-tu droit à cette application ?
 
-- BeyondCorp (Google, 2014) : l'accès dépend de qui je suis et de l'état de mon appareil, pas du réseau où je me trouve.
-- La <span class="term" data-term="device-trust">confiance de l'appareil</span> prouve qu'il est géré et conforme ; l'<span class="term" data-term="conditional-access">accès conditionnel</span> combine personne, appareil, application et risque à chaque connexion.
-- Le <span class="term" data-term="vpn">VPN</span> met le portable « dans » le réseau ; le <span class="term" data-term="ztna">ZTNA</span> publie chaque application séparément.
-- Je retire le VPN application par application, après avoir inventorié les flux, parce qu'il reste toujours une vieille application qui ne marche qu'en interne.
-- J'active toute nouvelle règle d'abord en <span class="term" data-term="report-only-mode">mode rapport seulement</span>.
+- Le zero trust (BeyondCorp, Google, 2014) : être « dans le réseau » ne donne plus aucun droit. Chaque application vérifie, à chaque connexion, la personne et son appareil.
+- Trois questions à chaque connexion : qui est-ce (MFA, passkey) ; l'appareil est-il géré, chiffré et à jour (la <span class="term" data-term="device-trust">confiance de l'appareil</span>, remontée par le MDM) ; cette personne a-t-elle droit à cette application. L'<span class="term" data-term="conditional-access">accès conditionnel</span> est la règle qui combine ces trois réponses.
+- Exemple : ada ouvre la paie depuis un café avec son Mac de l'entreprise : accès accordé. Depuis l'ordinateur familial : refusé, l'appareil n'est pas géré. Au bureau sans sa passkey : refusé aussi, le réseau ne compte plus.
+- Le <span class="term" data-term="vpn">VPN</span>, je le garde au début, puis je le retire application par application. Une vieille application qui ne marche qu'en interne, comme l'intranet RH, passe derrière un <span class="term" data-term="ztna">ZTNA</span> : un portier placé devant cette seule application, au lieu d'ouvrir tout le réseau.
+- J'active chaque nouvelle règle d'abord en <span class="term" data-term="report-only-mode">mode rapport seulement</span> : une semaine à voir qui aurait été bloqué, sans bloquer personne.
 
-**La phrase à éviter** : « On coupe le VPN lundi. » Il reste toujours une vieille application qui ne marche qu'en interne, et elle casse sans prévenir.
+| | VPN | Zero trust (accès conditionnel et ZTNA) |
+|---|---|---|
+| ce qui est vérifié | le mot de passe, une fois, à la connexion | la personne et son appareil, à chaque application |
+| ce que je vois une fois connecté | tout le réseau interne | seulement les applications auxquelles j'ai droit |
+| le mot de passe de grace est volé | l'attaquant atteint tous les serveurs internes | il est bloqué : son ordinateur n'est pas un appareil géré, et il n'a pas la passkey |
+
+**La phrase à éviter** : « Le zero trust, c'est un produit : on achète un ZTNA et on coupe le VPN lundi. » Ce n'est pas un produit, c'est une règle (chaque accès vérifie la personne et l'appareil), et la vieille application qui ne marche qu'en interne casse le lundi matin.
 
 **Ma réponse en 30 secondes** :
 
-> « Le zero trust, c'est l'idée de Google avec BeyondCorp : l'accès dépend de qui je suis et de l'état de mon appareil, pas du réseau où je me trouve. La confiance de l'appareil prouve qu'il est géré et conforme, et l'accès conditionnel combine la personne, l'appareil, l'application et le risque à chaque connexion. Le VPN met le portable entier dans le réseau ; le ZTNA publie chaque application séparément. Je retire donc le VPN application par application, après avoir inventorié les flux. Et toute nouvelle règle passe d'abord en mode rapport seulement, pour voir qui elle aurait bloqué. »
+> « Avec un VPN, une fois connecté, mon portable voit tout le réseau interne : si un attaquant vole un mot de passe, il entre partout. Le zero trust, c'est l'idée de Google avec BeyondCorp : être dans le réseau ne donne plus aucun droit. Chaque application vérifie à chaque connexion trois choses : qui je suis, avec une MFA forte, si mon appareil est géré et à jour, d'après le MDM, et si j'ai droit à cette application. Par exemple, ada ouvre la paie depuis un café avec son Mac de l'entreprise, ça passe ; depuis l'ordinateur familial, c'est refusé. Le VPN, je ne le coupe pas d'un coup : je le retire application par application, et une vieille application interne passe derrière un ZTNA, un portier placé devant elle seule. Chaque nouvelle règle tourne d'abord en mode rapport seulement, pour voir qui elle aurait bloqué. »
 
 **À relire** : [Confiance de l'appareil et accès conditionnel](../../knowledge/workplace.md#confiance-de-lappareil-et-acces-conditionnel), [Réseau du bureau](../../knowledge/workplace.md#reseau-du-bureau), [Zero trust](../../knowledge/securite.md#zero-trust-et-identite-entre-services)
 

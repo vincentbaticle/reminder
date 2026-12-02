@@ -176,7 +176,7 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 
 ### "How would you get 50 new hires ready on the same Monday?", "A new hire works remotely, how does she get her laptop?"
 
-**In plain words.** ada works from Bordeaux and starts on Monday. Nobody in IT touches her laptop: the manufacturer ships it to her home, and it configures itself on first boot. That is zero-touch enrolment.
+**In plain words.** ada works from Bordeaux and starts on Monday. Nobody in IT touches her Mac: it is shipped wrapped to her home. On first boot, it asks Apple "who do I belong to?". Apple Business Manager, the register where the company finds all its Macs by serial number, answers "acme.example, go to its MDM". The MDM then configures it on its own. That is zero-touch enrolment.
 
 - <span class="term" data-term="zero-touch-enrollment">Zero-touch enrollment</span>: the laptop is tied to the company by serial number at purchase (Apple Business Manager or Windows Autopilot), delivered still wrapped to the person, and enrolls itself in the MDM on first boot.
 - Accounts are created from the HRIS ten days before, disabled until the day before, with the team's groups.
@@ -187,7 +187,7 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 
 **My 30-second answer**:
 
-> "I use zero-touch enrolment: the laptop is tied to the company by its serial number at purchase, shipped sealed to the person, and enrols itself in the MDM on first boot. Accounts are created from the HRIS ten days ahead, disabled until the day before, with the team's groups. My promise: at 9 a.m., encrypted laptop, active account, a passkey to enrol in two minutes, the team's apps installed. I measure the share of joiners ready at 9 a.m., and I agree with HR on a minimum entry delay, because a joiner entered the day before breaks the promise."
+> "I use zero-touch enrolment. When the company buys a Mac from an authorized reseller, its serial number lands on its own in Apple Business Manager, Apple's register that says who owns each device and which MDM to send it to. The Mac is shipped sealed to the person; on first boot, it checks that register and enrols itself in the MDM, which configures it. On Windows, it is the same idea with Autopilot. Accounts are created from the HRIS ten days ahead, disabled until the day before, with the team's groups. My promise: at 9 a.m., encrypted laptop, active account, a passkey to enrol in two minutes, the team's apps installed. I measure the share of joiners ready at 9 a.m., and I agree with HR on a minimum entry delay, because a joiner entered the day before breaks the promise."
 
 **Read next**: [Zero-touch enrollment](../../knowledge/workplace.md#zero-touch-enrollment), [Joining and leaving as a product](../../knowledge/workplace.md#joining-and-leaving-as-a-product), [Onboarding (DevX)](../../knowledge/devx.md#onboarding), [Exercise 4: remote onboarding](exercices.md#exercise-4-designing-zero-touch-onboarding-for-a-remote-hire)
 
@@ -233,6 +233,7 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 - An Apple-specialist tool (Jamf, Kandji) goes further on Macs; I pick it when Macs are the majority.
 - I check declarative management for Macs, zero-touch enrollment and what is really managed on Linux (often inventory and a few settings).
 - One MDM per platform, and device compliance reported to the identity provider for conditional access.
+- Whatever MDM I choose, Apple Business Manager is still needed for Macs: it is not an MDM, it is Apple's register that sends each new Mac to the chosen MDM. JumpCloud, Jamf or Intune all plug into ABM the same way.
 
 **The answer to avoid**: "Jamf, it's the best." The interviewer hears a tool name, not an answer to the fleet described, which also has PCs and Linux.
 
@@ -298,19 +299,25 @@ The role mixes three jobs: identity and access, workstations, and support. The i
 
 ### "What is zero trust for employees? Should we keep the VPN?"
 
-**In plain words.** Before, being in the office or on the VPN was enough to reach everything. With zero trust, ada opening payroll from a café is checked at every login: who she is, and whether her laptop is managed and up to date.
+**In plain words.** A VPN is a badge that opens the whole building: once connected, the laptop sees every internal server. If an attacker steals grace's password, they get in everywhere. Zero trust replaces that single badge with a check at the door of each application: who are you, is your laptop the company's and up to date, are you allowed into this application?
 
-- BeyondCorp (Google, 2014): access depends on who I am and on my device's state, not on the network I am on.
-- <span class="term" data-term="device-trust">Device trust</span> proves the device is managed and compliant; <span class="term" data-term="conditional-access">conditional access</span> combines person, device, application and risk at every login.
-- The <span class="term" data-term="vpn">VPN</span> puts the laptop "inside" the network; <span class="term" data-term="ztna">ZTNA</span> publishes each application separately.
-- I remove the VPN application by application, after inventorying the flows, because there is always an old application that only works internally.
-- I turn on every new rule in <span class="term" data-term="report-only-mode">report-only mode</span> first.
+- Zero trust (BeyondCorp, Google, 2014): being "inside the network" no longer grants anything. Each application checks the person and their device at every login.
+- Three questions at every login: who is it (MFA, passkey); is the device managed, encrypted and up to date (<span class="term" data-term="device-trust">device trust</span>, reported by the MDM); is this person allowed into this application. <span class="term" data-term="conditional-access">Conditional access</span> is the rule that combines those three answers.
+- Example: ada opens payroll from a café on her company Mac: access granted. From the family computer: refused, the device is not managed. In the office without her passkey: refused too, the network no longer counts.
+- I keep the <span class="term" data-term="vpn">VPN</span> at first, then retire it application by application. An old application that only works internally, like the HR intranet, goes behind a <span class="term" data-term="ztna">ZTNA</span>: a gatekeeper in front of that one application, instead of opening the whole network.
+- I turn on every new rule in <span class="term" data-term="report-only-mode">report-only mode</span> first: a week of seeing who would have been blocked, without blocking anyone.
 
-**The answer to avoid**: "We switch off the VPN on Monday." There is always an old application that only works internally, and it breaks without warning.
+| | VPN | Zero trust (conditional access and ZTNA) |
+|---|---|---|
+| what is checked | the password, once, at connection | the person and their device, for each application |
+| what I see once connected | the whole internal network | only the applications I am allowed into |
+| grace's password is stolen | the attacker reaches every internal server | they are blocked: their computer is not a managed device, and they do not have the passkey |
+
+**The answer to avoid**: "Zero trust is a product: we buy a ZTNA and switch off the VPN on Monday." It is not a product, it is a rule (every access checks the person and the device), and the old application that only works internally breaks on Monday morning.
 
 **My 30-second answer**:
 
-> "Zero trust is Google's BeyondCorp idea: access depends on who I am and on the state of my device, not on the network I am on. Device trust proves the device is managed and compliant, and conditional access combines the person, the device, the application and the risk at every login. The VPN puts the whole laptop inside the network; ZTNA publishes each application separately. So I retire the VPN application by application, after inventorying the flows. And every new rule starts in report-only mode, to see whom it would have blocked."
+> "With a VPN, once connected, my laptop sees the whole internal network: if an attacker steals a password, they get in everywhere. Zero trust is Google's BeyondCorp idea: being inside the network no longer grants anything. Each application checks three things at every login: who I am, with strong MFA, whether my device is managed and up to date, according to the MDM, and whether I am allowed into this application. For example, ada opens payroll from a café on her company Mac, it works; from the family computer, it is refused. I do not switch off the VPN in one go: I retire it application by application, and an old internal application goes behind a ZTNA, a gatekeeper in front of that one application. Every new rule runs in report-only mode first, to see whom it would have blocked."
 
 **Read next**: [Device trust and conditional access](../../knowledge/workplace.md#device-trust-and-conditional-access), [Office network](../../knowledge/workplace.md#office-network), [Zero trust](../../knowledge/securite.md#zero-trust-and-service-to-service-identity)
 

@@ -511,7 +511,7 @@ For each role, the questions asked with an answer outline and links to the Knowl
 
     LLMs, context and prompts, RAG and how to evaluate it, agents, MCP, hooks and permissions, evals and pass^k, prompt injection, LLM gateway, cost, AI Act.
 
-    *:material-calendar-check: Updated on 2026-12-01*
+    *:material-calendar-check: Updated on 2026-12-02*
 
     [:octicons-arrow-right-24: Questions](entretiens/ai-engineer/questions.md) · [:octicons-arrow-right-24: Exercises](entretiens/ai-engineer/exercices.md)
 

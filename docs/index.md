@@ -511,7 +511,7 @@ Pour chaque métier, les questions posées avec une piste de réponse et des lie
 
     LLM, contexte et prompts, RAG et son évaluation, agents, MCP, hooks et permissions, evals et pass^k, injection de prompt, passerelle LLM, coût, AI Act.
 
-    *:material-calendar-check: Mis à jour le 01/12/2026*
+    *:material-calendar-check: Mis à jour le 02/12/2026*
 
     [:octicons-arrow-right-24: Questions](entretiens/ai-engineer/questions.md) · [:octicons-arrow-right-24: Exercices](entretiens/ai-engineer/exercices.md)
 

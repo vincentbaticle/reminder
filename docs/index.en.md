@@ -451,7 +451,7 @@ For each role, the questions asked with an answer outline and links to the Knowl
 
     Risk-based strategy, test design, exploratory testing, automation, API, contract and performance, CI, accessibility, go/no-go.
 
-    *:material-calendar-check: Updated on 2026-12-01*
+    *:material-calendar-check: Updated on 2026-12-02*
 
     [:octicons-arrow-right-24: Questions](entretiens/qa-engineer/questions.md) · [:octicons-arrow-right-24: Exercises](entretiens/qa-engineer/exercices.md)
 

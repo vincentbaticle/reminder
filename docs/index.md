@@ -451,7 +451,7 @@ Pour chaque métier, les questions posées avec une piste de réponse et des lie
 
     Stratégie par les risques, conception de tests, exploratoire, automatisation, API, contrat et performance, CI, accessibilité, go/no-go.
 
-    *:material-calendar-check: Mis à jour le 01/12/2026*
+    *:material-calendar-check: Mis à jour le 02/12/2026*
 
     [:octicons-arrow-right-24: Questions](entretiens/qa-engineer/questions.md) · [:octicons-arrow-right-24: Exercices](entretiens/qa-engineer/exercices.md)
 

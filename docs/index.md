@@ -481,7 +481,7 @@ Pour chaque métier, les questions posées avec une piste de réponse et des lie
 
     Identité et SSO, SCIM, arrivées et départs, MDM et zero-touch, sécurité des postes, workplace as code, Google Workspace et durcissement du tenant, SaaS et Slack, ITSM et support N3, compte compromis.
 
-    *:material-calendar-check: Mis à jour le 01/12/2026*
+    *:material-calendar-check: Mis à jour le 02/12/2026*
 
     [:octicons-arrow-right-24: Questions](entretiens/workplace-engineer/questions.md) · [:octicons-arrow-right-24: Exercices](entretiens/workplace-engineer/exercices.md)
 

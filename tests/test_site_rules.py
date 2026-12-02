@@ -117,3 +117,23 @@ def test_every_code_block_declares_its_kind(docs):
             elif ticks == fence and not info.strip():
                 fence = None
     assert not untyped
+
+
+ORAL_ANSWER_ROLES = ["workplace-engineer"]
+ORAL_ANSWER_MARKERS = {
+    "fr": ("**En clair.**", "**La phrase à éviter** :", "**Ma réponse en 30 secondes** :", "> « "),
+    "en": ("**In plain words.**", "**The answer to avoid**:", "**My 30-second answer**:", '> "'),
+}
+
+
+@pytest.mark.parametrize("lang", ["fr", "en"])
+@pytest.mark.parametrize("role", ORAL_ANSWER_ROLES)
+def test_every_interview_question_has_plain_words_trap_and_oral_answer(docs, role, lang):
+    suffix = ".en.md" if lang == "en" else ".md"
+    text = (docs / "entretiens" / role / f"questions{suffix}").read_text(encoding="utf-8")
+    sections = re.split(r"^### ", text, flags=re.M)[1:]
+    missing = [
+        section.splitlines()[0] for section in sections
+        if not all(marker in section.split("\n## ")[0] for marker in ORAL_ANSWER_MARKERS[lang])
+    ]
+    assert sections and not missing

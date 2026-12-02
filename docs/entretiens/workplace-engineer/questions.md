@@ -15,14 +15,24 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 
 ### « Qu'est-ce qu'un workplace engineer, et en quoi diffère-t-il du support ou de l'exploitation IT ? »
 
+**En clair.** ada arrive lundi. Sans workplace engineer, quelqu'un crée à la main son compte, ses accès et prépare son portable. Avec, une règle le fait toute seule à partir de sa fiche RH. Le métier, c'est construire ce qui remplace les gestes répétés.
+
 - Je définis le <span class="term" data-term="workplace-engineering">workplace engineering</span> par son périmètre : tout ce qu'un salarié utilise pour travailler, hors du produit vendu (identité, ordinateur, outils en ligne, réseau du bureau, support).
 - Le support traite les demandes une par une, l'exploitation fait tourner l'existant, la sécurité fixe les règles ; moi, je construis et j'automatise le système qui rend ces gestes inutiles ou sûrs.
 - Ma posture : chaque demande qui revient est le signe qu'il manque une automatisation ou une page en libre-service.
 - Exemple : au lieu de créer à la main les comptes de chaque arrivant de `team-core`, j'écris la règle qui le fait depuis le SIRH, et le test qui le vérifie.
 
+**La phrase à éviter** : « Je fais du support, mais avec des scripts. » Le recruteur entend un technicien qui va plus vite, pas quelqu'un qui supprime le besoin du ticket.
+
+**Ma réponse en 30 secondes** :
+
+> « Le workplace engineering, c'est tout ce qu'un salarié utilise pour travailler, hors du produit vendu : son identité, son ordinateur, ses outils en ligne, le réseau du bureau et le support. Le support traite les demandes une par une, l'exploitation fait tourner l'existant. Moi, je construis le système qui rend ces demandes inutiles. Par exemple, au lieu de créer à la main les comptes de chaque arrivant, j'écris la règle qui les crée depuis le SIRH, avec un test qui le vérifie. Chaque ticket qui revient me dit qu'il manque une automatisation ou une page en libre-service. »
+
 **À relire** : [Le métier : workplace engineering](../../knowledge/workplace.md#le-metier-workplace-engineering), [Vocabulaire](../../knowledge/workplace.md#vocabulaire)
 
 ### « Comment traites-tu l'IT interne comme un produit ? », « Comment sais-tu si les salariés sont contents de l'IT ? »
+
+**En clair.** Les salariés sont mes clients. Si ada attend trois jours un accès à l'outil de paie, c'est du temps perdu pour l'entreprise, même si aucun serveur n'est en panne. Je mesure ce temps perdu comme une équipe produit mesure ses utilisateurs.
 
 - Mes utilisateurs sont les salariés, et leur temps perdu est mon premier indicateur.
 - Je pars de leurs tâches fréquentes (arriver, obtenir un accès, remplacer un portable) plutôt que des outils que j'administre.
@@ -30,15 +40,29 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - Je mesure par catégorie de tickets, par une question courte après chaque ticket fermé et par une enquête semestrielle, et je publie trois actions après chaque enquête.
 - Une équipe qui contourne l'IT (un outil acheté par carte) me donne un signal produit, pas un manque de discipline.
 
+**La phrase à éviter** : « Les salariés sont contents, on a peu de plaintes. » Peu de plaintes peut vouloir dire que les gens contournent l'IT, pas qu'ils sont satisfaits.
+
+**Ma réponse en 30 secondes** :
+
+> « Je traite l'IT comme un produit dont les utilisateurs sont les salariés. Je pars de leurs tâches fréquentes, arriver, obtenir un accès, remplacer un portable, et pas des outils que j'administre. Je publie une promesse mesurable, par exemple 95 % des arrivants prêts à 9 h le premier jour. Pour la satisfaction, je pose une question courte après chaque ticket et je fais une enquête deux fois par an, puis je publie trois actions. Et si une équipe achète un outil par carte bancaire sans passer par moi, je le prends comme un signal produit, pas comme une faute. »
+
 **À relire** : [Le métier : workplace engineering](../../knowledge/workplace.md#le-metier-workplace-engineering), [Arrivée et départ comme un produit](../../knowledge/workplace.md#arrivee-et-depart-comme-un-produit), [Jobs to be done](../../knowledge/culture-entreprise.md#jobs-to-be-done)
 
 ### « Que ferais-tu pendant tes trois premiers mois ? »
+
+**En clair.** Le piège est d'arriver avec une liste d'outils à changer. Je commence par regarder comment se passent vraiment dix arrivées et dix départs, puis je montre un premier gain, puis je propose un plan.
 
 - Mois 1, comprendre : je suis dix arrivées et dix départs réels, je lis un mois de tickets par catégorie, je liste les outils d'administration et qui y a accès.
 - Je relève une mesure de départ : délai de coupure au départ, part des postes chiffrés et à jour, part des SaaS sous SSO.
 - Mois 2, prouver : un gain rapide et peu risqué, comme un formulaire qui automatise la demande d'accès la plus fréquente.
 - Mois 3, orienter : une feuille de route de trois à cinq chantiers chiffrés, validée avec la sécurité et la RH, avec ce que je ne ferai pas.
-- Je vérifie aussi tout de suite deux risques graves : les comptes de secours existent-ils, et les administrateurs ont-ils une MFA forte ?
+- Je vérifie aussi tout de suite deux risques graves : les comptes de secours (des comptes administrateur de dernier recours, voir [plus bas](#quest-ce-quun-compte-de-secours-et-comment-le-proteges-tu)) existent-ils, et les administrateurs ont-ils une MFA forte ?
+
+**La phrase à éviter** : « Je migre tout vers mon outil préféré dès le premier mois. » Je change des choses avant de comprendre ce qui casse vraiment, et je perds la confiance des équipes.
+
+**Ma réponse en 30 secondes** :
+
+> « Le premier mois, je comprends : je suis dix arrivées et dix départs réels, je lis un mois de tickets par catégorie, et je mesure un point de départ, comme le délai de coupure des accès au départ. Tout de suite, je vérifie deux risques graves : les comptes de secours existent-ils, et les administrateurs ont-ils une MFA forte ? Le deuxième mois, je prouve avec un gain rapide et peu risqué, par exemple un formulaire qui automatise la demande d'accès la plus fréquente. Le troisième mois, je propose trois à cinq chantiers chiffrés, validés avec la sécurité et la RH, en disant aussi ce que je ne ferai pas. »
 
 **À relire** : [Les 90 premiers jours dans un nouveau rôle](../../knowledge/culture-entreprise.md#les-90-premiers-jours-dans-un-nouveau-role), [Mesurer le succès (workplace)](../../knowledge/workplace.md#mesurer-le-succes), [Comptes de secours](../../knowledge/workplace.md#comptes-de-secours-break-glass)
 
@@ -46,57 +70,105 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 
 ### « Quelle différence entre SSO et SCIM ? Entre SAML et OIDC ? »
 
+**En clair.** ada arrive et ouvre l'outil de gestion de projet. Le SSO vérifie que c'est bien elle. Mais si personne n'a créé son compte dans cet outil, elle tombe sur « compte inexistant » : créer et fermer ce compte, c'est le rôle de SCIM.
+
 - Le <span class="term" data-term="sso">SSO</span> dit **qui** se connecte : l'application délègue la connexion au fournisseur d'identité.
 - <span class="term" data-term="scim">SCIM</span> (RFC 7643 et 7644, publiées en 2015) **crée et ferme** les comptes dans l'application, par une API REST standard ; sans lui, ada tombe sur « compte inexistant » et grace garde son compte après son départ.
-- <span class="term" data-term="saml">SAML 2.0</span> (OASIS, 2005) transporte une assertion XML signée par le navigateur ; OpenID Connect (2014) un jeton JWT au-dessus d'OAuth 2.0.
+- <span class="term" data-term="saml">SAML 2.0</span> (OASIS, 2005) fait passer par le navigateur une assertion XML signée par le fournisseur d'identité ; OpenID Connect (2014) un jeton JWT au-dessus d'OAuth 2.0.
 - En pratique : SAML pour beaucoup de SaaS établis, OIDC pour les applications récentes et mobiles ; je vérifie surtout si l'éditeur réserve le SSO à son offre la plus chère.
+
+**La phrase à éviter** : « Avec le SSO, le départ est géré. » Le SSO bloque la connexion, mais le compte reste ouvert dans l'application, avec sa licence payée et parfois un jeton d'API encore valide.
+
+**Ma réponse en 30 secondes** :
+
+> « Le SSO répond à la question « qui se connecte » : l'application délègue la connexion au fournisseur d'identité. SCIM répond à « qui a un compte » : il crée, modifie et ferme les comptes dans l'application par une API standard. Sans SCIM, ada arrive et n'a pas de compte, et grace part et garde le sien. SAML et OIDC sont deux façons de faire du SSO : SAML passe par le navigateur une assertion XML signée par le fournisseur d'identité, OIDC un jeton JWT. En pratique, beaucoup de SaaS établis parlent SAML, les applications récentes OIDC, et je vérifie surtout si l'éditeur réserve le SSO à son offre la plus chère. »
 
 **À relire** : [Fournisseur d'identité et SSO](../../knowledge/workplace.md#fournisseur-didentite-et-sso), [Provisioning automatique : SCIM](../../knowledge/workplace.md#provisioning-automatique-scim), [OpenID Connect](../../knowledge/securite.md#openid-connect-oidc-savoir-qui-est-connecte)
 
 ### « Une personne quitte l'entreprise ce soir à 18 h. Décris tout ce qui se passe. »
 
+**En clair.** grace part ce soir. Bloquer son mot de passe ne suffit pas : si elle est déjà connectée sur son téléphone, elle le reste tant que sa session n'est pas coupée. Un départ, c'est une chaîne d'étapes déclenchée par le SIRH, et une vérification le lendemain.
+
 - Le <span class="term" data-term="hris">SIRH</span> est la source de vérité : le départ y est saisi avec son heure, et c'est lui qui déclenche.
-- À 18 h, le fournisseur d'identité suspend le compte et révoque les sessions et les jetons ; SCIM désactive les comptes des applications et libère les licences ; le MDM verrouille le portable s'il n'est pas rendu.
+- À 18 h, le fournisseur d'identité suspend le compte et révoque les sessions et les jetons (sans cette révocation, une personne déjà connectée le reste) ; SCIM désactive les comptes des applications et libère les licences ; le MDM verrouille le portable s'il n'est pas rendu.
 - Les applications sans SSO ouvrent chacune une tâche nominative ; les fichiers et la boîte mail passent au manager selon la politique.
 - Tout est journalisé, et une vérification à J+1 confirme qu'il ne reste aucun accès.
-- Je cite le départ conflictuel : coupure à l'heure près, coordonnée avec la RH et le manager.
+- Pour un départ conflictuel (licenciement, soupçon de fraude), la coupure se déclenche à la main pendant l'entretien de départ, coordonnée avec la RH et le manager, sans attendre 18 h.
+
+**La phrase à éviter** : « Je désactive son compte dans le fournisseur d'identité, c'est tout. » C'est le critère éliminatoire classique : sessions ouvertes, jetons d'API et applications sans SSO restent utilisables.
+
+**Ma réponse en 30 secondes** :
+
+> « Tout part du SIRH : la RH y saisit le départ avec son heure, et c'est lui qui déclenche. À 18 h, le fournisseur d'identité suspend le compte de grace et coupe ses sessions et ses jetons, parce qu'une personne déjà connectée le reste sinon. SCIM ferme ses comptes dans les applications et libère les licences, le MDM verrouille son portable s'il n'est pas rendu. Les quelques applications sans SSO ouvrent chacune une tâche nominative, et ses fichiers passent à son manager selon la politique. Tout est journalisé, et le lendemain une vérification confirme qu'il ne lui reste aucun accès. »
 
 **À relire** : [Joiner, mover, leaver](../../knowledge/workplace.md#joiner-mover-leaver-le-cycle-de-vie-pilote-par-le-sirh), [Scripts sur les API d'administration](../../knowledge/workplace.md#scripts-sur-les-api-dadministration), [Départ : conserver et transférer les données](../../knowledge/workplace.md#depart-conserver-et-transferer-les-donnees), [Exercice 1 : arrivées et départs](exercices.md#exercice-1-automatiser-arrivees-et-departs-depuis-le-sirh)
 
 ### « Comment gères-tu un changement d'équipe ? », « Comment évites-tu qu'une personne accumule les droits ? »
+
+**En clair.** ada passe de la finance à l'équipe data. On lui ajoute les accès data, mais personne ne pense à retirer ceux de la finance. Après trois changements, elle peut lire la paie, les contrats et les données clients : c'est le cas le plus souvent raté.
 
 - Le mover du cycle <span class="term" data-term="joiner-mover-leaver">joiner, mover, leaver</span> est le cas le plus souvent raté : on ajoute les nouveaux accès et on oublie de retirer les anciens.
 - Je ne donne jamais un accès à une personne : je le donne à un groupe calculé depuis un attribut du SIRH (équipe, métier, pays), donc changer d'équipe retire l'ancien groupe le jour même.
 - Pour les accès sur demande, une <span class="term" data-term="access-review">revue d'accès</span> trimestrielle par le propriétaire de l'accès, avec la dernière connexion affichée.
 - Exemple : après trois changements d'équipe, ada cumulait les droits de trois équipes ; avec des groupes calculés, elle n'a plus que ceux de `team-data`.
 
+**La phrase à éviter** : « Je donne les accès à la demande, au cas par cas. » Chaque accès donné à la main reste après le changement d'équipe, et personne ne sait plus pourquoi il existe.
+
+**Ma réponse en 30 secondes** :
+
+> « Le changement d'équipe est le cas le plus souvent raté : on ajoute les nouveaux accès et on oublie de retirer les anciens. Donc je ne donne jamais un accès à une personne. Je le donne à un groupe calculé depuis le SIRH, par exemple « équipe égale data ». Quand la RH change l'équipe d'ada, elle sort du groupe finance et entre dans le groupe data le jour même, sans ticket. Pour les accès donnés sur demande, le propriétaire de l'accès fait une revue chaque trimestre, avec la date de dernière connexion sous les yeux. »
+
 **À relire** : [Groupes, rôles et revues d'accès](../../knowledge/workplace.md#groupes-roles-et-revues-dacces), [Modéliser les droits : RBAC](../../knowledge/securite.md#modeliser-les-droits-rbac-abac-rebac)
 
 ### « Quelle MFA choisirais-tu, et pour qui en premier ? », « Faut-il changer les mots de passe tous les 90 jours ? »
+
+**En clair.** Un code SMS se recopie : un faux site demande le code à ada, elle le tape, l'attaquant l'utilise dans la minute. Une passkey ou une clé FIDO2 ne marche que sur le vrai site, donc le faux site n'obtient rien.
 
 - Une <span class="term" data-term="phishing-resistant-mfa">MFA résistante au phishing</span> (clé FIDO2 ou <span class="term" data-term="passkey">passkey</span>) lie la preuve au vrai nom de domaine, donc un faux site n'obtient rien ; SMS et codes se recopient.
 - Les administrateurs du fournisseur d'identité, du MDM et de la messagerie d'abord, puis tout le monde, groupe par groupe.
 - Deux méthodes inscrites par personne, et une récupération vérifiée en visio avec pièce d'identité, jamais par un simple appel au support.
 - Non aux changements tous les 90 jours : le NIST SP 800-63B (2017, confirmé en 2025) demande de changer seulement en cas de compromission.
 
+**La phrase à éviter** : « On a la MFA par SMS, on est protégés. » Le SMS et les codes à six chiffres tombent face à un simple faux site de connexion.
+
+**Ma réponse en 30 secondes** :
+
+> « Je choisis une MFA résistante au phishing : une passkey ou une clé FIDO2. Elle est liée au vrai nom de domaine, donc un faux site ne peut rien en faire, alors qu'un code SMS se recopie. Je commence par les administrateurs du fournisseur d'identité, du MDM et de la messagerie, puis tout le monde, groupe par groupe. Chaque personne inscrit deux méthodes, et la récupération se fait en visio avec une pièce d'identité, jamais sur un simple appel. Et non, je ne fais pas changer les mots de passe tous les 90 jours : le NIST demande de les changer seulement en cas de compromission. »
+
 **À relire** : [MFA résistante au phishing](../../knowledge/workplace.md#mfa-resistante-au-phishing), [Idée reçue : changer son mot de passe tous les 90 jours](../../knowledge/workplace.md#idee-recue-changer-son-mot-de-passe-tous-les-90-jours), [Ingénierie sociale](../../knowledge/cybersecurite.md#ingenierie-sociale)
 
 ### « Qu'est-ce qu'un compte de secours, et comment le protèges-tu ? »
+
+**En clair.** Un lundi, une règle d'accès mal écrite bloque tous les administrateurs, moi compris. Sans compte de secours, plus personne ne peut corriger la règle. Ce compte est la clé de secours rangée dans un coffre.
 
 - Un <span class="term" data-term="break-glass-account">compte de secours</span> est un compte administrateur exclu des règles d'accès conditionnel, gardé sous clé, pour réparer quand une règle fausse ou une panne de MFA bloque tout le monde.
 - Deux comptes, non rattachés à une personne, protégés par des clés FIDO2 rangées dans un coffre.
 - Toute connexion déclenche une alerte immédiate à la sécurité.
 - Je le teste chaque trimestre : un compte jamais testé ne marche pas le jour où il sert, un compte sans alerte est une porte dérobée.
 
+**La phrase à éviter** : « On a un compte admin partagé dont tout le monde connaît le mot de passe. » C'est une porte dérobée : personne ne sait qui l'utilise, et rien n'alerte quand il sert.
+
+**Ma réponse en 30 secondes** :
+
+> « Un compte de secours est un compte administrateur qui échappe aux règles d'accès conditionnel. Il sert quand une règle fausse ou une panne de MFA bloque tout le monde, moi compris. J'en garde deux, rattachés à aucune personne, protégés par des clés FIDO2 rangées dans un coffre. Toute connexion déclenche une alerte immédiate à la sécurité. Et je le teste chaque trimestre : un compte jamais testé ne marche pas le jour où on en a besoin. »
+
 **À relire** : [Comptes de secours (break-glass)](../../knowledge/workplace.md#comptes-de-secours-break-glass)
 
 ### « Une application refuse la connexion SSO depuis ce matin, les autres marchent. Comment cherches-tu ? »
 
-- Une seule application touchée : c'est un écart de configuration, pas une panne du fournisseur d'identité.
+**En clair.** Toutes les applications marchent sauf une. Le fournisseur d'identité fonctionne donc. Le problème est très probablement entre lui et cette application, dans un réglage qui ne correspond plus des deux côtés.
+
+- Une seule application touchée : c'est très probablement un écart de configuration de cette application, pas une panne du fournisseur d'identité ; je jette quand même un œil à la page de statut de l'éditeur.
 - Je lis l'<span class="term" data-term="saml-assertion">assertion SAML</span> dans le journal du fournisseur d'identité ou avec une extension de navigateur, et je compare champ par champ.
 - Les causes fréquentes : <span class="term" data-term="clock-skew">décalage d'horloge</span>, audience ou adresse de retour qui ne correspond pas, certificat de signature renouvelé d'un seul côté, identifiant au mauvais format.
 - Je ne « répare » pas en désactivant la vérification de signature ni en montant la tolérance d'horloge à une heure.
 - Pour l'avenir, une liste des applications SAML avec l'échéance de leur certificat et une alerte 30 jours avant.
+
+**La phrase à éviter** : « Je désactive la vérification de signature pour débloquer tout le monde. » La connexion remarche, mais n'importe qui peut fabriquer une fausse assertion et se connecter.
+
+**Ma réponse en 30 secondes** :
+
+> « Une seule application touchée, donc c'est très probablement un réglage de cette application, pas une panne du fournisseur d'identité ; je jette quand même un œil à la page de statut de l'éditeur. Je lis l'assertion SAML dans le journal du fournisseur d'identité ou avec une extension de navigateur, et je la compare au réglage de l'application, champ par champ. Les causes fréquentes : un certificat de signature renouvelé d'un seul côté, une horloge décalée, une adresse de retour ou un identifiant au mauvais format. Je ne répare pas en désactivant la vérification de signature. Pour l'avenir, je tiens la liste des applications SAML avec l'échéance de leur certificat, et une alerte 30 jours avant. »
 
 **À relire** : [Déboguer une connexion SAML](../../knowledge/workplace.md#deboguer-une-connexion-saml), [Exercice 2 : connexion SAML](exercices.md#exercice-2-deboguer-une-connexion-saml-qui-echoue)
 
@@ -104,37 +176,69 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 
 ### « Comment fais-tu pour que 50 nouveaux arrivants soient prêts le même lundi ? », « Une recrue travaille à distance, comment reçoit-elle son portable ? »
 
+**En clair.** ada travaille depuis Bordeaux et commence lundi. Personne de l'IT ne touche son portable : le fabricant le livre chez elle, il se configure tout seul au premier démarrage. C'est l'enrôlement zero-touch.
+
 - L'<span class="term" data-term="zero-touch-enrollment">enrôlement zero-touch</span> : le portable est rattaché à l'entreprise par numéro de série dès l'achat (Apple Business Manager ou Windows Autopilot), livré emballé chez la personne, et s'inscrit seul au MDM au premier démarrage.
 - Les comptes sont créés depuis le SIRH dix jours avant, désactivés jusqu'à la veille, avec les groupes de l'équipe.
 - La promesse : à 9 h, poste chiffré, compte actif, passkey à inscrire en deux minutes, applications de l'équipe installées.
 - Je mesure la part des arrivants prêts à 9 h, et je conviens avec la RH d'un délai de saisie minimum.
 
+**La phrase à éviter** : « L'IT prépare chaque portable à la main la semaine d'avant. » À 50 arrivants, ça ne tient pas, et chaque poste préparé à la main est un peu différent.
+
+**Ma réponse en 30 secondes** :
+
+> « J'utilise l'enrôlement zero-touch : le portable est rattaché à l'entreprise par son numéro de série dès l'achat, livré emballé chez la personne, et il s'inscrit tout seul au MDM au premier démarrage. Les comptes sont créés depuis le SIRH dix jours avant, désactivés jusqu'à la veille, avec les groupes de l'équipe. Ma promesse : à 9 h, poste chiffré, compte actif, passkey à inscrire en deux minutes, applications de l'équipe installées. Je mesure la part des arrivants prêts à 9 h, et je conviens avec la RH d'un délai de saisie minimum, parce qu'une arrivée saisie la veille casse la promesse. »
+
 **À relire** : [Enrôlement zero-touch](../../knowledge/workplace.md#enrolement-zero-touch), [Arrivée et départ comme un produit](../../knowledge/workplace.md#arrivee-et-depart-comme-un-produit), [Onboarding (DevX)](../../knowledge/devx.md#onboarding), [Exercice 4 : arrivée à distance](exercices.md#exercice-4-concevoir-larrivee-zero-touch-dune-recrue-a-distance)
 
 ### « Qu'est-ce qu'un MDM, et qu'est-ce que la gestion déclarative change ? »
+
+**En clair.** Un MDM, c'est la télécommande de l'IT sur les portables de l'entreprise : il installe des réglages et des applications, et peut verrouiller ou effacer un portable perdu. La gestion déclarative change la façon de donner les ordres : je décris l'état voulu, le portable s'en occupe.
 
 - Un <span class="term" data-term="mdm">MDM</span> garde un lien avec chaque appareil inscrit : il pousse des profils de configuration, des applications et des commandes (verrouiller, effacer), et reçoit un inventaire.
 - Avec la <span class="term" data-term="declarative-device-management">gestion déclarative</span> d'Apple (2021, étendue au Mac en 2022), le serveur envoie un état voulu, l'appareil l'applique et le maintient seul, puis signale ses changements.
 - C'est la même idée que GitOps : je décris le résultat, pas les étapes.
 - Je vérifie ce que mon outil supporte avant de planifier une migration, et je surveille l'échéance annuelle du certificat de notification Apple.
 
+**La phrase à éviter** : « Un MDM, c'est un antivirus. » Le MDM configure et inventorie les appareils ; détecter les attaques, c'est le rôle de l'EDR.
+
+**Ma réponse en 30 secondes** :
+
+> « Un MDM garde un lien avec chaque appareil inscrit. Il pousse des profils de configuration, des applications et des commandes, comme verrouiller ou effacer, et il reçoit un inventaire en retour. Avec la gestion déclarative d'Apple, le serveur n'envoie plus une suite d'ordres : il envoie un état voulu, par exemple « tel logiciel installé et à jour », et l'appareil l'applique, le maintient seul et signale ses changements. C'est la même idée que GitOps : je décris le résultat, pas les étapes. Avant de migrer, je vérifie ce que mon outil supporte vraiment. »
+
 **À relire** : [MDM et profils de configuration](../../knowledge/workplace.md#mdm-et-profils-de-configuration), [Gestion déclarative des appareils Apple](../../knowledge/workplace.md#gestion-declarative-des-appareils-apple)
 
 ### « Les développeurs veulent Linux, et les commerciaux leur téléphone personnel. Que réponds-tu ? »
+
+**En clair.** Je ne réponds ni oui ni non. Je demande : est-ce que je peux prouver que cet appareil est chiffré, à jour et verrouillé ? Si oui, il a accès ; sinon, il n'accède pas aux applications sensibles.
 
 - Linux : oui si je sais prouver les mêmes contrôles (chiffrement, mises à jour, écran verrouillé) avec un outil de configuration et un agent d'inventaire comme osquery ; sinon un Mac ou un environnement de développement distant.
 - Téléphone personnel (<span class="term" data-term="byod">BYOD</span>) : pas de prise de contrôle complète, mais une inscription utilisateur qui sépare les données de l'entreprise et n'efface qu'elles.
 - L'accès conditionnel refuse les applications sensibles aux appareils non conformes.
 - J'écris ce que l'entreprise voit sur un appareil personnel, pour la confiance et le RGPD.
 
+**La phrase à éviter** : « Non, la politique l'interdit. » Les développeurs installent Linux quand même, et l'IT ne voit plus rien.
+
+**Ma réponse en 30 secondes** :
+
+> « Pour Linux, je dis oui si je sais prouver les mêmes contrôles qu'ailleurs, chiffrement, mises à jour, écran verrouillé, avec un outil de configuration et un agent comme osquery. Sinon, je propose un Mac ou un environnement de développement distant. Pour le téléphone personnel des commerciaux, je ne prends pas le contrôle complet de l'appareil : une inscription utilisateur sépare les données de l'entreprise et n'efface qu'elles. L'accès conditionnel refuse les applications sensibles à un appareil qui ne prouve pas sa conformité. Et j'écris noir sur blanc ce que l'entreprise voit sur un appareil personnel, pour la confiance et pour le RGPD. »
+
 **À relire** : [Linux et appareils personnels (BYOD)](../../knowledge/workplace.md#linux-et-appareils-personnels-byod), [Confiance de l'appareil et accès conditionnel](../../knowledge/workplace.md#confiance-de-lappareil-et-acces-conditionnel)
 
 ### « Quel MDM choisirais-tu pour un parc mixte macOS, Windows et Linux ? »
+
+**En clair.** Il n'y a pas de meilleur MDM dans l'absolu. Je pars de ce que l'entreprise utilise déjà, Microsoft 365 ou Google Workspace, et de la part de Mac, de PC et de Linux dans le parc.
 
 - Je pars de la suite en place : avec Microsoft 365 et Entra ID, Intune s'impose pour Windows ; sur Google Workspace sans Microsoft, un outil tout-en-un comme JumpCloud réunit annuaire, SSO et MDM pour les trois systèmes.
 - Un outil spécialisé Apple (Jamf, Kandji) va plus loin sur les Mac ; je le choisis quand ils sont majoritaires.
 - Je vérifie la gestion déclarative des Mac, l'enrôlement zero-touch et ce qui est vraiment géré sur Linux (souvent l'inventaire et quelques réglages).
 - Un seul MDM par plateforme, et la conformité de l'appareil remontée au fournisseur d'identité pour l'accès conditionnel.
+
+**La phrase à éviter** : « Jamf, c'est le meilleur. » Le recruteur entend un nom d'outil, pas une réponse au parc décrit, qui compte aussi des PC et du Linux.
+
+**Ma réponse en 30 secondes** :
+
+> « Je pars de la suite déjà en place. Avec Microsoft 365 et Entra ID, Intune s'impose pour Windows. Sur Google Workspace sans Microsoft, un outil tout-en-un comme JumpCloud réunit annuaire, SSO et MDM pour les trois systèmes. Si les Mac sont majoritaires, un outil spécialisé Apple comme Jamf ou Kandji va plus loin sur eux. Je vérifie trois points : la gestion déclarative des Mac, l'enrôlement zero-touch, et ce qui est vraiment géré sur Linux, souvent seulement l'inventaire. Et la conformité de l'appareil doit remonter au fournisseur d'identité pour l'accès conditionnel. »
 
 **À relire** : [MDM et profils de configuration](../../knowledge/workplace.md#mdm-et-profils-de-configuration), [Choisir ses outils](../../knowledge/workplace.md#choisir-ses-outils)
 
@@ -142,23 +246,41 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 
 ### « Comment sais-tu que tous les disques sont chiffrés ? »
 
+**En clair.** Un portable volé dans un train : s'il est chiffré, c'est une perte de matériel ; s'il ne l'est pas, c'est une fuite de données. La question cache un piège : le rapport du MDM ne voit que les postes inscrits au MDM.
+
 - Le MDM impose le <span class="term" data-term="disk-encryption">chiffrement du disque</span> (FileVault, BitLocker) et séquestre la clé de récupération, lisible par peu de personnes et journalisée.
 - Je vérifie de deux façons : le rapport du MDM, et une requête <span class="term" data-term="osquery">osquery</span> sur tout le parc, qui attrape aussi les postes sortis du MDM.
 - Je compare l'inventaire du MDM à celui des achats : un portable absent des deux est le plus dangereux.
 - L'accès conditionnel refuse l'application de paie à un poste non chiffré, et la preuve est exportée chaque mois pour l'audit.
 
+**La phrase à éviter** : « Le MDM me dit 100 %. » Il dit 100 % des postes qu'il connaît. Un portable sorti du MDM ou jamais inscrit n'apparaît pas.
+
+**Ma réponse en 30 secondes** :
+
+> « Le MDM impose le chiffrement, FileVault sur Mac et BitLocker sur Windows, et il garde la clé de récupération dans un coffre journalisé. Mais je ne me fie pas qu'à son rapport : il ne voit que les postes qu'il gère. Je lance aussi une requête osquery sur tout le parc, et je compare l'inventaire du MDM à celui des achats. Le portable le plus dangereux est celui qui n'apparaît dans aucun des deux. Enfin, l'accès conditionnel refuse l'application de paie à un poste non chiffré, et j'exporte la preuve chaque mois pour l'audit. »
+
 **À relire** : [Chiffrement du disque](../../knowledge/workplace.md#chiffrement-du-disque), [EDR et osquery](../../knowledge/workplace.md#edr-et-osquery), [Exercice 3 : osquery](exercices.md#exercice-3-trouver-les-postes-non-conformes-avec-osquery)
 
 ### « Comment organises-tu les correctifs ? Une faille activement exploitée est publiée ce matin, que fais-tu ? »
+
+**En clair.** Une faille est déjà utilisée par des attaquants. La vraie question n'est pas « faut-il mettre à jour » mais « combien de postes sont exposés, et en combien de temps je les corrige ».
 
 - La <span class="term" data-term="patch-management">gestion des correctifs</span> fixe des délais selon le risque (NIST SP 800-40, révision 4, 2022) : par exemple 48 h pour une faille du catalogue <span class="term" data-term="kev">KEV</span> de la CISA, 14 jours pour une mise à jour ordinaire, 60 à 90 jours pour une version majeure [délais d'exemple].
 - Pour la faille du jour : je mesure l'exposition avec osquery (combien de postes ont la version vulnérable), je pousse le correctif en accéléré, avec un redémarrage imposé après préavis.
 - Pour le reste : anneaux, puis échéance avec un nombre limité de reports.
 - Je mesure la part des postes à jour à J+14, et je publie la liste des retardataires à leurs managers.
 
+**La phrase à éviter** : « J'attends le cycle de mise à jour du mois prochain. » Une faille activement exploitée n'attend pas : les délais dépendent du risque, pas du calendrier.
+
+**Ma réponse en 30 secondes** :
+
+> « Je fixe des délais selon le risque, par exemple 48 heures pour une faille déjà exploitée, inscrite au catalogue KEV de la CISA, et 14 jours pour une mise à jour ordinaire ; ces chiffres sont des exemples à fixer avec la sécurité. Pour la faille de ce matin, je mesure d'abord l'exposition : une requête osquery me dit combien de postes ont la version vulnérable. Puis je pousse le correctif en accéléré, avec un redémarrage imposé après un préavis. Pour les mises à jour ordinaires, je passe par anneaux, puis une échéance avec un nombre limité de reports. Je mesure la part des postes à jour à J+14 et je donne la liste des retardataires à leurs managers. »
+
 **À relire** : [Correctifs : cadence et délais](../../knowledge/workplace.md#correctifs-cadence-et-delais), [Déploiement par anneaux](../../knowledge/workplace.md#deploiement-par-anneaux), [Exercice 5 : version majeure de macOS](exercices.md#exercice-5-planifier-une-montee-de-version-majeure-de-macos)
 
 ### « Les développeurs veulent être administrateurs de leur poste, que réponds-tu ? »
+
+**En clair.** Un commercial installe un outil par trimestre, un développeur en installe chaque semaine. Leur donner la même règle, c'est soit bloquer le développeur, soit ouvrir trop large pour le commercial.
 
 - Je ne réponds ni « jamais » ni « oui à tous » : les <span class="term" data-term="local-admin-rights">droits administrateur locaux</span> se donnent selon l'usage réel.
 - Un commercial qui installe un outil par trimestre : un catalogue d'applications en libre-service, sans droits.
@@ -166,9 +288,17 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - Une équipe qui a besoin de pilotes ou de machines virtuelles : droits permanents avec <span class="term" data-term="edr">EDR</span> et justification revue chaque année.
 - Je pilote le changement avec des développeurs volontaires avant de serrer pour tous.
 
+**La phrase à éviter** : « Jamais d'admin, c'est la règle. » Les développeurs perdent des heures en tickets ou contournent avec une machine personnelle.
+
+**Ma réponse en 30 secondes** :
+
+> « Je ne réponds ni « jamais » ni « oui à tous » : je donne les droits administrateur selon l'usage réel. Un commercial qui installe un outil par trimestre a un catalogue d'applications en libre-service, sans droits. Un développeur qui installe des outils chaque semaine obtient des droits temporaires à la demande, par exemple 30 minutes, journalisés. Une équipe qui a besoin de pilotes ou de machines virtuelles garde des droits permanents, avec un EDR et une justification revue chaque année. Je teste d'abord avec des développeurs volontaires avant de l'appliquer à tous. »
+
 **À relire** : [Référentiels CIS et droits administrateur](../../knowledge/workplace.md#referentiels-cis-et-droits-administrateur), [EDR et osquery](../../knowledge/workplace.md#edr-et-osquery)
 
 ### « Qu'est-ce que le zero trust pour les salariés ? Faut-il garder le VPN ? »
+
+**En clair.** Avant, être au bureau ou sur le VPN suffisait pour tout atteindre. Avec le zero trust, ada qui ouvre la paie depuis un café est vérifiée à chaque connexion : qui elle est, et si son portable est géré et à jour.
 
 - BeyondCorp (Google, 2014) : l'accès dépend de qui je suis et de l'état de mon appareil, pas du réseau où je me trouve.
 - La <span class="term" data-term="device-trust">confiance de l'appareil</span> prouve qu'il est géré et conforme ; l'<span class="term" data-term="conditional-access">accès conditionnel</span> combine personne, appareil, application et risque à chaque connexion.
@@ -176,14 +306,28 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - Je retire le VPN application par application, après avoir inventorié les flux, parce qu'il reste toujours une vieille application qui ne marche qu'en interne.
 - J'active toute nouvelle règle d'abord en <span class="term" data-term="report-only-mode">mode rapport seulement</span>.
 
+**La phrase à éviter** : « On coupe le VPN lundi. » Il reste toujours une vieille application qui ne marche qu'en interne, et elle casse sans prévenir.
+
+**Ma réponse en 30 secondes** :
+
+> « Le zero trust, c'est l'idée de Google avec BeyondCorp : l'accès dépend de qui je suis et de l'état de mon appareil, pas du réseau où je me trouve. La confiance de l'appareil prouve qu'il est géré et conforme, et l'accès conditionnel combine la personne, l'appareil, l'application et le risque à chaque connexion. Le VPN met le portable entier dans le réseau ; le ZTNA publie chaque application séparément. Je retire donc le VPN application par application, après avoir inventorié les flux. Et toute nouvelle règle passe d'abord en mode rapport seulement, pour voir qui elle aurait bloqué. »
+
 **À relire** : [Confiance de l'appareil et accès conditionnel](../../knowledge/workplace.md#confiance-de-lappareil-et-acces-conditionnel), [Réseau du bureau](../../knowledge/workplace.md#reseau-du-bureau), [Zero trust](../../knowledge/securite.md#zero-trust-et-identite-entre-services)
 
 ### « Comment prépares-tu un audit ISO 27001 ou SOC 2 ? », « Jusqu'où peut-on surveiller les postes des salariés ? »
+
+**En clair.** L'auditeur ne croit pas une phrase, il veut une preuve datée : la liste des départs du trimestre avec l'heure de coupure de chaque compte. Si je la cherche la semaine de l'audit, les journaux ont souvent déjà disparu.
 
 - <span class="term" data-term="iso-27001">ISO 27001</span> et <span class="term" data-term="soc2">SOC 2</span> demandent des preuves datées tirées des systèmes : départs, revues d'accès, MFA, chiffrement, changements.
 - Je produis ces preuves en continu (export mensuel), pas la semaine de l'audit ; le <span class="term" data-term="audit-log">journal d'audit</span> est exporté hors des consoles, dont la conservation par défaut est courte.
 - Côté <span class="term" data-term="gdpr">RGPD</span>, ce que collectent l'EDR, le MDM et la DLP doit être nécessaire, annoncé aux salariés et conservé une durée limitée.
 - J'écris ce qui est collecté, pourquoi, qui le lit et combien de temps : c'est ce qui permet de dire non à une demande de surveillance excessive.
+
+**La phrase à éviter** : « On prépare l'audit le mois d'avant. » Les consoles gardent les journaux peu de temps : les preuves de l'an dernier n'existent plus.
+
+**Ma réponse en 30 secondes** :
+
+> « ISO 27001 et SOC 2 demandent des preuves datées, tirées des systèmes : départs, revues d'accès, MFA, chiffrement, changements. Je les produis en continu, avec un export mensuel, pas la semaine de l'audit, et j'exporte le journal d'audit hors des consoles, parce que leur conservation par défaut est courte. Pour la surveillance des salariés, le RGPD demande que ce que collectent l'EDR, le MDM ou la DLP soit nécessaire, annoncé et conservé une durée limitée. J'écris ce qui est collecté, pourquoi, qui le lit et combien de temps. C'est ce document qui me permet de dire non à une demande de surveillance excessive. »
 
 **À relire** : [Conformité et preuves](../../knowledge/workplace.md#conformite-et-preuves), [Données personnelles et RGPD](../../knowledge/securite.md#donnees-personnelles-et-rgpd-dans-larchitecture), [SIEM](../../knowledge/securite.md#siem-centraliser-et-correler-les-journaux-de-securite)
 
@@ -191,15 +335,25 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 
 ### « Pourquoi mettre la configuration du fournisseur d'identité ou du MDM dans Git ? »
 
+**En clair.** Un vendredi, quelqu'un retire par erreur un groupe dans la console web, et 80 personnes perdent l'accès à l'outil de paie. Personne ne sait qui a cliqué ni quoi remettre. Avec la configuration dans Git, le changement aurait été relu avant, et on saurait le défaire.
+
 - Dans une console web, personne ne sait qui a changé quoi, et un clic faux ne se relit pas.
 - En <span class="term" data-term="infrastructure-as-code">infrastructure as code</span> (Terraform avec les fournisseurs Okta ou Entra ID, Fleet en YAML), chaque changement passe par une merge request : la CI lance le <span class="term" data-term="terraform-plan">plan</span>, un collègue le relit, la fusion applique.
 - Un `plan` chaque nuit détecte la <span class="term" data-term="configuration-drift">dérive</span> faite à la main.
 - Je protège les ressources critiques par `prevent_destroy`, et le jeton de Terraform vit dans un gestionnaire de secrets.
 - Exemple : un groupe calculé par règle au lieu d'une liste de personnes, qui ne garde plus personne après un départ.
 
+**La phrase à éviter** : « La console web suffit, elle a un historique. » L'historique dit qui a cliqué, pas pourquoi, et rien n'est relu avant d'être appliqué.
+
+**Ma réponse en 30 secondes** :
+
+> « Dans une console web, un clic faux part en production sans relecture. Donc je décris la configuration en code, par exemple avec Terraform et le fournisseur Okta ou Entra ID. Chaque changement passe par une merge request : la CI affiche le plan, un collègue le relit, la fusion applique. Un plan lancé chaque nuit détecte ce qui a été changé à la main. Et je protège les ressources critiques contre la suppression, avec un jeton Terraform rangé dans un gestionnaire de secrets. »
+
 **À relire** : [La configuration dans Git](../../knowledge/workplace.md#la-configuration-dans-git), [Gestionnaires de secrets](../../knowledge/securite.md#gestionnaires-de-secrets-pour-les-machines-et-pour-les-humains), [Exercice 9 : Terraform](exercices.md#exercice-9-gerer-les-groupes-du-fournisseur-didentite-en-terraform)
 
 ### « Comment écris-tu un script qui touche aux comptes sans risque ? »
+
+**En clair.** Un script de départ reçoit une adresse mal copiée et suspend la mauvaise personne, un directeur, un lundi matin. Chaque garde-fou de la réponse répond à un accident de ce genre.
 
 - Il prend son entrée du SIRH, jamais d'un copier-coller : une adresse fausse supprimerait la mauvaise personne.
 - Chaque étape est <span class="term" data-term="idempotency">idempotente</span> : je peux relancer le script après une panne sans effet de bord.
@@ -207,9 +361,17 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - Il suspend avant de supprimer, journalise chaque action, et une erreur ouvre un ticket au lieu de s'arrêter en silence.
 - Un plafond de sécurité : au-delà de N comptes touchés d'un coup, il s'arrête et demande une validation humaine.
 
+**La phrase à éviter** : « Je teste mon script en production sur un compte. » Une erreur de boucle peut toucher tous les comptes avant que je comprenne.
+
+**Ma réponse en 30 secondes** :
+
+> « Mon script prend son entrée dans le SIRH, jamais dans un copier-coller, parce qu'une adresse fausse toucherait la mauvaise personne. Chaque étape peut être relancée sans effet de bord, donc je peux le rejouer après une panne. Il a un mode simulation qui affiche ce qu'il ferait, et je le lance d'abord ainsi. Il suspend avant de supprimer, journalise chaque action, et une erreur ouvre un ticket au lieu de s'arrêter en silence. Enfin, un plafond : au-delà de, par exemple, dix comptes touchés d'un coup, il s'arrête et demande une validation humaine. »
+
 **À relire** : [Scripts sur les API d'administration](../../knowledge/workplace.md#scripts-sur-les-api-dadministration), [Idempotence](../../knowledge/architecture.md#idempotence), [Webhook](../../knowledge/api-rest-async.md#webhook), [Exercice 1 : arrivées et départs](exercices.md#exercice-1-automatiser-arrivees-et-departs-depuis-le-sirh)
 
 ### « Comment déploies-tu une nouvelle configuration sur tout le parc sans tout casser ? »
+
+**En clair.** Un nouveau profil pare-feu part sur 300 portables en dix minutes. S'il bloque l'outil de visio, toute l'entreprise est coupée de ses clients. Je le déploie donc par étapes, comme une mise en production.
 
 - Un profil faux part sur tout le parc en quelques minutes : je le traite comme une mise en production.
 - Je l'applique par <span class="term" data-term="rollout-ring">anneaux</span> : l'équipe IT, puis des volontaires d'un service sur chaque métier, puis la moitié du parc, puis le reste.
@@ -217,9 +379,17 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - Le retour arrière est préparé (retirer le profil du groupe) et testé sur l'anneau 0.
 - Exemple : un profil pare-feu qui aurait coupé l'outil de visio des commerciaux, arrêté à l'anneau 1.
 
+**La phrase à éviter** : « Je le pousse à tout le parc, c'est plus rapide. » Une erreur touche tout le monde à la fois, souvent avant le premier ticket.
+
+**Ma réponse en 30 secondes** :
+
+> « Je traite un profil comme une mise en production, parce qu'un profil faux atteint tout le parc en quelques minutes. Je l'applique par anneaux : l'équipe IT, puis des volontaires de chaque métier, puis la moitié du parc, puis le reste. J'écris avant de commencer les critères d'arrêt, par exemple un outil métier cassé ou plus de cinq tickets liés. Le retour arrière, retirer le profil du groupe, est préparé et testé sur le premier anneau. Exemple : un profil pare-feu qui coupait la visio des commerciaux a été arrêté au deuxième anneau, sur une dizaine de personnes. »
+
 **À relire** : [Déploiement par anneaux](../../knowledge/workplace.md#deploiement-par-anneaux), [Déploiement progressif](../../knowledge/livraison.md#deploiement-progressif), [Exercice 5 : version majeure de macOS](exercices.md#exercice-5-planifier-une-montee-de-version-majeure-de-macos)
 
 ### « Comment testes-tu un changement de configuration avant la production ? »
+
+**En clair.** Il n'y a pas de recette unique : un groupe Terraform, un script, une règle d'accès et un profil de poste se testent chacun à leur façon. La réponse montre que je connais un test pour chaque type de changement.
 
 - Je relis le plan en merge request : « 1 groupe ajouté, 0 détruit » ; un plan qui détruit doit être expliqué.
 - J'applique d'abord dans une organisation de test du fournisseur d'identité, peuplée de comptes fictifs.
@@ -227,23 +397,45 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - Pour une règle d'accès conditionnel, le mode rapport seulement pendant une semaine, puis la liste de qui aurait été bloqué.
 - Pour un profil de poste, l'anneau 0 sur des machines de l'équipe.
 
+**La phrase à éviter** : « Je teste sur mon propre compte. » Mon compte d'administrateur ne ressemble à aucun compte de salarié, donc le test ne prouve presque rien.
+
+**Ma réponse en 30 secondes** :
+
+> « Ça dépend de ce que je change. Pour Terraform, je relis le plan en merge request : un plan qui détruit quelque chose doit être expliqué. Pour le fournisseur d'identité, j'applique d'abord dans une organisation de test peuplée de comptes fictifs. Pour un script, des tests unitaires avec un faux client d'API, puis le mode simulation sur les vraies données. Pour une règle d'accès conditionnel, une semaine en mode rapport seulement, puis je regarde qui aurait été bloqué. Pour un profil de poste, le premier anneau sur les machines de l'équipe IT. »
+
 **À relire** : [La configuration dans Git](../../knowledge/workplace.md#la-configuration-dans-git), [Confiance de l'appareil et accès conditionnel](../../knowledge/workplace.md#confiance-de-lappareil-et-acces-conditionnel)
 
 ### « Script, Terraform ou outil no-code : comment choisis-tu ? »
+
+**En clair.** Trois besoins, trois outils : une demande de licence approuvée dans le chat, la liste des groupes qui doit rester juste, et un départ avec dix étapes dans un ordre précis. Je choisis l'outil selon le besoin, pas selon mes habitudes.
 
 - Un outil de <span class="term" data-term="workflow-automation">workflow</span> no-code (n8n, Okta Workflows) pour enchaîner quelques API autour d'une validation humaine : une demande de licence approuvée dans le chat.
 - Terraform pour un état voulu relu en merge request : les groupes et les règles d'accès.
 - Un script versionné, avec simulation, pour une suite d'actions sensibles dans un ordre précis : un départ.
 - Dans tous les cas : un compte de service aux droits limités, un journal, un propriétaire.
 
+**La phrase à éviter** : « Je fais tout en script Python. » Un état voulu, comme une liste de groupes, se dérègle sans que le script s'en rende compte.
+
+**Ma réponse en 30 secondes** :
+
+> « Je choisis selon la forme du besoin. Pour enchaîner quelques API autour d'une validation humaine, comme une demande de licence approuvée dans le chat, un outil no-code comme n8n ou Okta Workflows suffit. Pour un état qui doit rester juste et être relu, comme les groupes et les règles d'accès, je prends Terraform. Pour une suite d'actions sensibles dans un ordre précis, comme un départ, un script versionné avec mode simulation. Dans tous les cas, un compte de service aux droits limités, un journal et un propriétaire nommé. »
+
 **À relire** : [Workflows no-code et low-code](../../knowledge/workplace.md#workflows-no-code-et-low-code), [La configuration dans Git](../../knowledge/workplace.md#la-configuration-dans-git), [Scripts sur les API d'administration](../../knowledge/workplace.md#scripts-sur-les-api-dadministration)
 
 ### « Écris-tu du PowerShell ? Comment rends-tu un script d'administration sûr ? »
+
+**En clair.** Sur un parc Microsoft, PowerShell est l'outil du quotidien. Le recruteur veut surtout savoir si mes scripts peuvent tourner sans casser : simulation, droits limités, journal.
 
 - Sur Windows et Microsoft 365, <span class="term" data-term="powershell">PowerShell</span> avec le module Microsoft Graph ; sur Google Workspace, l'Admin SDK en Python ou l'outil GAM.
 - `-WhatIf` (ou un mode simulation) avant toute exécution réelle, relu par un collègue.
 - La portée de droits la plus étroite qui suffit, une identité de service en production, et chaque action journalisée.
 - Chaque étape rejouable sans effet de bord, et un échec qui ouvre un ticket plutôt que de laisser un état partiel.
+
+**La phrase à éviter** : « Oui, je lance mes scripts avec mon compte admin global. » Une erreur de script a alors tous les droits du tenant.
+
+**Ma réponse en 30 secondes** :
+
+> « Oui : sur Windows et Microsoft 365, j'utilise PowerShell avec le module Microsoft Graph ; sur Google Workspace, l'Admin SDK en Python ou l'outil GAM. Avant toute exécution réelle, je lance le script avec `-WhatIf`, ou un mode simulation, et un collègue le relit. Je lui donne la portée de droits la plus étroite qui suffit, avec une identité de service en production, pas mon compte. Chaque étape peut être rejouée sans effet de bord, et un échec ouvre un ticket plutôt que de laisser un état à moitié fait. »
 
 **À relire** : [PowerShell, Microsoft Graph et GAM](../../knowledge/workplace.md#powershell-microsoft-graph-et-gam), [Scripts sur les API d'administration](../../knowledge/workplace.md#scripts-sur-les-api-dadministration)
 
@@ -251,14 +443,24 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 
 ### « Les équipes achètent des SaaS sans passer par l'IT, que fais-tu ? »
 
+**En clair.** L'équipe marketing paie un outil de sondage par carte bancaire. Si je l'interdis, elle ouvre des comptes personnels et je perds toute visibilité. Je préfère savoir qu'il existe et le brancher proprement.
+
 - Je ne commence pas par interdire : le <span class="term" data-term="shadow-it">shadow IT</span> interdit se déplace vers des comptes personnels, encore moins visibles.
 - Je découvre les outils par les dépenses (cartes, notes de frais), les connexions « Se connecter avec Google ou Microsoft » et les <span class="term" data-term="oauth-consent">consentements OAuth</span> accordés par les salariés.
 - Pour chaque outil : un propriétaire, une décision (brancher au SSO et à SCIM, remplacer par l'outil déjà payé, fermer), une revue avant renouvellement.
 - J'offre une voie d'achat rapide pour les petits outils sans données sensibles.
 
+**La phrase à éviter** : « J'interdis tout achat hors IT. » Le shadow IT se déplace vers des comptes personnels, encore moins visibles.
+
+**Ma réponse en 30 secondes** :
+
+> « Je ne commence pas par interdire, parce que le shadow IT interdit se cache encore mieux. Je découvre les outils par les dépenses, cartes et notes de frais, par les connexions « Se connecter avec Google ou Microsoft », et par les consentements OAuth accordés par les salariés. Pour chaque outil, je nomme un propriétaire et je décide : le brancher au SSO et à SCIM, le remplacer par un outil déjà payé, ou le fermer. Et j'offre une voie d'achat rapide pour les petits outils sans données sensibles, pour que passer par l'IT soit plus simple que contourner. »
+
 **À relire** : [Prolifération SaaS et shadow IT](../../knowledge/workplace.md#proliferation-saas-et-shadow-it), [Construire, acheter ou s'associer](../../knowledge/culture-entreprise.md#construire-acheter-ou-sassocier)
 
 ### « Comment réduis-tu le coût des licences ? »
+
+**En clair.** L'entreprise paie 200 licences d'un outil de dessin, mais seulement 120 personnes s'y sont connectées ce mois-ci [chiffres d'exemple]. Les 80 autres sont souvent d'anciens salariés ou des comptes oubliés.
 
 - Je compare licences payées et comptes actifs dans les 30 derniers jours, outil par outil.
 - SCIM libère la licence au départ ; sans lui, je paie des mois de comptes fantômes.
@@ -266,9 +468,17 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - Une licence d'archivage plutôt qu'une licence complète pour un compte suspendu qu'on garde.
 - Exemple : 40 licences d'un outil de dessin sans connexion depuis trois mois [chiffre d'exemple], libérées après un message aux personnes concernées.
 
+**La phrase à éviter** : « Je négocie une remise avec l'éditeur. » Je paie moins cher des licences dont personne ne se sert.
+
+**Ma réponse en 30 secondes** :
+
+> « Je compare, outil par outil, les licences payées et les comptes actifs sur les 30 derniers jours. SCIM libère la licence au départ ; sans lui, je paie des mois de comptes fantômes. Je repère aussi les outils en double, comme trois outils de sondage, et je regroupe au renouvellement. Pour un compte suspendu qu'on doit garder, une licence d'archivage coûte moins cher qu'une licence complète. Exemple : 40 licences sans connexion depuis trois mois, libérées après un message aux personnes concernées. »
+
 **À relire** : [Prolifération SaaS et shadow IT](../../knowledge/workplace.md#proliferation-saas-et-shadow-it), [Coût total de possession](../../knowledge/culture-entreprise.md#cout-total-de-possession)
 
 ### « Que deviennent les fichiers et la boîte mail d'une personne qui part ? »
+
+**En clair.** grace part. Son manager a besoin des contrats qu'elle suivait, mais sa boîte contient aussi des échanges privés et RH. Je ferme l'accès tout de suite, je transfère ce que la politique prévoit, et je ne supprime qu'après avoir vérifié les obligations légales.
 
 - Suspendre tout de suite, sans supprimer : les données restent, la porte d'entrée est fermée.
 - Transférer la propriété des fichiers au manager dans la semaine, rediriger ou partager la boîte quelques semaines, selon la politique écrite.
@@ -276,18 +486,34 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - Archiver ou supprimer après la durée fixée, par exemple 30 à 90 jours.
 - Limiter le transfert à ce que la politique prévoit : une boîte peut contenir des échanges privés ou RH.
 
+**La phrase à éviter** : « Je supprime le compte le jour du départ. » Les fichiers partagés disparaissent pour toute l'équipe, et une éventuelle obligation de conservation est violée.
+
+**Ma réponse en 30 secondes** :
+
+> « Je suspends tout de suite, sans supprimer : les données restent, mais la porte d'entrée est fermée. Dans la semaine, je transfère la propriété de ses fichiers au manager, et je redirige ou partage la boîte quelques semaines, selon la politique écrite. Avant toute suppression, je vérifie qu'aucune conservation légale ne s'applique, par exemple un contentieux en cours. J'archive ou je supprime ensuite après la durée fixée, par exemple 30 à 90 jours. Et je limite le transfert à ce que la politique prévoit, parce qu'une boîte peut contenir des échanges privés ou RH. »
+
 **À relire** : [Départ : conserver et transférer les données](../../knowledge/workplace.md#depart-conserver-et-transferer-les-donnees), [Exercice 8 : départ côté SaaS](exercices.md#exercice-8-concevoir-le-depart-cote-saas-avec-transfert-des-donnees)
 
 ### « Comment administres-tu Slack ? »
+
+**En clair.** Slack suit la même règle que les autres outils : il obéit au fournisseur d'identité. Les points propres à Slack sont la conservation des messages, les canaux partagés avec d'autres entreprises et les applications installées.
 
 - SSO obligatoire et provisioning SCIM, pour que Slack suive le fournisseur d'identité à l'arrivée comme au départ.
 - Une durée de conservation des messages validée par le juridique.
 - Les canaux partagés avec d'autres entreprises (<span class="term" data-term="slack-connect">Slack Connect</span>) validés par un administrateur et revus chaque trimestre ; des comptes invités pour les prestataires.
 - L'installation d'applications soumise à validation, parce qu'une application peut lire tous les canaux où elle est ajoutée.
 
+**La phrase à éviter** : « Tout le monde peut installer les applications qu'il veut. » Une application ajoutée à un canal lit tous ses messages, y compris les fichiers partagés.
+
+**Ma réponse en 30 secondes** :
+
+> « Je rends le SSO obligatoire et j'active SCIM, pour que Slack suive le fournisseur d'identité à l'arrivée comme au départ. Je fixe une durée de conservation des messages validée par le juridique. Les canaux partagés avec d'autres entreprises, Slack Connect, sont validés par un administrateur et revus chaque trimestre, et les prestataires ont des comptes invités. Enfin, l'installation d'applications passe par une validation, parce qu'une application peut lire tous les canaux où elle est ajoutée. »
+
 **À relire** : [Administrer Slack](../../knowledge/workplace.md#administrer-slack)
 
 ### « Quels réglages vérifies-tu en premier dans Google Workspace ou Microsoft 365 ? »
+
+**En clair.** Quatre réglages laissés par défaut causent la plupart des fuites : le partage de documents vers l'extérieur, les applications tierces connectées, le transfert automatique des mails, et l'absence de règles de conservation.
 
 - Le partage externe des documents : interdit par défaut, ouvert à certains groupes avec avertissement.
 - Les applications tierces connectées par OAuth : une liste autorisée, les autres bloquées.
@@ -295,60 +521,114 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - Les durées de conservation, et une <span class="term" data-term="dlp">DLP</span> en mode audit d'abord pour mesurer les faux positifs.
 - Je ferme ce qui est dangereux et j'offre une voie validée pour le besoin réel, comme un espace partagé avec un partenaire.
 
+**La phrase à éviter** : « Je bloque le partage externe pour tout le monde. » Les équipes qui travaillent avec des partenaires passent par des comptes personnels.
+
+**Ma réponse en 30 secondes** :
+
+> « Je regarde d'abord le partage externe des documents : interdit par défaut, ouvert à certains groupes, avec un avertissement. Puis les applications tierces connectées par OAuth : une liste autorisée, les autres bloquées. Puis le transfert automatique des mails vers l'extérieur : interdit avec alerte, parce que c'est le premier geste d'un attaquant après une compromission. Enfin les durées de conservation, et une DLP en mode audit d'abord pour mesurer les faux positifs. À chaque fois, je ferme ce qui est dangereux et j'offre une voie validée pour le besoin réel, comme un espace partagé avec un partenaire. »
+
 **À relire** : [Administrer Google Workspace ou Microsoft 365](../../knowledge/workplace.md#administrer-google-workspace-ou-microsoft-365), [Prévention des fuites de données (DLP)](../../knowledge/workplace.md#prevention-des-fuites-de-donnees-dlp), [Durcir un tenant : la liste de contrôle](../../knowledge/workplace.md#durcir-un-tenant-la-liste-de-controle)
 
 ## Google Workspace
 
 ### « Comment organises-tu les unités organisationnelles et les groupes d'un tenant ? »
 
+**En clair.** Dans Google Workspace, une unité organisationnelle sert à appliquer des réglages, un groupe sert à partager. Le piège est de recopier l'organigramme dans les unités : à chaque réorganisation, des réglages changent sans que personne ne l'ait voulu.
+
 - Une personne appartient à une seule <span class="term" data-term="organizational-unit">unité organisationnelle</span> ; les réglages descendent dans l'arbre, et une UO fille peut les remplacer.
 - Je crée une UO par **besoin de réglages** (prestataires, finance, comptes de service, anciens salariés), pas par équipe : sinon chaque réorganisation change des réglages sans que personne ne l'ait voulu.
 - Les équipes deviennent des groupes, alimentés depuis le fournisseur d'identité ou le SIRH, pour le partage, les listes et certains réglages transverses.
 - Peu de super-administrateurs (au moins deux), avec clé de sécurité ; des rôles délégués pour le support.
 
+**La phrase à éviter** : « Une unité par équipe, comme l'organigramme. » Une réorganisation déplace des gens d'unité et leur change des réglages de sécurité par accident.
+
+**Ma réponse en 30 secondes** :
+
+> « Une personne appartient à une seule unité organisationnelle, et les réglages descendent dans l'arbre. Je crée donc une unité par besoin de réglages, prestataires, finance, comptes de service, anciens salariés, et pas par équipe. Sinon, chaque réorganisation change des réglages sans que personne ne l'ait décidé. Les équipes deviennent des groupes, alimentés depuis le fournisseur d'identité ou le SIRH, pour le partage et les listes. Et je garde peu de super-administrateurs, au moins deux, avec clé de sécurité, plus des rôles délégués pour le support. »
+
 **À relire** : [Console d'administration, unités organisationnelles et groupes](../../knowledge/workplace.md#console-dadministration-unites-organisationnelles-et-groupes)
 
 ### « Tu reprends un tenant Google Workspace, que durcis-tu en premier ? »
+
+**En clair.** J'hérite d'un tenant que personne n'a durci. Avant de changer quoi que ce soit, je mesure son état par un script, pour savoir par où commencer et pouvoir montrer le progrès ensuite.
 
 - Je mesure d'abord par un script sur l'API Directory, pas en cliquant : super-administrateurs, comptes sans validation en deux étapes, applications tierces, liens publics.
 - Puis l'ordre « risque réduit sur gêne causée » : super-administrateurs, validation en deux étapes, SPF, DKIM et DMARC, transfert automatique interdit, applications tierces classées, partage externe, Vault, alertes.
 - Chaque changement passe d'abord sur une UO pilote, avec un article et une procédure pour le helpdesk.
 - Je m'appuie sur la liste de contrôle de Google et le référentiel CIS, et je refais l'audit chaque trimestre.
 
+**La phrase à éviter** : « Je change les réglages un par un dans la console. » Je ne peux ni prouver le progrès, ni savoir quel changement a cassé quoi.
+
+**Ma réponse en 30 secondes** :
+
+> « Je mesure d'abord, par un script sur l'API Directory et pas en cliquant : nombre de super-administrateurs, comptes sans validation en deux étapes, applications tierces, liens publics. Puis je traite dans l'ordre « beaucoup de risque retiré pour peu de gêne » : super-administrateurs, validation en deux étapes, SPF, DKIM et DMARC, transfert automatique interdit, applications tierces, partage externe, puis conservation et alertes. Chaque changement passe d'abord sur une unité pilote, avec un article et une procédure pour le helpdesk. Je m'appuie sur la liste de contrôle de Google et le référentiel CIS, et je refais l'audit chaque trimestre. »
+
 **À relire** : [Durcir un tenant : la liste de contrôle](../../knowledge/workplace.md#durcir-un-tenant-la-liste-de-controle), [Exercice 10 : durcir un tenant](exercices.md#exercice-10-durcir-un-tenant-google-workspace-herite)
 
 ### « Qu'est-ce que SPF, DKIM et DMARC ? Comment passes-tu DMARC en rejet ? »
+
+**En clair.** Un fraudeur envoie un mail qui semble venir de compta@acme.example et demande un virement. SPF, DKIM et DMARC permettent aux messageries de vérifier que le mail vient vraiment de chez nous, et de rejeter les faux.
 
 - <span class="term" data-term="spf">SPF</span> liste les serveurs qui ont le droit d'envoyer pour le domaine ; <span class="term" data-term="dkim">DKIM</span> signe chaque mail ; <span class="term" data-term="dmarc">DMARC</span> dit quoi faire d'un mail qui échoue et où envoyer les rapports.
 - Je publie DMARC en `p=none` avec rapports, j'inventorie les outils qui envoient au nom du domaine (paie, marketing, support), je les ajoute à SPF ou je les fais signer en DKIM.
 - Puis `p=quarantine` sur une part des mails, puis `p=reject`, avec un critère de passage écrit avant.
 - Je cite les exigences de Gmail et Yahoo pour les gros expéditeurs depuis février 2024.
 
+**La phrase à éviter** : « Je passe DMARC en rejet directement. » Les mails de la paie ou du marketing, envoyés par des outils oubliés, sont rejetés eux aussi.
+
+**Ma réponse en 30 secondes** :
+
+> « SPF liste les serveurs qui ont le droit d'envoyer pour mon domaine. DKIM signe chaque mail. DMARC dit aux messageries quoi faire d'un mail qui échoue, et où m'envoyer les rapports. Je commence par DMARC en `p=none` pour recevoir les rapports, j'inventorie les outils qui envoient en notre nom, paie, marketing, support, et je les ajoute à SPF ou je les fais signer en DKIM. Puis je passe en `p=quarantine` sur une part des mails, puis en `p=reject`, avec un critère de passage écrit avant. Depuis février 2024, Gmail et Yahoo l'exigent des gros expéditeurs. »
+
 **À relire** : [Gmail : authentifier le domaine et bloquer l'hameçonnage](../../knowledge/workplace.md#gmail-authentifier-le-domaine-et-bloquer-lhameconnage)
 
 ### « Comment gères-tu la conservation des données et une demande de conservation légale ? »
+
+**En clair.** L'entreprise est attaquée en justice. Le juridique demande de garder tous les mails de trois personnes, même si la règle normale les supprime au bout d'un an. La conservation légale passe avant toutes les autres règles.
 
 - Des règles de conservation Vault par service, validées par écrit par le juridique, parce qu'une règle qui supprime est irréversible.
 - Une <span class="term" data-term="legal-hold">conservation légale</span> sur les personnes visées par un contentieux : elle passe avant toute règle.
 - Je ne supprime pas le compte d'un ancien salarié tant qu'une règle l'exige : je le garde suspendu, avec une licence d'archivage.
 - Les enregistrements Meet et les fichiers des drives partagés entrent dans les mêmes règles.
 
+**La phrase à éviter** : « Je règle une suppression automatique à un an pour faire de la place. » Une suppression est irréversible : si un contentieux arrive, les preuves ont disparu.
+
+**Ma réponse en 30 secondes** :
+
+> « Je crée des règles de conservation Vault par service, validées par écrit par le juridique, parce qu'une règle qui supprime ne se rattrape pas. Quand une personne est visée par un contentieux, je pose une conservation légale sur elle : elle passe avant toute autre règle. Je ne supprime pas le compte d'un ancien salarié tant qu'une règle l'exige ; je le garde suspendu, avec une licence d'archivage. Et les enregistrements Meet et les fichiers des drives partagés entrent dans les mêmes règles. »
+
 **À relire** : [Vault : conservation et conservation légale](../../knowledge/workplace.md#vault-conservation-et-conservation-legale), [Départ : conserver et transférer les données](../../knowledge/workplace.md#depart-conserver-et-transferer-les-donnees)
 
 ### « Comment contrôles-tu les applications tierces et l'accès depuis des appareils non gérés ? »
+
+**En clair.** ada clique sur « Autoriser » pour une extension de productivité, qui peut alors lire toute sa boîte mail. Personne à l'IT ne le sait. Je veux savoir quelles applications ont ces droits, et décider lesquelles restent.
 
 - Dans les contrôles d'accès aux API, je classe les applications : approuvées, limitées, bloquées, et je décide du sort de celles que personne n'a classées.
 - Je commence par la liste des applications connectées et leur nombre d'utilisateurs, je classe les plus utilisées, puis je bloque le reste avec une voie de demande.
 - L'<span class="term" data-term="context-aware-access">accès contextuel</span> conditionne Drive ou Gmail à l'état de l'appareil, comme l'accès conditionnel du fournisseur d'identité.
 - Les alertes du centre d'alertes vont dans l'outil de la sécurité, pas dans une console que personne n'ouvre.
 
+**La phrase à éviter** : « Je bloque toutes les applications tierces d'un coup. » Les outils dont les équipes se servent tous les jours cassent le lendemain.
+
+**Ma réponse en 30 secondes** :
+
+> « Je commence par la liste des applications connectées et leur nombre d'utilisateurs. Je classe les plus utilisées en approuvées, limitées ou bloquées, puis je bloque le reste, avec une voie pour demander une application. Pour les appareils non gérés, l'accès contextuel conditionne Drive ou Gmail à l'état de l'appareil, comme l'accès conditionnel du fournisseur d'identité. Et les alertes du centre d'alertes partent dans l'outil de la sécurité, pas dans une console que personne n'ouvre. »
+
 **À relire** : [Applications tierces, accès contextuel et centre d'alertes](../../knowledge/workplace.md#applications-tierces-acces-contextuel-et-centre-dalertes), [Confiance de l'appareil et accès conditionnel](../../knowledge/workplace.md#confiance-de-lappareil-et-acces-conditionnel)
 
 ### « Comment suis-tu les nouveautés de Google Workspace, et que fais-tu quand une fonction arrive ? »
 
+**En clair.** Google ajoute une fonction le mardi, les salariés la voient le mercredi et posent des questions au support le jeudi. Je veux la voir avant eux, et décider si elle est sans danger.
+
 - L'équipe IT et des volontaires en Rapid Release, le reste en Scheduled Release : l'IT voit les nouveautés avant que les questions arrivent.
 - Je lis chaque semaine le blog Google Workspace Updates et je classe chaque nouveauté : sans effet, à annoncer, à désactiver, à étudier.
 - Pour une nouveauté qui change les habitudes, un article et un court message aux salariés ; pour une fonction risquée (un nouveau type de partage), je la désactive le temps de l'étudier.
+
+**La phrase à éviter** : « Je découvre les nouveautés quand les salariés m'en parlent. » Une fonction risquée, comme un nouveau type de partage, est active depuis des semaines.
+
+**Ma réponse en 30 secondes** :
+
+> « L'équipe IT et quelques volontaires reçoivent les nouveautés en avance, en Rapid Release, et le reste de l'entreprise en Scheduled Release. Je lis chaque semaine le blog Google Workspace Updates et je classe chaque nouveauté : sans effet, à annoncer, à désactiver, ou à étudier. Pour une nouveauté qui change les habitudes, j'écris un article et un court message aux salariés. Pour une fonction risquée, comme un nouveau type de partage, je la désactive le temps de l'étudier. »
 
 **À relire** : [Suivre les nouveautés : canaux de publication](../../knowledge/workplace.md#suivre-les-nouveautes-canaux-de-publication)
 
@@ -356,15 +636,25 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 
 ### « Incident, demande, problème, changement : quelle différence ? »
 
+**En clair.** « Mon Wi-Fi ne marche plus » est un incident. « Il me faut un écran » est une demande. « Le Wi-Fi du 3e tombe tous les lundis » est un problème. « Nouveau profil Wi-Fi mardi » est un changement. Chacun se traite différemment.
+
 - Un incident : ce qui marchait ne marche plus, je rétablis vite, même par contournement.
 - Une <span class="term" data-term="service-request">demande de service</span> : un besoin prévu, qui mérite un circuit standard, idéalement en libre-service.
 - Un problème : la cause inconnue de plusieurs incidents, que je cherche et supprime.
 - Un changement : une modification planifiée, avec risque évalué et retour arrière.
 - J'utilise ces quatre mots d'<span class="term" data-term="itil">ITIL</span> 4 (2019) sans la lourdeur : pas de comité d'approbation pour chaque profil.
 
+**La phrase à éviter** : « Tout est un ticket. » Si je ne distingue pas incident et problème, je répare le même Wi-Fi tous les lundis sans jamais chercher pourquoi.
+
+**Ma réponse en 30 secondes** :
+
+> « Ce sont les quatre mots d'ITIL. Un incident, c'est ce qui marchait et ne marche plus : je rétablis vite, même par un contournement. Une demande est un besoin prévu, comme un écran ou un accès : elle mérite un circuit standard, idéalement en libre-service. Un problème est la cause inconnue de plusieurs incidents, comme un Wi-Fi qui tombe tous les lundis : je la cherche et je la supprime. Un changement est une modification planifiée, avec un risque évalué et un retour arrière. J'utilise ces mots sans la lourdeur : pas de comité pour chaque profil. »
+
 **À relire** : [ITIL 4 : incident, demande, problème, changement](../../knowledge/workplace.md#itil-4-incident-demande-probleme-changement)
 
 ### « Le support reçoit 400 tickets par mois, comment les fais-tu baisser ? »
+
+**En clair.** Les tickets les plus nombreux ne sont pas forcément ceux qui coûtent le plus. 100 réinitialisations de mot de passe de 2 minutes pèsent moins que 20 installations de poste de 2 heures.
 
 - Je trie un mois de tickets par catégorie, avec le temps de traitement : la fréquence seule ne suffit pas.
 - Je cherche les gestes répétitifs : souvent un tiers des tickets demande un accès, signe que les groupes calculés ne couvrent pas les besoins.
@@ -372,9 +662,17 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - Selon la cause : groupe calculé, formulaire avec validation automatique, article de la <span class="term" data-term="knowledge-base">base de connaissances</span>, ou problème à corriger.
 - Je mesure la <span class="term" data-term="ticket-deflection">déviation des tickets</span> et je surveille la satisfaction pour vérifier que je n'ai pas seulement déplacé la charge.
 
+**La phrase à éviter** : « J'automatise la catégorie la plus fréquente. » Je peux gagner peu de temps si ces tickets se traitent en deux minutes.
+
+**Ma réponse en 30 secondes** :
+
+> « Je trie un mois de tickets par catégorie, avec le temps passé sur chacune, parce que la fréquence seule trompe. Je traite d'abord les catégories où le nombre multiplié par la durée est le plus grand. Souvent, un tiers des tickets demande un accès : c'est le signe que les groupes calculés ne couvrent pas les besoins. Selon la cause, je réponds par un groupe calculé, un formulaire avec validation automatique, un article, ou un problème à corriger. Je mesure les tickets évités, et je surveille la satisfaction pour vérifier que je n'ai pas seulement déplacé la charge. »
+
 **À relire** : [Files de tickets, portail en libre-service et base de connaissances](../../knowledge/workplace.md#files-de-tickets-portail-en-libre-service-et-base-de-connaissances), [Exercice 7 : export de tickets](exercices.md#exercice-7-choisir-quoi-automatiser-a-partir-dun-export-de-tickets)
 
 ### « Comment fais-tu vivre une base de connaissances et un portail en libre-service ? »
+
+**En clair.** Une base de connaissances meurt quand ses articles sont faux ou introuvables : les gens ouvrent alors un ticket, ou écrivent directement à quelqu'un de l'IT. La faire vivre, c'est écrire à partir des vrais tickets et supprimer ce qui ne sert pas.
 
 - J'écris les articles à partir des tickets les plus fréquents, en réponse courte, avec un propriétaire et une date de relecture.
 - Le <span class="term" data-term="shift-left-support">shift left du support</span> résout la demande le plus tôt possible, mais il ne marche que si le libre-service est vraiment plus rapide que le ticket.
@@ -382,23 +680,45 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 - Je garde une entrée « je ne sais pas » triée par un humain, sinon les gens contournent par message direct.
 - Je mesure les recherches sans résultat et les articles jamais lus, et je supprime ce qui est faux.
 
+**La phrase à éviter** : « J'écris un article pour chaque outil. » Les articles décrivent les outils, pas les questions que les gens se posent, et personne ne les lit.
+
+**Ma réponse en 30 secondes** :
+
+> « J'écris les articles à partir des tickets les plus fréquents, avec une réponse courte, un propriétaire et une date de relecture. Le libre-service ne marche que s'il est vraiment plus rapide que le ticket. J'amène aussi les demandes courantes dans l'outil de discussion, avec la validation du propriétaire et un journal. Je garde une entrée « je ne sais pas » triée par un humain, sinon les gens contournent par message direct. Et je mesure les recherches sans résultat et les articles jamais lus, pour écrire ce qui manque et supprimer ce qui est faux. »
+
 **À relire** : [Shift left et ChatOps](../../knowledge/workplace.md#shift-left-et-chatops), [Files de tickets](../../knowledge/workplace.md#files-de-tickets-portail-en-libre-service-et-base-de-connaissances)
 
 ### « Qu'attends-tu d'un support de niveau 3 ? », « Comment écris-tu une procédure pour le helpdesk ? »
+
+**En clair.** Le niveau 3 règle les cas difficiles, mais son vrai travail est de faire en sorte que le même cas ne remonte plus jusqu'à lui : chaque solution trouvée descend sous forme de procédure ou d'article.
 
 - Le N3 règle ce qui touche à la configuration du système et aux causes racines ; il passe par le ticket, pas en direct avec les salariés.
 - Chaque cas réglé en N3 **descend** : une procédure pour le N1, un article pour le N0, ou un problème à éliminer.
 - Une procédure de helpdesk a un but en titre, le rôle requis, la vérification d'identité, des étapes numérotées, la vérification du résultat et le critère d'escalade.
 - Chaque article a un propriétaire et une date de relecture ; une nouveauté qui change un écran déclenche la relecture.
 
+**La phrase à éviter** : « Le N3, ce sont les experts qu'on appelle quand c'est compliqué. » Les mêmes cas remontent chaque mois, et le N3 devient un goulot.
+
+**Ma réponse en 30 secondes** :
+
+> « Le niveau 3 règle ce qui touche à la configuration du système et aux causes profondes, et il passe par le ticket, pas en direct avec les salariés. Chaque cas réglé en N3 doit descendre : une procédure pour le niveau 1, un article pour le libre-service, ou un problème à éliminer. Une procédure de helpdesk a un but en titre, le rôle nécessaire, la vérification d'identité, des étapes numérotées, la vérification du résultat et le moment où escalader. Chaque article a un propriétaire et une date de relecture, et une nouveauté qui change un écran déclenche sa relecture. »
+
 **À relire** : [Niveaux de support et escalade](../../knowledge/workplace.md#niveaux-de-support-et-escalade), [Documenter pour le helpdesk et pour les salariés](../../knowledge/workplace.md#documenter-pour-le-helpdesk-et-pour-les-salaries)
 
 ### « Quels SLA ou SLO fixerais-tu au support ? »
+
+**En clair.** Un SLO est une cible que l'équipe se fixe, un SLA une promesse écrite dans un contrat, avec une pénalité. En IT interne, il n'y a de SLA que si le support est confié à un prestataire.
 
 - Je distingue le <span class="term" data-term="slo">SLO</span>, cible interne, du <span class="term" data-term="sla">SLA</span>, promesse contractuelle avec pénalité, qui n'existe en IT interne que si le support est confié à un prestataire.
 - Je choisis des indicateurs qui comptent pour les salariés : délai de première réponse, délai de résolution des demandes standard, part résolue en libre-service.
 - Exemple : première réponse sous 4 h ouvrées pour 90 % des tickets [valeur d'exemple].
 - Je lis toujours un délai avec la satisfaction : un ticket fermé vite mais rouvert n'est pas un succès.
+
+**La phrase à éviter** : « Un SLA de 4 heures sur tous les tickets. » Sans contrat ni pénalité, ce n'est pas un SLA, et le délai seul pousse à fermer vite des tickets mal résolus.
+
+**Ma réponse en 30 secondes** :
+
+> « Je distingue le SLO, une cible interne, du SLA, une promesse dans un contrat avec pénalité, qui n'existe en IT interne que si le support est confié à un prestataire. Je choisis des indicateurs qui comptent pour les salariés : délai de première réponse, délai de résolution des demandes standard, part résolue en libre-service. Par exemple, une première réponse sous 4 heures ouvrées pour 90 % des tickets. Et je lis toujours un délai avec la satisfaction : un ticket fermé vite mais rouvert n'est pas un succès. »
 
 **À relire** : [Mesurer le succès (workplace)](../../knowledge/workplace.md#mesurer-le-succes), [Support et ITSM](../../knowledge/workplace.md#support-et-itsm)
 
@@ -406,29 +726,53 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 
 ### « Le compte d'une salariée est compromis, que fais-tu dans la première heure ? »
 
+**En clair.** Le compte de grace est utilisé depuis l'autre bout du monde, et une règle transfère ses factures vers l'extérieur. Changer son mot de passe ne suffit pas : l'attaquant est déjà connecté. Je ferme d'abord toutes les entrées, puis je garde les preuves, puis j'enquête.
+
 - Les signaux : <span class="term" data-term="impossible-travel">voyage impossible</span>, <span class="term" data-term="mfa-fatigue">fatigue de MFA</span>, nouvelle règle de transfert des mails, consentement OAuth inconnu.
 - Contenir : suspendre sans supprimer, révoquer sessions et jetons, retirer les MFA récentes, les consentements et les règles de transfert.
 - Préserver : exporter les journaux avant qu'ils n'expirent ; mesurer l'étendue : ce qui a été lu, partagé ou envoyé.
 - Rétablir avec une MFA résistante au phishing, inscrite en visio avec pièce d'identité.
 - La sécurité pilote l'enquête, j'exécute et je fournis les journaux ; je préviens la personne par téléphone, pas sur la boîte compromise.
 
+**La phrase à éviter** : « Je change son mot de passe. » L'attaquant reste connecté, l'application autorisée lit toujours la boîte, et la règle de transfert continue.
+
+**Ma réponse en 30 secondes** :
+
+> « Je reconnais les signaux : un voyage impossible, des dizaines de demandes MFA, une nouvelle règle de transfert des mails. Je contiens d'abord : je suspends le compte sans le supprimer, je coupe les sessions et les jetons, et je retire la MFA inscrite récemment, les consentements OAuth et la règle de transfert. Changer le mot de passe seul ne sert à rien. Ensuite je préserve les preuves en exportant les journaux avant qu'ils n'expirent, et je regarde avec la sécurité, qui pilote l'enquête, ce qui a été lu ou envoyé. Je préviens grace par téléphone, pas par mail, et je rétablis son compte avec une passkey inscrite en visio. »
+
 **À relire** : [Compte compromis : contenir, puis enquêter](../../knowledge/workplace.md#compte-compromis-contenir-puis-enqueter), [Le cycle de vie d'un incident](../../knowledge/incidents.md#le-cycle-de-vie-dun-incident), [Exercice 6 : compte compromis](exercices.md#exercice-6-repondre-a-un-compte-compromis)
 
 ### « Un profil MDM poussé hier a cassé le Wi-Fi de 200 portables, que fais-tu ? »
+
+**En clair.** 200 portables n'ont plus de Wi-Fi. Le piège : pour recevoir la correction du MDM, il leur faut du réseau. Je rétablis d'abord, je cherche la cause ensuite, et je préviens les gens par un moyen qui ne dépend pas du Wi-Fi.
 
 - J'ouvre un incident avec un <span class="term" data-term="incident-commander">responsable d'incident</span> et un canal unique, et je préviens les salariés par un moyen qui ne dépend pas du Wi-Fi (SMS, affichage, partage de connexion).
 - Je rétablis d'abord : retirer le profil du groupe dans le MDM ; les portables sans réseau ne le reçoivent pas, donc je prévois un câble ou un partage de connexion pour qu'ils récupèrent la correction.
 - Ensuite la cause : pourquoi le profil a-t-il atteint 200 postes sans passer par les anneaux ?
 - Un <span class="term" data-term="postmortem">postmortem</span> sans recherche de coupable, avec des actions : anneaux obligatoires pour les profils réseau, critère d'arrêt automatique.
 
+**La phrase à éviter** : « Je pousse un profil corrigé et c'est réglé. » Les portables sans réseau ne reçoivent rien.
+
+**Ma réponse en 30 secondes** :
+
+> « J'ouvre un incident avec un responsable et un canal unique, et je préviens les salariés par un moyen qui ne passe pas par le Wi-Fi : SMS, affichage, partage de connexion. Je rétablis d'abord : je retire le profil du groupe dans le MDM. Mais les portables sans réseau ne reçoivent pas ce retrait, donc je prévois un câble ou un partage de connexion pour qu'ils le récupèrent. Ensuite je cherche pourquoi le profil a atteint 200 postes sans passer par les anneaux. Le postmortem ne cherche pas de coupable, il ajoute des garde-fous : anneaux obligatoires pour les profils réseau, critère d'arrêt automatique. »
+
 **À relire** : [Le cycle de vie d'un incident](../../knowledge/incidents.md#le-cycle-de-vie-dun-incident), [Communiquer](../../knowledge/incidents.md#communiquer), [Le postmortem sans recherche de coupable](../../knowledge/incidents.md#le-postmortem-sans-recherche-de-coupable), [Déploiement par anneaux](../../knowledge/workplace.md#deploiement-par-anneaux)
 
 ### « Le fournisseur d'identité est en panne, que se passe-t-il, et qu'avais-tu préparé ? »
+
+**En clair.** Quand le fournisseur d'identité tombe, plus personne ne peut se connecter à rien. Ceux qui sont déjà connectés continuent un moment, donc la panne se voit d'abord chez ada, qui arrive à 8 h et ouvre son portable.
 
 - Plus aucune nouvelle connexion : c'est un point unique de défaillance, à traiter comme un composant critique avec ses propres alertes.
 - Les sessions déjà ouvertes continuent souvent jusqu'à leur expiration : la panne se voit d'abord chez les arrivants du matin.
 - J'avais préparé un canal de communication hors de la suite (page de statut, SMS), les comptes de secours et un <span class="term" data-term="runbook">runbook</span>.
 - Je lis l'engagement de disponibilité du fournisseur dans le contrat, et je mesure de mon côté la part des connexions réussies.
+
+**La phrase à éviter** : « C'est un SaaS, il ne tombe jamais. » Le jour où il tombe, je n'ai ni canal pour prévenir les salariés, ni compte pour agir.
+
+**Ma réponse en 30 secondes** :
+
+> « Plus aucune nouvelle connexion n'est possible : c'est un point unique de défaillance, que je traite comme un composant critique avec ses propres alertes. Les sessions déjà ouvertes continuent souvent jusqu'à leur expiration, donc la panne se voit d'abord chez ceux qui arrivent le matin. J'avais préparé un canal de communication hors de la suite, page de statut ou SMS, des comptes de secours et un runbook. Et je mesure de mon côté la part des connexions réussies, pour comparer avec l'engagement du fournisseur dans le contrat. »
 
 **À relire** : [Fournisseur d'identité et SSO](../../knowledge/workplace.md#fournisseur-didentite-et-sso), [Niveaux de sévérité](../../knowledge/incidents.md#niveaux-de-severite), [Runbooks et playbooks](../../knowledge/incidents.md#runbooks-et-playbooks)
 
@@ -439,37 +783,69 @@ Le poste mêle trois métiers : l'identité et les accès, les postes de travail
 
 ### « Raconte une fois où tu as dû dire non à un dirigeant. »
 
+**En clair.** Un directeur demande à être exempté de la MFA. Dire non sec crée un conflit ; dire oui ouvre une faille sur le compte le plus visé. La bonne réponse dit non à l'exemption et oui au besoin derrière.
+
 - Situation type : un directeur demande à être exempté de la MFA « parce que ça le ralentit en déplacement ».
 - Je cherche le besoin réel derrière la demande : il perd du temps avec les codes SMS à l'étranger.
 - Je dis non à l'exemption, oui au besoin : une passkey sur son téléphone, plus rapide que le SMS et plus sûre.
 - J'explique le risque en termes métier (son compte est la cible préférée des fraudes au virement), et je laisse une trace écrite si la demande est maintenue.
 - Résultat attendu : le besoin est résolu, la règle reste la même pour tous.
 
+**La phrase à éviter** : « J'ai cédé, c'était un dirigeant. » Ou l'inverse : « J'ai dit non, c'est la règle. » Les deux montrent que je n'ai pas cherché le besoin réel.
+
+**Ma réponse en 30 secondes** :
+
+> « Exemple fictif, à remplacer par mon histoire : un directeur commercial voulait être exempté de la MFA, parce qu'elle le ralentissait en déplacement. En creusant, j'ai compris que les codes SMS n'arrivaient pas à l'étranger. J'ai dit non à l'exemption, mais oui au besoin : une passkey sur son téléphone, plus rapide que le SMS et plus sûre. Je lui ai expliqué le risque avec ses mots : son compte est la cible préférée des fraudes au virement. Il a adopté la passkey en dix minutes, et la règle est restée la même pour tous. »
+
 **À relire** : [Présenter un compromis technique en termes métier](../../knowledge/culture-entreprise.md#presenter-un-compromis-technique-en-termes-metier), [Désaccord et engagement](../../knowledge/culture-entreprise.md#desaccord-et-engagement), [MFA résistante au phishing](../../knowledge/workplace.md#mfa-resistante-au-phishing)
 
 ### « Comment travailles-tu avec la sécurité et la RH ? »
+
+**En clair.** La RH sait qui arrive et qui part, la sécurité fixe les règles, et moi je les rends automatiques. Si la RH saisit un départ en retard, mes automatisations coupent les accès en retard : le travail commun commence par des accords sur les délais.
 
 - La RH détient la source de vérité : je conviens avec elle d'un délai de saisie des arrivées et des départs, et d'un geste d'urgence pour un départ immédiat.
 - La sécurité fixe les règles et pilote les enquêtes ; moi, je les rends applicables et mesurables, sans bloquer le travail.
 - Je formalise qui décide quoi avec une matrice <span class="term" data-term="raci">RACI</span> sur les moments sensibles : départ conflictuel, compte compromis, demande de surveillance.
 - Je partage les chiffres avec eux chaque mois : délai de coupure, postes non conformes, tickets d'accès.
 
+**La phrase à éviter** : « La sécurité décide, j'applique. » Le recruteur entend quelqu'un qui exécute, pas qui rend les règles applicables sans bloquer le travail.
+
+**Ma réponse en 30 secondes** :
+
+> « La RH détient la source de vérité. Je conviens avec elle d'un délai de saisie des arrivées et des départs, et d'un geste d'urgence pour un départ immédiat. La sécurité fixe les règles et pilote les enquêtes ; moi, je les rends applicables et mesurables, sans bloquer le travail. Pour les moments sensibles, départ conflictuel, compte compromis, demande de surveillance, j'écris qui décide quoi dans une matrice RACI. Et chaque mois, je partage avec eux les chiffres : délai de coupure, postes non conformes, tickets d'accès. »
+
 **À relire** : [RACI](../../knowledge/culture-entreprise.md#raci), [Influence sans autorité](../../knowledge/culture-entreprise.md#influence-sans-autorite-et-communautes-de-pratique), [Joiner, mover, leaver](../../knowledge/workplace.md#joiner-mover-leaver-le-cycle-de-vie-pilote-par-le-sirh)
 
 ### « Raconte une automatisation dont tu es fier. », « Raconte une erreur que tu as faite en production. »
+
+**En clair.** Une bonne histoire d'automatisation a un chiffre avant et un chiffre après. Une bonne histoire d'erreur montre comment je l'ai vue, limitée, et quel garde-fou j'ai ajouté pour qu'elle ne revienne pas.
 
 - Pour l'automatisation : la situation chiffrée avant (par exemple, des départs coupés en trois jours en moyenne), ce que j'ai construit, le chiffre après, et ce que je referais autrement.
 - Pour l'erreur : je choisis une vraie erreur, j'explique comment je l'ai détectée, ce que j'ai fait pour limiter l'impact, et le garde-fou que j'ai ajouté (anneaux, mode simulation, plafond de sécurité).
 - Je parle de ce que le système permettait, pas de qui a cliqué : c'est l'esprit du postmortem sans recherche de coupable.
 
+**La phrase à éviter** : « Je n'ai jamais fait d'erreur en production. » Le recruteur n'y croit pas, et il n'apprend rien sur ma façon de réagir.
+
+**Ma réponse en 30 secondes** :
+
+> « Exemple fictif, à remplacer par mon histoire : les départs étaient coupés en trois jours en moyenne, à la main, depuis un tableur. J'ai branché le SIRH sur le fournisseur d'identité avec un script testé et un mode simulation : les départs sont coupés en moins d'une heure, et la vérification du lendemain ne trouve plus d'accès restant. Mon erreur : une première version a suspendu deux comptes de service, parce qu'ils n'avaient pas de fiche RH. Je l'ai vue par l'alerte de la vérification, je les ai réactivés en dix minutes, et j'ai ajouté une liste d'exclusion et un plafond de comptes touchés par exécution. »
+
 **À relire** : [Raconter une expérience avec la méthode STAR](../../knowledge/culture-entreprise.md#raconter-une-experience-avec-la-methode-star), [Le postmortem sans recherche de coupable](../../knowledge/incidents.md#le-postmortem-sans-recherche-de-coupable)
 
 ### « Comment présentes-tu un changement qui touche toute l'entreprise en comité technique ? »
+
+**En clair.** Le comité veut savoir trois choses : pourquoi changer, qui va être gêné, et ce qu'on attend de lui. Un document court qui répond à ces trois questions vaut mieux qu'une présentation de trente diapositives.
 
 - Un document court plutôt que des diapositives : le problème, les options étudiées, mon choix et pourquoi.
 - Ce que ça casse et pour qui, et ce que je propose à ces personnes.
 - Le plan de déploiement par anneaux et le retour arrière de chaque étape.
 - Ce que je demande au comité, en une phrase.
+
+**La phrase à éviter** : « Je présente la solution technique en détail. » Le comité ne sait ni ce qui va casser ni ce qu'on lui demande de décider.
+
+**Ma réponse en 30 secondes** :
+
+> « J'apporte un document court plutôt que des diapositives. Il dit le problème, les options étudiées, mon choix et pourquoi. Il dit ce que le changement casse et pour qui, et ce que je propose à ces personnes. Il montre le plan de déploiement par anneaux, avec le retour arrière de chaque étape. Et il finit par ce que je demande au comité, en une phrase, par exemple : « valider l'obligation des passkeys pour tous au 1er mars ». »
 
 **À relire** : [Présenter en comité technique ou en revue d'architecture](../../knowledge/workplace.md#presenter-en-comite-technique-ou-en-revue-darchitecture), [ADR](../../knowledge/architecture.md#adr)
 

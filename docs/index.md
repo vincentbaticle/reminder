@@ -461,7 +461,7 @@ Pour chaque métier, les questions posées avec une piste de réponse et des lie
 
     Code lisible, tests, refactoring, revue et Git, API et bases, concurrence et cache, sécurité et production, conception de système.
 
-    *:material-calendar-check: Mis à jour le 01/12/2026*
+    *:material-calendar-check: Mis à jour le 02/12/2026*
 
     [:octicons-arrow-right-24: Questions](entretiens/software-engineer/questions.md) · [:octicons-arrow-right-24: Exercices](entretiens/software-engineer/exercices.md)
 

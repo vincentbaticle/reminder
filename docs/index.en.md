@@ -461,7 +461,7 @@ For each role, the questions asked with an answer outline and links to the Knowl
 
     Readable code, tests, refactoring, review and Git, APIs and databases, concurrency and caching, security and production, system design.
 
-    *:material-calendar-check: Updated on 2026-12-01*
+    *:material-calendar-check: Updated on 2026-12-02*
 
     [:octicons-arrow-right-24: Questions](entretiens/software-engineer/questions.md) · [:octicons-arrow-right-24: Exercises](entretiens/software-engineer/exercices.md)
 

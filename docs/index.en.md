@@ -431,7 +431,7 @@ For each role, the questions asked with an answer outline and links to the Knowl
 
     Architecture decisions, influence without authority, quality across several teams, incidents, measuring engineering, coaching.
 
-    *:material-calendar-check: Updated on 2026-12-01*
+    *:material-calendar-check: Updated on 2026-12-02*
 
     [:octicons-arrow-right-24: Questions](entretiens/staff-engineer/questions.md) · [:octicons-arrow-right-24: Exercises](entretiens/staff-engineer/exercices.md)
 

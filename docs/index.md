@@ -431,7 +431,7 @@ Pour chaque métier, les questions posées avec une piste de réponse et des lie
 
     Décisions d'architecture, influence sans autorité, qualité à l'échelle de plusieurs équipes, incidents, mesure de l'ingénierie, coaching.
 
-    *:material-calendar-check: Mis à jour le 01/12/2026*
+    *:material-calendar-check: Mis à jour le 02/12/2026*
 
     [:octicons-arrow-right-24: Questions](entretiens/staff-engineer/questions.md) · [:octicons-arrow-right-24: Exercices](entretiens/staff-engineer/exercices.md)
 

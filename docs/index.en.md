@@ -479,7 +479,7 @@ For each role, the questions asked with an answer outline and links to the Knowl
 
     ---
 
-    Identity and SSO, SCIM, joiners and leavers, MDM and zero-touch, endpoint security, workplace as code, Google Workspace and tenant hardening, SaaS and Slack, ITSM and L3 support, compromised account.
+    Identity and SSO, SCIM, joiners and leavers, MDM and zero-touch, endpoint security, workplace as code, Google Workspace and tenant hardening, SaaS and Slack, ITSM and L3 support, compromised account, network (DNS, Wi-Fi, TLS), hardware fleet, vendors and continuity; 15 exercises with levels, hints and a scoring grid.
 
     *:material-calendar-check: Updated on 2026-12-02*
 

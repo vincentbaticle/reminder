@@ -479,7 +479,7 @@ Pour chaque métier, les questions posées avec une piste de réponse et des lie
 
     ---
 
-    Identité et SSO, SCIM, arrivées et départs, MDM et zero-touch, sécurité des postes, workplace as code, Google Workspace et durcissement du tenant, SaaS et Slack, ITSM et support N3, compte compromis.
+    Identité et SSO, SCIM, arrivées et départs, MDM et zero-touch, sécurité des postes, workplace as code, Google Workspace et durcissement du tenant, SaaS et Slack, ITSM et support N3, compte compromis, réseau (DNS, Wi-Fi, TLS), parc matériel, fournisseurs et continuité ; 15 exercices avec niveau, indices et grille de notation.
 
     *:material-calendar-check: Mis à jour le 02/12/2026*
 

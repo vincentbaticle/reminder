@@ -24,9 +24,13 @@ En entretien en direct, le recruteur regarde surtout **comment** je cherche, pas
 5. Je donne une solution simple, puis son retour arrière, ses risques pour la sécurité et la vie privée, et la façon de la mesurer.
 6. **Je termine par un exemple vécu** : « dans mon poste actuel, j'ai ramené la coupure des accès de trois jours à une heure... ». Les corrigés sont théoriques, c'est mon expérience chiffrée qui fait la différence.
 
+Chaque exercice indique son **niveau** (débutant : expliquer une notion ; intermédiaire : diagnostiquer et proposer une solution ; avancé : concevoir, gérer les risques et les cas limites). Si je bloque, j'ouvre les **indices progressifs** un par un, comme les informations qu'un recruteur donne au fil de l'entretien, avant de lire le corrigé. Après ma réponse orale, je **me note sur 20** avec la grille de l'exercice (compréhension, raisonnement technique, sécurité, communication), et je garde mes notes pour suivre ma progression.
+
 Les exemples sont volontairement petits pour tenir dans un entretien. Le Python vise la version 3.12 ; les noms d'API, de tables osquery et de ressources Terraform sont à vérifier dans la documentation de la version utilisée.
 
 ## Exercice 1. Automatiser arrivées et départs depuis le SIRH
+
+**Niveau** : avancé (concevoir, gérer les risques et les cas limites)
 
 ### En clair
 
@@ -81,6 +85,11 @@ Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus
 - « Que fait-on des groupes : le script les gère-t-il, ou des règles du fournisseur d'identité les calculent-elles depuis l'équipe ? » (Des règles existent déjà dans le fournisseur d'identité, depuis l'attribut `department`.)
 - « L'adresse mail peut-elle changer ? » (Oui, après un mariage ou une faute de frappe corrigée ; seul `employee_id` est stable.)
 - « Les prestataires passent-ils par le SIRH ? » (Non, ils sont hors périmètre de l'exercice.)
+
+??? tip "Indices progressifs (à ouvrir un par un si je bloque)"
+    1. Avant d'appeler SCIM, je me demande comment je sais que le message vient vraiment du SIRH, et ce qui se passe si le même `event_id` arrive deux fois.
+    2. Je sépare la décision (créer, activer, désactiver, différer, ignorer) des appels réseau : une fonction pure qui reçoit l'événement, l'heure actuelle et le compte trouvé se teste sans réseau.
+    3. Je regarde `effective_at` : un départ dans trois semaines ne se traite pas maintenant, une arrivée crée un compte désactivé, et je cherche le compte par `externalId` (l'`employee_id`), jamais par l'adresse mail, que je ne supprime jamais.
 
 ### Corrigé attendu
 
@@ -184,11 +193,23 @@ Les cas plus rares (départ à l'heure, arrivée anticipée, adresse changée, r
 
 > « Le SIRH est la source de vérité, donc je pars de son webhook. Je vérifie d'abord la signature, sinon n'importe qui peut couper un compte. Je cherche le compte par l'identifiant du SIRH, pas par l'adresse mail. La décision est une fonction pure, testée sans réseau : créer, activer la veille, désactiver à l'heure du départ, jamais supprimer. Le traitement est idempotent, parce que le SIRH renvoie les événements, et il a un mode simulation. Une réconciliation chaque nuit rattrape les événements perdus, avec un plafond qui bloque un départ massif suspect. »
 
+**Je me note** (sur 20, juste après ma réponse orale) :
+
+| Critère | Ce qui vaut 5/5 | Ma note |
+|---|---|---|
+| Compréhension du problème | je fais préciser les renvois du SIRH, les dates futures, la règle « désactiver, jamais supprimer » et l'identifiant stable avant d'écrire une ligne | /5 |
+| Raisonnement technique | décision dans une fonction pure testée sans réseau, recherche par `externalId`, registre persistant avec clé unique sur `event_id`, rejeu sans doublon après un échec, code HTTP juste pour chaque résultat (401, 200, 202, 503, 500) | /5 |
+| Sécurité et gestion des risques | signature vérifiée en temps constant, `employee_id` validé avant le filtre SCIM, mode simulation, plafond qui bloque une désactivation massive | /5 |
+| Communication et priorisation | je pense à voix haute, je traite l'échec avant le cas nominal, et je cite la réconciliation nocturne et les mesures comme suite | /5 |
+| **Total** | | **/20** |
+
 <div class="exec-run" data-exercise="workplace-engineer/01-jml-webhook"></div>
 
 **À relire** : [Joiner, mover, leaver](../../knowledge/workplace.md#joiner-mover-leaver-le-cycle-de-vie-pilote-par-le-sirh), [Provisioning automatique : SCIM](../../knowledge/workplace.md#provisioning-automatique-scim), [Scripts sur les API d'administration](../../knowledge/workplace.md#scripts-sur-les-api-dadministration), [Webhook](../../knowledge/api-rest-async.md#webhook), [Idempotence](../../knowledge/architecture.md#idempotence)
 
 ## Exercice 2. Déboguer une connexion SAML qui échoue
+
+**Niveau** : intermédiaire (diagnostiquer et proposer une solution)
 
 ### En clair
 
@@ -231,6 +252,11 @@ Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus
 - « Qu'est-ce qui a changé ce week-end : certificat, domaine, version de l'application, serveurs ? » (Rien d'annoncé : ni domaine, ni version de l'application. Pour le fournisseur d'identité, la console est à ma disposition.)
 - « L'application a-t-elle plusieurs serveurs derrière un répartiteur de charge ? » (Oui, deux serveurs, qui reçoivent les connexions à tour de rôle.)
 - « Quel identifiant le fournisseur d'identité envoie-t-il dans `NameID` ? » (L'adresse mail de la personne, telle qu'elle est écrite dans l'annuaire.)
+
+??? tip "Indices progressifs (à ouvrir un par un si je bloque)"
+    1. Une seule application, tout le monde, depuis une heure précise : je cherche un écart de configuration entre le fournisseur d'identité et cette application, et je me demande ce qui a pu changer pendant le week-end.
+    2. Je capture la valeur `SAMLResponse` dans le navigateur, je la décode avec un parseur sûr, et je compare champ par champ : émetteur, audience, adresse de retour, dates, `NameID`, empreinte du certificat.
+    3. Le journal de l'application nomme le contrôle qui échoue. Pour la variante A, je regarde l'horloge du serveur fautif ; pour la variante B, la forme exacte de `NameID` comparée à l'identifiant connu de l'application.
 
 ### Corrigé attendu
 
@@ -306,11 +332,23 @@ Le journal dit `User not found`. `NameID` vaut `Ada.Lovelace@acme.example` alors
 
 > « Une seule application et tout le monde : c'est un écart de configuration, pas le fournisseur d'identité. Je capture la réponse SAML, je la décode avec un parseur sûr, et je compare émetteur, audience, adresse de retour, dates, identifiant et certificat. Ici, l'empreinte du certificat ne correspond pas : il a été renouvelé dimanche d'un seul côté. Je publie le nouveau certificat, je vérifie, et je mets les échéances dans un calendrier avec alerte. Si une connexion sur deux échouait, je regarderais l'horloge des serveurs ; si une seule personne échouait, son identifiant. »
 
+**Je me note** (sur 20, juste après ma réponse orale) :
+
+| Critère | Ce qui vaut 5/5 | Ma note |
+|---|---|---|
+| Compréhension du problème | je réduis le périmètre (une application, tout le monde, depuis lundi 9 h) avant de chercher, et je demande ce qui a changé et combien de serveurs tournent | /5 |
+| Raisonnement technique | je lis l'assertion champ par champ, je relie chaque symptôme à sa cause (certificat, horloge, identifiant) et je vérifie la correction par une vraie connexion | /5 |
+| Sécurité et gestion des risques | parseur XML sûr (`defusedxml`), pas de vérification de signature désactivée, pas de tolérance d'horloge élargie, réponse SAML jamais collée dans un ticket public | /5 |
+| Communication et priorisation | je pense à voix haute, je rétablis le service d'abord, puis je propose la liste des échéances de certificats et la sonde horaire | /5 |
+| **Total** | | **/20** |
+
 <div class="exec-run" data-exercise="workplace-engineer/02-saml-inspect"></div>
 
 **À relire** : [Déboguer une connexion SAML](../../knowledge/workplace.md#deboguer-une-connexion-saml), [Fournisseur d'identité et SSO](../../knowledge/workplace.md#fournisseur-didentite-et-sso), [Trouver la cause : déboguer méthodiquement](../../knowledge/incidents.md#trouver-la-cause-deboguer-methodiquement)
 
 ## Exercice 3. Trouver les postes non conformes avec osquery
+
+**Niveau** : intermédiaire (diagnostiquer et proposer une solution)
 
 ### En clair
 
@@ -346,6 +384,11 @@ Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus
 - « Le parc est-il entièrement sous osquery, et comment le sais-je ? » (Normalement oui, mais personne ne l'a vérifié ; l'inventaire du MDM et la liste des achats sont disponibles pour comparer.)
 - « Quelle version de macOS est la cible, et à partir de quand un poste est-il en retard ? » (macOS 15.6, la dernière mise à jour validée par l'équipe : un poste en dessous est en retard. Un poste qui n'a pas répondu depuis 7 jours est compté à part.)
 - « Qui lit les résultats, et que fait-on d'un poste non conforme : alerte, ticket, accès conditionnel ? » (L'auditeur veut un rapport daté, la sécurité veut les postes concernés. Le fournisseur d'identité sait déjà bloquer l'accès d'un poste qui échoue à une règle critique de Fleet.)
+
+??? tip "Indices progressifs (à ouvrir un par un si je bloque)"
+    1. Avant d'écrire une requête, je me demande comment je sais que les 420 Mac répondent bien à osquery, et ce que je fais de ceux qui ne répondent plus.
+    2. osquery stocke les versions comme du texte : je me demande dans quel ordre deux textes comme `'99.0'` et `'131.0'` sont rangés, et comment comparer un nombre à la place.
+    3. Dans Fleet, une règle passe quand la requête renvoie au moins une ligne. Je me demande ce que devient un poste sans Chrome avec une règle « Chrome est à jour », et je ne regarde que le volume racine pour le chiffrement.
 
 ### Corrigé attendu
 
@@ -405,11 +448,23 @@ Chiffres d'exemple. Les quatre postes muets comptent autant que les non conforme
 
 > « Je vérifie d'abord que le parc est entièrement couvert, en comparant osquery au MDM et aux achats. Pour le chiffrement, je ne regarde que le volume racine. Pour les versions, j'évite la comparaison de textes, qui fait disparaître les postes les plus en retard ; je compare la version majeure comme un nombre. Dans Fleet, une règle passe quand la requête renvoie une ligne, donc j'écris « aucune version vulnérable » plutôt que « Chrome à jour ». Je donne à l'auditeur conformes, non conformes et muets, avec la date, et je branche les règles critiques sur l'accès conditionnel. »
 
+**Je me note** (sur 20, juste après ma réponse orale) :
+
+| Critère | Ce qui vaut 5/5 | Ma note |
+|---|---|---|
+| Compréhension du problème | je fais préciser la version cible, qui lit le rapport, et je compare la couverture osquery avec le MDM et les achats | /5 |
+| Raisonnement technique | requêtes justes : volume racine pour le chiffrement, version majeure comparée comme un nombre, règles Fleet écrites dans le bon sens | /5 |
+| Sécurité et gestion des risques | je compte les postes muets à part, je branche les règles critiques sur l'accès conditionnel, et je n'oublie aucun poste non couvert | /5 |
+| Communication et priorisation | un rapport daté à trois colonnes pour l'auditeur, une correction en libre-service d'abord, une tendance plutôt qu'une liste de noms | /5 |
+| **Total** | | **/20** |
+
 <div class="exec-run" data-exercise="workplace-engineer/03-osquery-compliance"></div>
 
 **À relire** : [EDR et osquery](../../knowledge/workplace.md#edr-et-osquery), [Chiffrement du disque](../../knowledge/workplace.md#chiffrement-du-disque), [Conformité et preuves](../../knowledge/workplace.md#conformite-et-preuves), [Confiance de l'appareil et accès conditionnel](../../knowledge/workplace.md#confiance-de-lappareil-et-acces-conditionnel)
 
 ## Exercice 4. Concevoir l'arrivée zero-touch d'une recrue à distance
+
+**Niveau** : avancé (concevoir, gérer les risques et les cas limites)
 
 ### En clair
 
@@ -425,7 +480,7 @@ Chiffres d'exemple. Les quatre postes muets comptent autant que les non conforme
 - **Code d'accès temporaire** : un code qui ne sert qu'une fois et expire au bout d'une heure, juste le temps d'inscrire la passkey.
 
 !!! noob "As noob"
-    C'est remettre les clés d'un appartement à quelqu'un qu'on ne voit pas. Tout est prêt à l'avance, mais je n'envoie pas les clés dans une enveloppe que n'importe qui peut ouvrir. Je vérifie l'identité de la personne en visio, puis je lui donne un code qui ne marche qu'une fois, pour qu'elle crée sa propre clé. **Tout est prêt la veille, sauf le premier secret, donné au dernier moment à la bonne personne.**
+    C'est remettre les clés d'un appartement à quelqu'un qu'on ne voit pas. Tout est prêt à l'avance, mais je n'envoie pas les clés dans une enveloppe que n'importe qui peut ouvrir. Je vérifie l'identité de la personne selon une procédure écrite à l'avance, puis je lui donne un code qui ne marche qu'une fois, pour qu'elle crée sa propre clé. **Tout est prêt la veille, sauf le premier secret, donné au dernier moment à la bonne personne.**
 
 **Ce que le recruteur regarde.** Que je déroule toute la chaîne dans l'ordre, que je traite le premier secret sérieusement, et que je prévois ce qui peut rater (colis en retard, RH en retard).
 
@@ -449,6 +504,11 @@ Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus
 - « Comment la personne prouve-t-elle son identité la première fois, sans mot de passe envoyé par mail ? » (Aujourd'hui, le support envoie un mot de passe initial sur l'adresse personnelle. Le fournisseur d'identité sait émettre un code d'accès temporaire à usage unique, et accepte les passkeys.)
 - « Qui est son manager, et comment ses accès sont-ils décidés ? » (grace ; ada sera développeuse. Des règles du fournisseur d'identité donnent les groupes et les applications de l'équipe depuis l'attribut `department`.)
 
+??? tip "Indices progressifs (à ouvrir un par un si je bloque)"
+    1. Je pars de la source de vérité : à quel moment le SIRH connaît l'arrivée d'ada, et qu'est-ce qui doit être prêt la veille au soir ?
+    2. Je déroule la chaîne SIRH, fournisseur d'identité, revendeur, Apple Business Manager, MDM, portable, et je place chaque étape sur une chronologie J-15 à J+30.
+    3. Le point faible est le tout premier secret : je me demande comment ada prouve qui elle est sans mot de passe envoyé par mail, puis ce qui casse la promesse (saisie tardive, colis bloqué, portable acheté hors circuit).
+
 ### Corrigé attendu
 
 #### La chronologie
@@ -460,7 +520,7 @@ J-14  la commande du portable part chez le revendeur, numéro de série rattach�
 J-10  mail sur l'adresse personnelle d'ada : date, matériel prévu, contact, rien de secret
 J-4   portable livré chez ada, encore emballé, livraison suivie
 J-1   18 h : compte activé, groupes et applications de team-core créés par les règles
-J0    8 h 45 : visio de 10 minutes avec le support, pièce d'identité montrée à l'écran
+J0    8 h 45 : ada joint le support par le canal prévu, vérification d'identité selon la procédure
 J0    8 h 55 : ada reçoit un code d'accès temporaire à usage unique, valable 1 heure
 J0    9 h : ada allume le portable, il s'inscrit au MDM, ada inscrit sa passkey
 J0    9 h 30 : chiffrement actif, applications installées, poste prêt
@@ -519,7 +579,7 @@ La vérification d'identité ne s'improvise pas au support. C'est une procédure
 | la RH saisit l'arrivée trois jours avant | le portable n'arrive pas à temps | un délai de saisie convenu (10 jours ouvrés) et un indicateur de respect publié |
 | le portable est bloqué chez le transporteur | ada n'a rien le premier jour | un stock de portables de prêt déjà rattachés, envoyés en express |
 | le portable a été acheté sur un site grand public | il n'est pas rattaché, l'inscription automatique ne se fait pas | circuit d'achat imposé ; à défaut, inscription manuelle avec le support |
-| ada n'a pas de pièce d'identité à montrer en visio | pas de premier secret sûr | validation par le manager qui la connaît, ou envoi d'une clé de sécurité par courrier suivi |
+| ada ne peut pas passer la vérification prévue par la procédure (téléphone enregistré perdu, par exemple) | pas de premier secret sûr | validation par le manager qui la connaît, ou envoi d'une clé de sécurité par courrier suivi |
 
 #### Ce qu'un Workplace Engineer ajoute
 
@@ -529,11 +589,23 @@ La vérification d'identité ne s'improvise pas au support. C'est une procédure
 
 #### Réponse orale possible
 
-> « Je pars du SIRH, quinze jours avant. Le compte est créé désactivé, le portable est acheté par un circuit qui le rattache à l'entreprise par numéro de série, et livré emballé chez ada. La veille, le compte s'active et les règles de groupe donnent les accès de team-core. Le matin, le point délicat est le premier secret : pas de mot de passe par mail, mais une visio avec pièce d'identité et un code temporaire d'une heure, puis une passkey sur le poste géré. Je prévois les échecs : saisie tardive, colis bloqué, portable hors circuit. Et je mesure la part d'arrivants prêts à 9 h. »
+> « Je pars du SIRH, quinze jours avant. Le compte est créé désactivé, le portable est acheté par un circuit qui le rattache à l'entreprise par numéro de série, et livré emballé chez ada. La veille, le compte s'active et les règles de groupe donnent les accès de team-core. Le matin, le point délicat est le premier secret : pas de mot de passe par mail, mais une vérification d'identité selon la procédure approuvée et un code temporaire d'une heure, puis une passkey sur le poste géré. Je prévois les échecs : saisie tardive, colis bloqué, portable hors circuit. Et je mesure la part d'arrivants prêts à 9 h. »
+
+**Je me note** (sur 20, juste après ma réponse orale) :
+
+| Critère | Ce qui vaut 5/5 | Ma note |
+|---|---|---|
+| Compréhension du problème | je fais préciser le délai de saisie RH, le circuit d'achat, la méthode du premier accès et la façon dont les droits sont décidés | /5 |
+| Raisonnement technique | chaîne complète dans l'ordre, compte créé désactivé puis activé la veille, inscription automatique par numéro de série, groupes calculés depuis `department` | /5 |
+| Sécurité et gestion des risques | aucun secret par mail, vérification d'identité selon une procédure approuvée (pas improvisée), code temporaire à usage unique, passkey sur le poste géré, solution pour une recrue qui ne peut pas passer la vérification | /5 |
+| Communication et priorisation | je traite les cas qui cassent la promesse avec une parade chacun, et je mesure la part d'arrivants prêts à 9 h | /5 |
+| **Total** | | **/20** |
 
 **À relire** : [Enrôlement zero-touch](../../knowledge/workplace.md#enrolement-zero-touch), [Arrivée et départ comme un produit](../../knowledge/workplace.md#arrivee-et-depart-comme-un-produit), [MFA résistante au phishing](../../knowledge/workplace.md#mfa-resistante-au-phishing), [Ingénierie sociale](../../knowledge/cybersecurite.md#ingenierie-sociale), [Onboarding (DevX)](../../knowledge/devx.md#onboarding)
 
 ## Exercice 5. Planifier une montée de version majeure de macOS
+
+**Niveau** : avancé (concevoir, gérer les risques et les cas limites)
 
 ### En clair
 
@@ -571,6 +643,11 @@ Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus
 - « Le MDM peut-il retarder la mise à jour et imposer une date, et par quel mécanisme ? » (Oui : tous les Mac sont supervisés, et le MDM prend en charge la gestion déclarative d'Apple.)
 - « Y a-t-il des périodes à éviter (clôture comptable, salon commercial) ? » (La finance clôture ses comptes les premiers jours de chaque mois : rien ne doit lui être imposé pendant la clôture.)
 - « Qui peut essayer la nouvelle version en premier ? » (L'équipe IT, avec ses 10 Mac, et des volontaires : chaque service peut en fournir quelques-uns, 40 en tout.)
+
+??? tip "Indices progressifs (à ouvrir un par un si je bloque)"
+    1. Le jour de la sortie, je me demande comment empêcher les salariés de lancer la mise à jour seuls avant que j'aie vérifié les outils critiques.
+    2. Je découpe le parc en groupes de plus en plus grands, et j'écris pour chacun, avant de commencer, la règle qui me fait arrêter.
+    3. Une version majeure de macOS ne se désinstalle pas : je me demande ce qui me sert de retour arrière, puis comment imposer la date aux retardataires sans les surprendre.
 
 ### Corrigé attendu
 
@@ -663,9 +740,21 @@ Numéro de version d'exemple. La date tombe un soir de semaine, jamais avant un 
 
 > « Le jour de la sortie, je diffère la mise à jour dans le MDM pour que personne ne la lance seul. Je construis une matrice de compatibilité des outils critiques, l'EDR en premier. Puis quatre anneaux, avec des critères d'arrêt écrits avant, plus longs au début parce qu'une version majeure ne se désinstalle pas : mon retour arrière, c'est arrêter les anneaux et documenter un contournement. J'impose ensuite une date par la gestion déclarative, un soir de semaine, après trois messages. Je suis la part du parc migré et les tickets par anneau, avec les refus d'accès comme garde-fou. »
 
+**Je me note** (sur 20, juste après ma réponse orale) :
+
+| Critère | Ce qui vaut 5/5 | Ma note |
+|---|---|---|
+| Compréhension du problème | je fais préciser les outils critiques, les capacités du MDM, les périodes à éviter (clôture de la finance) et les volontaires disponibles | /5 |
+| Raisonnement technique | gel le jour de la sortie, matrice de compatibilité, anneaux datés, date imposée par la gestion déclarative | /5 |
+| Sécurité et gestion des risques | critères d'arrêt écrits avant, retour arrière expliqué (arrêt des anneaux et contournement), prérequis EDR, échéance qui respecte la clôture | /5 |
+| Communication et priorisation | communication en trois temps, retours des volontaires dans la base de connaissances, indicateurs avec garde-fou | /5 |
+| **Total** | | **/20** |
+
 **À relire** : [Correctifs : cadence et délais](../../knowledge/workplace.md#correctifs-cadence-et-delais), [Déploiement par anneaux](../../knowledge/workplace.md#deploiement-par-anneaux), [Gestion déclarative des appareils Apple](../../knowledge/workplace.md#gestion-declarative-des-appareils-apple), [Déploiement progressif](../../knowledge/livraison.md#deploiement-progressif)
 
 ## Exercice 6. Répondre à un compte compromis
+
+**Niveau** : avancé (concevoir, gérer les risques et les cas limites)
 
 ### En clair
 
@@ -704,6 +793,11 @@ Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus
 - « Combien de temps les journaux de connexion et de messagerie sont-ils conservés ? » (30 jours pour les connexions, 90 jours pour la messagerie.)
 - « Quelle MFA grace utilise-t-elle, et comment la joindre ? » (Une notification à accepter sur son téléphone, comme toute la finance. Son numéro de téléphone est dans l'annuaire.)
 
+??? tip "Indices progressifs (à ouvrir un par un si je bloque)"
+    1. Les trois signaux vont dans le même sens : je me demande ce que coûte une erreur dans chaque sens (suspendre un compte sain, ou attendre sur un compte volé).
+    2. Changer le mot de passe ne déconnecte personne. Je liste toutes les portes que l'attaquant garde : sessions, jetons, méthode MFA ajoutée, consentements OAuth, règle de transfert.
+    3. Je retiens l'ordre contenir, préserver, enquêter, et je me demande par quel canal prévenir grace sans que l'attaquant le lise.
+
 ### Corrigé attendu
 
 #### Lire les signaux
@@ -727,7 +821,7 @@ Je n'attends pas d'être sûr pour agir. Si je me trompe et que je suspends un c
 02:25  export des journaux : connexions depuis 7 jours, messages envoyés, partages, règles
 02:40  étendue : 3 messages lus, aucun envoyé, 1 document partagé consulté
 03:00  point avec la sécurité : pas d'autre compte touché par la même adresse IP
-08:30  grace appelée sur son téléphone, explication, nouvelle passkey inscrite en visio
+08:30  grace appelée sur son téléphone, identité vérifiée selon la procédure, nouvelle passkey inscrite
 09:00  compte réactivé ; la comptabilité prévenue de vérifier tout changement de coordonnées bancaires
 ```
 
@@ -776,13 +870,25 @@ DELETE https://acme.okta.com/api/v1/users/00u5grace/sessions?oauthTokens=true
 
 #### Réponse orale possible
 
-> « Les signaux concordent, donc j'agis sans attendre d'être sûr. Je contiens d'abord : suspendre sans supprimer, révoquer les sessions et les jetons, retirer la MFA inscrite cette nuit, les consentements OAuth et la règle de transfert. Changer le mot de passe seul ne sert à rien. Ensuite je préserve : export des journaux avant qu'ils n'expirent. Puis l'étendue avec la sécurité, qui pilote l'enquête. Je préviens grace par téléphone, pas par mail. Je rétablis avec une passkey inscrite en visio, et le postmortem vise la MFA par notification, pas grace. »
+> « Les signaux concordent, donc j'agis sans attendre d'être sûr. Je contiens d'abord : suspendre sans supprimer, révoquer les sessions et les jetons, retirer la MFA inscrite cette nuit, les consentements OAuth et la règle de transfert. Changer le mot de passe seul ne sert à rien. Ensuite je préserve : export des journaux avant qu'ils n'expirent. Puis l'étendue avec la sécurité, qui pilote l'enquête. Je préviens grace par téléphone, pas par mail. Je rétablis avec une passkey, inscrite après la procédure de vérification d'identité, et le postmortem vise la MFA par notification, pas grace. »
+
+**Je me note** (sur 20, juste après ma réponse orale) :
+
+| Critère | Ce qui vaut 5/5 | Ma note |
+|---|---|---|
+| Compréhension du problème | je lis les trois signaux, je décide d'agir sans attendre la certitude, et je fais préciser runbook, droits, durée des journaux et MFA de grace | /5 |
+| Raisonnement technique | confinement complet dans l'ordre : suspendre, révoquer sessions et jetons, retirer MFA et consentements de la nuit, supprimer la règle, exporter les journaux | /5 |
+| Sécurité et gestion des risques | pas de suppression du compte, preuves gardées avant expiration, sécurité prévenue, retour avec une passkey et pas la même MFA par notification | /5 |
+| Communication et priorisation | chaque action notée avec l'heure, grace prévenue par téléphone, comptabilité alertée sur les coordonnées bancaires, postmortem qui vise la MFA et pas grace | /5 |
+| **Total** | | **/20** |
 
 <div class="exec-run" data-exercise="workplace-engineer/06-contain-account"></div>
 
 **À relire** : [Compte compromis : contenir, puis enquêter](../../knowledge/workplace.md#compte-compromis-contenir-puis-enqueter), [Le cycle de vie d'un incident](../../knowledge/incidents.md#le-cycle-de-vie-dun-incident), [Les rôles pendant l'incident](../../knowledge/incidents.md#les-roles-pendant-lincident), [Le postmortem sans recherche de coupable](../../knowledge/incidents.md#le-postmortem-sans-recherche-de-coupable), [MFA résistante au phishing](../../knowledge/workplace.md#mfa-resistante-au-phishing)
 
 ## Exercice 7. Choisir quoi automatiser à partir d'un export de tickets
+
+**Niveau** : intermédiaire (diagnostiquer et proposer une solution)
 
 ### En clair
 
@@ -825,6 +931,11 @@ Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus
 - « Les catégories sont-elles fiables, ou choisies au hasard par les salariés ? » (Choisies par l'agent à la clôture du ticket : plutôt fiables, mais certaines se recouvrent, et quelques lignes n'en ont pas.)
 - « Le temps de traitement est-il saisi, ou calculé entre ouverture et fermeture ? » (Saisi par l'agent à la clôture, dans `handling_minutes` ; il manque sur quelques lignes.)
 - « Qu'est-ce qui est déjà automatisé, et qu'est-ce qui coûte cher à l'entreprise en dehors du support, comme une personne bloquée une journée ? » (Rien n'est automatisé : accès, arrivées et matériel se font à la main. Une personne qui attend un accès reste souvent bloquée une demi-journée.)
+
+??? tip "Indices progressifs (à ouvrir un par un si je bloque)"
+    1. Le nombre de tickets ne dit pas où part le temps : je me demande quelle colonne du fichier donne le coût réel de chaque catégorie.
+    2. Je calcule, par catégorie, les heures totales, la médiane et le taux de réouverture, et je prévois les lignes sans minutes ou sans catégorie.
+    3. Un fort taux de réouverture veut dire que la réponse donnée ne règle pas le problème : je me demande si c'est un geste à automatiser ou une cause à trouver, puis je chiffre le gain avec des hypothèses écrites.
 
 ### Corrigé attendu
 
@@ -885,11 +996,23 @@ Avec un trimestre de 13 semaines, les trois automatisations rendent environ 194 
 
 > « Je ne classe pas par nombre de tickets, mais par temps passé, et je regarde le taux de réouverture. Les accès aux applications pèsent le plus : ils deviennent des groupes calculés et un formulaire avec validation. Les arrivées sont peu nombreuses mais chères, et elles coûtent aussi la première journée de la personne. Le Wi-Fi n'est pas à automatiser : les réouvertures disent qu'il y a une cause à trouver. Je chiffre le gain en heures avec des hypothèses écrites, je compare au coût, et je refais la même mesure le trimestre suivant. »
 
+**Je me note** (sur 20, juste après ma réponse orale) :
+
+| Critère | Ce qui vaut 5/5 | Ma note |
+|---|---|---|
+| Compréhension du problème | je fais préciser la fiabilité des catégories, l'origine des minutes et ce qui coûte en dehors du support (une personne bloquée) | /5 |
+| Raisonnement technique | classement par heures passées, médiane plutôt que moyenne, lignes incomplètes gérées, lecture juste des réouvertures | /5 |
+| Sécurité et gestion des risques | hypothèses de gain écrites et signalées comme estimations, catégories vérifiées sur un échantillon avant de décider, satisfaction en garde-fou | /5 |
+| Communication et priorisation | trois automatisations justifiées par le tableau, gain comparé au coût, et la même mesure refaite le trimestre suivant | /5 |
+| **Total** | | **/20** |
+
 <div class="exec-run" data-exercise="workplace-engineer/07-ticket-report"></div>
 
 **À relire** : [Files de tickets, portail en libre-service et base de connaissances](../../knowledge/workplace.md#files-de-tickets-portail-en-libre-service-et-base-de-connaissances), [ITIL 4 : incident, demande, problème, changement](../../knowledge/workplace.md#itil-4-incident-demande-probleme-changement), [Retour sur investissement](../../knowledge/culture-entreprise.md#retour-sur-investissement)
 
 ## Exercice 8. Concevoir le départ côté SaaS, avec transfert des données
+
+**Niveau** : intermédiaire (diagnostiquer et proposer une solution)
 
 ### En clair
 
@@ -926,6 +1049,11 @@ Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus
 - « Quelle est la politique de conservation, et une conservation légale est-elle en cours ? » (Un compte est gardé 60 jours après le départ, puis archivé et supprimé. Aucune conservation légale ne vise grace, mais le processus doit le vérifier à chaque départ.)
 - « Qui reçoit les fichiers et la boîte mail : le manager, ou une personne désignée par la RH ? » (Le manager, ici ada. La politique limite l'accès à la boîte à quelques semaines, parce qu'elle peut contenir des échanges privés ou RH.)
 - « À quelle heure les accès doivent-ils tomber ? » (Le 30 novembre à 18 h, à la fin de sa dernière journée.)
+
+??? tip "Indices progressifs (à ouvrir un par un si je bloque)"
+    1. Je range d'abord les applications selon ce que la coupure du compte central fait vraiment dans chacune : avec SSO et SCIM, avec SSO seul, sans SSO.
+    2. Je me demande ce qui se passe si grace est la seule personne à pouvoir administrer un outil, et je l'ordonne avant toute désactivation.
+    3. Je pense aux données (fichiers, boîte mail, licences), à la conservation légale à vérifier, puis à la façon de prouver à J+1 qu'il ne reste aucun compte actif.
 
 ### Corrigé attendu
 
@@ -977,11 +1105,23 @@ Exemple de plan produit pour grace :
 
 > « Je range les applications en quatre cas : SSO et SCIM, SSO seul, sans SSO, et seule propriétaire. Le piège est le dernier : je transfère l'administration avant de désactiver, sinon l'outil devient orphelin avec les données clients dedans. À l'heure du départ, je suspends et je révoque, SCIM désactive ce qu'il peut, des tâches couvrent le reste. Les fichiers passent au manager, la boîte est partagée quelques semaines dans la limite de la politique, et je vérifie la conservation légale avant de supprimer. Une vérification à J+1 confirme qu'il ne reste rien. »
 
+**Je me note** (sur 20, juste après ma réponse orale) :
+
+| Critère | Ce qui vaut 5/5 | Ma note |
+|---|---|---|
+| Compréhension du problème | je fais préciser l'inventaire, la politique de conservation, la conservation légale, le destinataire des données et l'heure de départ | /5 |
+| Raisonnement technique | quatre cas bien distingués, plan ordonné qui transfère l'administration avant de désactiver, tâches pour les applications sans SCIM ou sans SSO | /5 |
+| Sécurité et gestion des risques | accès tous fermés à l'heure dite, accès à la boîte limité par la politique, conservation légale vérifiée avant toute suppression | /5 |
+| Communication et priorisation | manager informé du transfert des fichiers, vérification à J+1, alerte mensuelle sur les applications à un seul administrateur | /5 |
+| **Total** | | **/20** |
+
 <div class="exec-run" data-exercise="workplace-engineer/08-offboarding-plan"></div>
 
 **À relire** : [Départ : conserver et transférer les données](../../knowledge/workplace.md#depart-conserver-et-transferer-les-donnees), [Prolifération SaaS et shadow IT](../../knowledge/workplace.md#proliferation-saas-et-shadow-it), [Joiner, mover, leaver](../../knowledge/workplace.md#joiner-mover-leaver-le-cycle-de-vie-pilote-par-le-sirh), [Scripts sur les API d'administration](../../knowledge/workplace.md#scripts-sur-les-api-dadministration)
 
 ## Exercice 9. Gérer les groupes du fournisseur d'identité en Terraform
+
+**Niveau** : avancé (concevoir, gérer les risques et les cas limites)
 
 ### En clair
 
@@ -1020,6 +1160,11 @@ Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus
 - « Qui doit relire un changement d'accès : l'équipe IT seule, ou aussi le propriétaire de l'application ? » (L'équipe IT relit chaque changement ; le propriétaire de l'application doit aussi relire quand son application change.)
 - « Que fait-on des groupes déjà créés à la main : on les importe, ou on les recrée ? » (C'est à moi de choisir, mais ils portent les accès actuels : aucune coupure n'est acceptable pendant la reprise.)
 - « Où vit le code, et avec quelle CI ? » (Dans un projet GitLab, avec GitLab CI ; Terraform 1.9 et le fournisseur Okta.)
+
+??? tip "Indices progressifs (à ouvrir un par un si je bloque)"
+    1. Je ne liste jamais les personnes à la main : je me demande quel attribut venu du SIRH peut remplir chaque groupe tout seul.
+    2. Je décris les équipes dans une seule table et je génère un groupe, sa règle et ses affectations par équipe, puis je fais produire un plan dans chaque merge request.
+    3. Je me demande ce qui empêche une suppression accidentelle, y compris un renommage que Terraform prend pour « détruire puis recréer », et comment reprendre les groupes existants sans couper les accès.
 
 ### Corrigé attendu
 
@@ -1077,11 +1222,23 @@ Un piège moins visible : si je renomme une équipe dans le fichier (par exemple
 
 > « Je décris les équipes dans une seule table, et Terraform crée un groupe par équipe, une règle qui le remplit depuis l'attribut du SIRH, et les affectations d'applications au groupe. Jamais de liste de personnes. Chaque MR produit un plan, relu par un collègue, et un script bloque toute suppression de groupe, ce qui attrape aussi les renommages maladroits. Les groupes existants sont importés, pas recréés. Un plan chaque nuit détecte les changements faits à la main dans la console. »
 
+**Je me note** (sur 20, juste après ma réponse orale) :
+
+| Critère | Ce qui vaut 5/5 | Ma note |
+|---|---|---|
+| Compréhension du problème | je fais préciser l'attribut du SIRH, les relecteurs obligatoires, le sort des groupes existants et l'outil de CI | /5 |
+| Raisonnement technique | une table des équipes, des groupes remplis par règle, des affectations par groupe, un plan à chaque MR, des blocs `import` et `moved` | /5 |
+| Sécurité et gestion des risques | contrôle qui bloque toute suppression ou recréation, jeton dans un gestionnaire de secrets, droits de la console réduits, détection de la dérive chaque nuit | /5 |
+| Communication et priorisation | reprise sans coupure présentée en étapes, propriétaire de l'application comme relecteur obligatoire, indicateurs de couverture et de dérive | /5 |
+| **Total** | | **/20** |
+
 <div class="exec-run" data-exercise="workplace-engineer/09-terraform-groups"></div>
 
 **À relire** : [La configuration dans Git](../../knowledge/workplace.md#la-configuration-dans-git), [Groupes, rôles et revues d'accès](../../knowledge/workplace.md#groupes-roles-et-revues-dacces), [Gestionnaires de secrets](../../knowledge/securite.md#gestionnaires-de-secrets-pour-les-machines-et-pour-les-humains), [Modéliser les droits : RBAC](../../knowledge/securite.md#modeliser-les-droits-rbac-abac-rebac)
 
 ## Exercice 10. Durcir un tenant Google Workspace hérité
+
+**Niveau** : avancé (concevoir, gérer les risques et les cas limites)
 
 ### En clair
 
@@ -1120,6 +1277,11 @@ Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus
 - « Avec quels partenaires partage-t-on des documents ? » (Un cabinet comptable et deux agences.)
 - « Le juridique a-t-il fixé des durées de conservation, et y a-t-il un contentieux en cours ? » (5 ans pour les mails, et aucun contentieux en cours.)
 - « Quelle édition de Google Workspace ? » (Une édition qui inclut Vault.)
+
+??? tip "Indices progressifs (à ouvrir un par un si je bloque)"
+    1. Je ne change rien avant d'avoir mesuré : je liste les chiffres que je relève la première semaine pour avoir une base.
+    2. J'ordonne les actions par risque réduit sur gêne causée : je me demande ce qui ferme beaucoup de risque en gênant peu de monde, et ce qui demande d'abord d'ouvrir une voie validée.
+    3. DMARC passe en rejet par étapes : je me demande ce que les rapports en `p=none` m'apprennent sur les expéditeurs légitimes, comme la plateforme de paie, et quel critère écrit me fait passer à l'étape suivante.
 
 ### Corrigé attendu
 
@@ -1186,7 +1348,861 @@ Je refais l'audit chaque mois avec le même script, et je présente les mêmes l
 
 > « Je commence par mesurer avec un script sur l'API Directory : super-administrateurs, comptes sans validation en deux étapes, applications tierces, liens publics. Puis j'ordonne par risque réduit sur gêne causée : les super-administrateurs et DKIM la première semaine, DMARC en observation pour découvrir les expéditeurs, la validation en deux étapes par vagues, le transfert automatique interdit. Ensuite les applications tierces et le partage externe, en ouvrant une voie validée avant de fermer. DMARC passe en rejet par étapes, sur un critère écrit. Vault avec la validation du juridique, et je garde la réorganisation des UO pour la fin, parce que c'est elle qui change le plus de réglages d'un coup. Tout passe par une UO pilote, et je remesure chaque mois. »
 
+**Je me note** (sur 20, juste après ma réponse orale) :
+
+| Critère | Ce qui vaut 5/5 | Ma note |
+|---|---|---|
+| Compréhension du problème | je fais préciser les expéditeurs du domaine, les partenaires, les durées de conservation et l'édition, et je mesure avant de changer | /5 |
+| Raisonnement technique | plan semaine par semaine justifié, DMARC par étapes avec critère chiffré, UO réorganisées en dernier, partage externe et applications tierces avec voie validée | /5 |
+| Sécurité et gestion des risques | super-administrateurs réduits et protégés d'abord, transfert externe interdit, règle Vault validée par le juridique, UO pilote pour chaque changement | /5 |
+| Communication et priorisation | annonce avant chaque changement, procédure N1 prête avant le lancement, document court pour le comité technique, remesure chaque mois avec garde-fou | /5 |
+| **Total** | | **/20** |
+
 **À relire** : [Google Workspace en profondeur](../../knowledge/workplace.md#google-workspace-en-profondeur), [Gmail : authentifier le domaine](../../knowledge/workplace.md#gmail-authentifier-le-domaine-et-bloquer-lhameconnage), [Vault](../../knowledge/workplace.md#vault-conservation-et-conservation-legale), [Applications tierces, accès contextuel et centre d'alertes](../../knowledge/workplace.md#applications-tierces-acces-contextuel-et-centre-dalertes)
+
+## Exercice 11. Diagnostiquer un problème de DNS, de Wi-Fi ou de VPN
+
+**Niveau** : intermédiaire (diagnostiquer et proposer une solution)
+
+### En clair
+
+**La situation.** Lundi matin, au bureau de Lyon, plusieurs salariés écrivent au support : « internet ne marche plus ». En réalité, certains sites s'ouvrent et d'autres non. Je dois trouver à quel étage du réseau se trouve la panne, avec quelques commandes simples, au lieu de redémarrer la borne Wi-Fi au hasard. Le recruteur me donne ensuite deux autres versions de la panne.
+
+**Les mots à connaître.**
+
+- **Adresse IP** : le numéro de l'ordinateur sur le réseau, comme `10.20.4.57`. Sans adresse IP valide, l'ordinateur ne peut parler à personne.
+- **DHCP** : le service du réseau qui donne automatiquement à chaque appareil qui se connecte une adresse IP, l'adresse de la passerelle et celle du serveur DNS. Un Mac qui n'a rien reçu se donne tout seul une adresse en `169.254.x.x`, qui ne mène nulle part.
+- **Passerelle** : la porte de sortie du réseau local vers les autres réseaux et vers internet, en général le routeur ou le pare-feu du bureau, ou la box à la maison.
+- **DNS** : l'annuaire qui traduit un nom (`wiki.corp.acme.example`) en adresse IP. Le **résolveur** est le serveur DNS que mon ordinateur interroge.
+- **Couche 3** : dans le découpage en couches des réseaux, l'étage des adresses IP et des routes. Les « réflexes L3 », ce sont les vérifications de cet étage : ai-je une adresse, une passerelle, une route vers la destination ?
+- **VPN en tunnel partagé** (*split tunnel*) : le VPN relie mon ordinateur au réseau de l'entreprise ; en tunnel partagé, seul le trafic vers les réseaux de l'entreprise passe dans le tunnel, le reste sort directement par la box.
+- **ping et traceroute** : `ping` demande « es-tu là ? » à une adresse ; `traceroute` affiche chaque routeur traversé jusqu'à elle.
+
+!!! noob "As noob"
+    C'est un colis qui n'arrive pas. Avant d'accuser le transporteur, je vérifie dans l'ordre : ai-je bien une adresse (sinon personne ne peut me livrer), ma rue est-elle desservie (la passerelle), l'annuaire donne-t-il la bonne adresse au livreur (le DNS), et le livreur prend-il la bonne route (les routes, le VPN). **Je vérifie étage par étage, du bas vers le haut, et je m'arrête au premier étage qui échoue.**
+
+**Ce que le recruteur regarde.** Que je réduise le problème avant d'agir (qui, où, depuis quand, quels sites), que je teste par adresse IP puis par nom pour séparer le réseau du DNS, et que je lise les sorties des commandes au lieu de deviner.
+
+### Énoncé
+
+Lundi 9 h 20, au bureau de Lyon de `acme.example` (80 personnes sur place). Pendant le week-end, un prestataire a remplacé les bornes Wi-Fi et créé un nouveau réseau `acme-staff`. Depuis ce matin, grace écrit : « internet ne marche plus ». Le support confirme : le webmail et les sites publics s'ouvrent, mais le wiki interne `wiki.corp.acme.example` et l'outil de notes de frais interne affichent « Impossible de trouver le serveur ». Les salariés en télétravail, connectés au VPN, n'ont aucun problème. Je peux lancer des commandes sur le Mac de grace ; quand je lance une commande, le recruteur me montre la sortie.
+
+Ensuite, le recruteur ajoute deux variantes, à traiter chacune comme un nouvel incident :
+
+- **Variante A** : ada, en télétravail, est connectée au VPN. Le nom du wiki se résout bien, mais la page ne charge jamais. Ses collègues en télétravail n'ont aucun souci.
+- **Variante B** : au bureau, à partir de 10 h, chaque personne qui arrive voit le Wi-Fi « connecté », mais rien ne marche, ni le webmail ni le wiki. Les personnes arrivées plus tôt travaillent normalement.
+
+**Ce qu'on me demande**, en 30 minutes, à l'oral avec un terminal :
+
+1. Ma démarche, étage par étage, avec les commandes que je lance et ce que j'attends de chacune.
+2. La cause et la correction du cas de départ et de chaque variante.
+3. Ce que je mets en place pour que le support trouve seul la prochaine fois.
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Qui est touché : tout le bureau, un étage, un seul réseau Wi-Fi, ou aussi les personnes en télétravail ? » (Tout le bureau, sur `acme-staff` ; le télétravail sous VPN marche.)
+- « Qu'est-ce qui a changé récemment ? » (Les bornes Wi-Fi et le nouveau réseau `acme-staff`, ce week-end, par le prestataire. Rien d'autre d'annoncé.)
+- « Quels sites échouent exactement : tous, ou seulement les noms internes ? » (Seulement les noms en `corp.acme.example`.)
+- « Qui fait tourner le DNS interne et le DHCP du bureau ? » (Le DNS interne tourne sur deux serveurs, `192.168.1.10` et `192.168.1.11`, dans le réseau des serveurs `192.168.1.0/24`, qui date de la création de l'entreprise. Le DHCP du Wi-Fi est dans le pare-feu du bureau, configuré par le prestataire.)
+
+??? tip "Indices progressifs (à ouvrir un par un si je bloque)"
+    1. Les sites publics s'ouvrent : le Mac a donc une adresse et une sortie vers internet. Je me demande ce qui distingue un nom interne d'un nom public, et qui sait répondre pour chacun.
+    2. Je regarde quel serveur DNS le Mac interroge (la ligne `SERVER` de `dig`, ou `scutil --dns`), puis qui le lui a donné : c'est le DHCP du nouveau réseau.
+    3. Pour la variante A, je compare l'adresse du wiki avec l'adresse du réseau de la box d'ada. Pour la variante B, je regarde l'adresse IP du Mac : une adresse en `169.254` veut dire que le DHCP n'a rien donné, et je me demande ce qu'il lui reste à distribuer.
+
+### Corrigé attendu
+
+#### La démarche : du bas vers le haut
+
+1. **Périmètre** : tout le bureau, un seul réseau Wi-Fi, seulement les noms internes, depuis le changement de bornes. Les sites publics s'ouvrent, donc l'adresse, la passerelle et la sortie internet marchent. Je soupçonne le DNS, mais je le vérifie au lieu de le supposer.
+2. **Chaque étage a sa commande**, et je m'arrête au premier qui échoue :
+
+```mermaid
+flowchart TD
+    A["Le Mac a-t-il une adresse IP valide ?"] -->|"non, 169.254.x.x"| A1["DHCP : réseau, bail, adresses restantes"]
+    A -->|"oui"| B["La passerelle répond-elle au ping ?"]
+    B -->|"non"| B1["Wi-Fi, borne, réseau local"]
+    B -->|"oui"| C["Une adresse publique répond-elle, par son IP ?"]
+    C -->|"non"| C1["Sortie internet, pare-feu"]
+    C -->|"oui"| D["Le nom se résout-il, et par quel serveur DNS ?"]
+    D -->|"non"| D1["DNS : résolveur distribué, zone interne"]
+    D -->|"oui"| E["La route vers l'adresse obtenue est-elle la bonne ?"]
+    E -->|"non"| E1["Routes, VPN, réseaux qui se chevauchent"]
+    E -->|"oui"| F["Au-dessus : pare-feu, proxy, application"]
+```
+
+``` { .bash .ex-ref title="Référence · les commandes de chaque étage (macOS)" }
+# Exemple : adresse IP du Mac sur le Wi-Fi, puis tout ce que le DHCP lui a donné
+ipconfig getifaddr en0
+ipconfig getpacket en0
+# Exemple : la passerelle répond-elle ? une adresse publique répond-elle, sans passer par le DNS ?
+ping -c 3 10.20.4.1
+ping -c 3 1.1.1.1
+# Exemple : le nom se résout-il, et quel serveur a répondu ?
+dig wiki.corp.acme.example
+# Exemple : la même question, posée directement au DNS interne
+dig @192.168.1.10 wiki.corp.acme.example +short
+# Exemple : par où part le trafic vers une adresse, et quels routeurs il traverse
+route -n get 192.168.1.25
+traceroute -n 192.168.1.25
+```
+
+`nslookup wiki.corp.acme.example` donne la même information que `dig`, en moins détaillé ; sous Windows, `ipconfig /all` remplace `ipconfig getpacket`.
+
+#### Le cas de l'énoncé : le nouveau Wi-Fi distribue un DNS public
+
+Les deux premiers étages passent : le Mac de grace a l'adresse `10.20.4.57`, la passerelle et `1.1.1.1` répondent. Le troisième échoue :
+
+``` { .text .ex-illus title="Illustration · dig sur le Mac de grace (forme réelle, valeurs inventées)" }
+; <<>> DiG 9.10.6 <<>> wiki.corp.acme.example
+;; global options: +cmd
+;; Got answer:
+;; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 41213
+;; flags: qr rd ra; QUERY: 1, ANSWER: 0, AUTHORITY: 1, ADDITIONAL: 1
+
+;; QUESTION SECTION:
+;wiki.corp.acme.example.        IN      A
+
+;; Query time: 18 msec
+;; SERVER: 8.8.8.8#53(8.8.8.8)
+;; WHEN: Mon Dec 07 09:24:11 CET 2026
+```
+
+Deux lignes suffisent : `status: NXDOMAIN` (« ce nom n'existe pas ») et `SERVER: 8.8.8.8`. Le Mac a posé la question au résolveur public de Google, qui ne connaît pas la zone `corp.acme.example` : elle n'existe que sur les deux serveurs DNS internes. La même question posée directement au DNS interne répond `192.168.1.25`. Le paquet DHCP confirme d'où vient le mauvais résolveur :
+
+``` { .text .ex-illus title="Illustration · ipconfig getpacket en0, extrait (forme réelle, valeurs inventées)" }
+yiaddr = 10.20.4.57
+dhcp_message_type (uint8): ACK 0x5
+server_identifier (ip): 10.20.4.1
+lease_time (uint32): 0x93a80
+subnet_mask (ip): 255.255.255.0
+router (ip_mult): {10.20.4.1}
+domain_name_server (ip_mult): {8.8.8.8, 8.8.4.4}
+```
+
+Le prestataire a laissé les résolveurs par défaut de son modèle dans le DHCP du nouveau réseau. Les salariés sous VPN n'ont rien vu, parce que le client VPN leur donne les résolveurs internes.
+
+``` { .bash .ex-bad title="À éviter" }
+# À éviter : contourner sur chaque poste en écrivant l'adresse à la main
+sudo sh -c 'echo "192.168.1.25 wiki.corp.acme.example" >> /etc/hosts'
+```
+
+Ce qui se passe : la ligne répare un seul nom sur les dizaines d'applications internes, sur un seul Mac, et elle reste là pour toujours. Le jour où le wiki change d'adresse, ces Macs tombent en panne sans que personne ne comprenne pourquoi.
+
+``` { .text .ex-good title="Recommandé · options DHCP du réseau acme-staff (forme générique, la syntaxe dépend du pare-feu)" }
+# Bien : le DHCP distribue les résolveurs internes, qui savent aussi résoudre les noms publics
+subnet              10.20.4.0/24
+router              10.20.4.1
+domain-name-servers 192.168.1.10, 192.168.1.11
+domain-search       corp.acme.example
+```
+
+Après la correction, je demande un nouveau bail sur le Mac de grace (déconnecter puis reconnecter le Wi-Fi), je vide le cache DNS (`sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder`), et je refais `dig` : `status: NOERROR`, `SERVER: 192.168.1.10`. Puis je préviens le bureau que le Wi-Fi est réparé, et qu'il suffit de le couper et de le rallumer.
+
+**Risques.** Avec les résolveurs internes, tout le bureau dépend de deux serveurs : s'ils tombent tous les deux, plus aucun nom ne se résout, même public. Je garde donc deux serveurs sur deux machines différentes, et une sonde qui les surveille.
+
+#### Variante A : le nom se résout, mais la page ne charge jamais
+
+`dig` répond bien `192.168.1.25` par le résolveur du VPN. Mais `ping 192.168.1.25` ne répond pas, et la route montre le problème :
+
+``` { .text .ex-illus title="Illustration · route -n get 192.168.1.25 sur le Mac d'ada (forme réelle, valeurs inventées)" }
+   route to: 192.168.1.25
+destination: 192.168.1.0
+       mask: 255.255.255.0
+  interface: en0
+```
+
+Le trafic part par `en0`, le Wi-Fi de la maison, au lieu de l'interface du VPN (`utun3`, par exemple). La box d'ada utilise le réseau `192.168.1.0/24`, le même que le réseau des serveurs de l'entreprise. Pour le Mac, `192.168.1.25` est « juste à côté », sur le réseau de la maison : il ne l'envoie jamais dans le tunnel. `traceroute -n 192.168.1.25` n'affiche que des étoiles, dès le premier saut.
+
+La correction immédiate : ada change la plage d'adresses de sa box (par exemple `192.168.50.0/24`), avec l'aide du support. La correction durable : ne plus dépendre d'une plage aussi courante. Soit je renumérote le réseau des serveurs dans une plage peu utilisée par les box, soit, mieux, je publie les applications internes par <span class="term" data-term="ztna">ZTNA</span>, qui donne accès à chaque application par son nom sans ajouter de route sur le poste. Je compte aussi les tickets « VPN connecté mais rien ne marche » : s'ils sont nombreux, le chevauchement de réseaux en explique une bonne partie.
+
+#### Variante B : après 10 h, les nouveaux arrivants n'ont plus d'adresse
+
+`ipconfig getifaddr en0` répond `169.254.33.7` : le Mac n'a reçu aucune réponse du <span class="term" data-term="dhcp">DHCP</span> et s'est donné une adresse tout seul. Dans le pare-feu, le DHCP du réseau `acme-staff` affiche 253 baux attribués sur 253 : il n'a plus rien à distribuer. Le prestataire a gardé une plage d'environ 250 adresses (un `/24`) et une durée de bail de 7 jours. Or 80 personnes, avec un portable et un téléphone chacune, plus les téléphones dont l'adresse Wi-Fi privée change régulièrement (chaque nouvelle adresse prend un nouveau bail, à vérifier selon la version d'iOS et de macOS), remplissent la plage en une matinée. Les premiers arrivés ont leur bail ; les suivants n'ont rien.
+
+La correction : une plage plus grande (un `/22`, environ 1 000 adresses), un bail de 8 heures, les téléphones personnels envoyés sur le Wi-Fi invité, et une alerte quand 80 % de la plage est attribuée [seuils d'exemple].
+
+| Symptôme | Où regarder en premier | Cause probable |
+|---|---|---|
+| noms internes en échec, sites publics corrects, au bureau seulement | ligne `SERVER` de `dig`, options du DHCP | DHCP qui distribue un résolveur public |
+| nom résolu, mais rien ne répond, en télétravail sous VPN | `route -n get`, réseau de la box | réseau de la maison qui chevauche celui de l'entreprise |
+| Wi-Fi « connecté », adresse en `169.254`, pour les derniers arrivés | baux du DHCP | plage d'adresses épuisée |
+| tout échoue, même `ping` vers la passerelle | Wi-Fi, borne, certificat <span class="term" data-term="ieee-8021x">802.1X</span> | association au Wi-Fi refusée ou borne en panne |
+
+#### Ce qu'un Workplace Engineer ajoute
+
+- Un **article pour le support de niveau 1** : les quatre commandes dans l'ordre, ce qu'une sortie normale affiche, et le tableau des symptômes. Le support trouve seul la plupart des cas.
+- Une **sonde au bureau** qui résout un nom interne et un nom public chaque minute, depuis le réseau `acme-staff`, avec une alerte : la panne de ce lundi aurait été vue dimanche soir.
+- Une **liste de vérifications après chaque changement réseau**, imposée au prestataire : résolution d'un nom interne, options DHCP, place restante dans la plage, connexion 802.1X d'un poste géré.
+
+#### Réponse orale possible
+
+> « Je réduis d'abord : tout le bureau, un seul Wi-Fi, seulement les noms internes, depuis le changement de bornes. Puis je monte étage par étage : adresse IP, passerelle, une adresse publique par son IP, puis le DNS. dig répond NXDOMAIN, et surtout la ligne SERVER dit 8.8.8.8 : le nouveau DHCP distribue un résolveur public qui ne connaît pas notre zone interne. Je corrige les options du DHCP, pas les postes un par un, et je vérifie avec dig. Si le nom se résout sous VPN mais que rien ne répond, je regarde la route : souvent la box de la maison utilise le même réseau que nos serveurs. Si les derniers arrivés ont une adresse en 169.254, la plage du DHCP est pleine. Ensuite, un article pour le niveau 1 et une sonde qui résout un nom interne chaque minute. »
+
+:material-book-open-variant: Doc de référence : [RFC 1035, Domain Names: Implementation and Specification](https://datatracker.ietf.org/doc/html/rfc1035) (1987) ; [RFC 2131, Dynamic Host Configuration Protocol](https://datatracker.ietf.org/doc/html/rfc2131) (1997) ; [BIND 9, pages de manuel dont dig](https://bind9.readthedocs.io/en/latest/manpages.html) (consultée en décembre 2026)
+{ .doc-ref }
+
+**Je me note** (sur 20, juste après ma réponse orale) :
+
+| Critère | Ce qui vaut 5/5 | Ma note |
+|---|---|---|
+| Compréhension du problème | je fais préciser qui est touché, où, depuis quand et quels sites, et je relie le symptôme au changement de bornes du week-end | /5 |
+| Raisonnement technique | je monte étage par étage (adresse, passerelle, IP publique, DNS, route), je lis `status` et `SERVER` dans `dig`, et j'explique les trois causes sans deviner | /5 |
+| Sécurité et gestion des risques | je refuse le contournement par `/etc/hosts`, je garde deux résolveurs internes, et je propose ZTNA plutôt que d'élargir les routes du VPN | /5 |
+| Communication et priorisation | je corrige d'abord le DHCP qui touche 80 personnes, je préviens le bureau du geste à faire, puis j'outille le niveau 1 et la surveillance | /5 |
+| **Total** | | **/20** |
+
+**À relire** : [Réseau du bureau](../../knowledge/workplace.md#reseau-du-bureau), [Trouver la cause : déboguer méthodiquement](../../knowledge/incidents.md#trouver-la-cause-deboguer-methodiquement), [Niveaux de support et escalade](../../knowledge/workplace.md#niveaux-de-support-et-escalade), [Documenter pour le helpdesk et pour les salariés](../../knowledge/workplace.md#documenter-pour-le-helpdesk-et-pour-les-salaries)
+
+## Exercice 12. Comprendre pourquoi nos mails arrivent en indésirables chez Gmail
+
+**Niveau** : intermédiaire (diagnostiquer et proposer une solution)
+
+### En clair
+
+**La situation.** Depuis lundi, des clients de l'entreprise qui utilisent Gmail trouvent nos factures dans leurs indésirables, et certains ne les voient pas du tout. La comptabilité s'inquiète : des factures non lues, ce sont des paiements en retard. Je dois comprendre pourquoi Gmail se méfie de nos mails, en lisant les en-têtes d'un message et les enregistrements DNS du domaine, puis réparer sans ouvrir la porte aux usurpateurs.
+
+**Les mots à connaître.**
+
+- **En-têtes d'un mail** : les lignes techniques cachées au-dessus du message, qui disent par quels serveurs il est passé et quels contrôles il a réussis. Dans Gmail : menu du message, « Afficher l'original ».
+- **MX** : l'enregistrement DNS qui dit où livrer les mails **destinés** à `acme.example`. Il ne dit rien de qui a le droit d'envoyer.
+- **SPF** : la liste, publiée dans le DNS, des serveurs autorisés à envoyer pour un domaine. Elle est vérifiée sur l'adresse d'enveloppe (`Return-Path`), pas sur l'adresse affichée.
+- **DKIM** : une signature ajoutée à chaque mail par le serveur d'envoi ; le champ `d=` dit quel domaine signe.
+- **DMARC** : la règle publiée par le propriétaire du domaine affiché dans `From:`. Le mail passe DMARC seulement si SPF ou DKIM réussit **pour ce même domaine** ; sinon, le domaine dit quoi faire (rien, indésirables, rejet).
+- **Alignement** : le fait que le domaine contrôlé par SPF ou par DKIM soit le même que celui de `From:`. Un SPF réussi pour le domaine d'un prestataire ne compte pas pour `acme.example`.
+
+!!! noob "As noob"
+    C'est une lettre recommandée envoyée au nom de l'entreprise par une agence. Le destinataire regarde l'en-tête de la lettre (« acme.example »), puis le tampon (« certifié par l'agence »). Les deux sont vrais, mais ils ne parlent pas de la même société : l'entreprise a demandé, par une règle publique, qu'on se méfie d'une lettre à son nom sans son propre tampon. **Il ne suffit pas qu'un contrôle réussisse : il doit réussir pour le domaine affiché.**
+
+**Ce que le recruteur regarde.** Que je lise les en-têtes au lieu de deviner, que je comprenne l'alignement (le piège de cet exercice), que je ne confonde pas MX et SPF, et que je ne « répare » pas en affaiblissant la protection du domaine.
+
+### Énoncé
+
+`acme.example` envoie ses factures par un outil de facturation en ligne, `billing-saas.example`, avec l'adresse `factures@acme.example`. Jeudi dernier, l'équipe IT a fait passer DMARC de `p=none` à `p=quarantine`, comme prévu dans le plan de durcissement du domaine. Depuis lundi, plusieurs clients sur Gmail trouvent les factures dans leurs indésirables. Un client me transfère l'original d'une facture. Je peux lancer `dig` et lire la console de l'outil de facturation ; quand je regarde quelque chose, le recruteur me dit ce que j'y vois.
+
+Ensuite, deux variantes, à traiter chacune comme un nouvel incident :
+
+- **Variante A** : un client répond à une facture et reçoit un message d'erreur : l'adresse `factures@acme.example` n'existe pas.
+- **Variante B** : un mois plus tard, ce sont les réponses de l'outil de support client qui partent en indésirables, juste après que le marketing a ajouté un nouvel outil d'emailing au SPF.
+
+**Ce qu'on me demande**, en 30 minutes :
+
+1. Les lignes d'en-tête que je lis, et ce qu'elles disent.
+2. Les enregistrements DNS que je vérifie, avec les commandes.
+3. La cause et la correction du cas de départ et de chaque variante, et ce que je fais pour les factures déjà parties.
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Qu'est-ce qui a changé juste avant ? » (DMARC est passé en `p=quarantine` jeudi. Rien d'autre côté IT.)
+- « Tous les destinataires sont-ils touchés, ou surtout Gmail ? » (Surtout Gmail ; quelques clients sur d'autres messageries ne signalent rien, sans certitude.)
+- « Quels outils envoient au nom du domaine, et l'outil de facturation signe-t-il avec notre domaine ? » (Google Workspace, l'outil de facturation, l'outil de support client et l'outil d'emailing du marketing. Pour la signature, personne ne sait.)
+- « Lit-on les rapports DMARC ? » (Ils arrivent dans une boîte `dmarc-reports@acme.example` que personne n'ouvre.)
+
+??? tip "Indices progressifs (à ouvrir un par un si je bloque)"
+    1. Dans l'original du mail, je cherche la ligne `Authentication-Results` ajoutée par Gmail : elle donne le résultat de SPF, DKIM et DMARC, et pour quel domaine chacun a été vérifié.
+    2. SPF et DKIM peuvent réussir tous les deux pendant que DMARC échoue. Je compare le domaine de `smtp.mailfrom` et celui de `header.d` avec celui de `header.from`.
+    3. La correction se fait dans l'outil de facturation : lui faire signer avec le domaine `acme.example`. Pour la variante A, je regarde à quoi sert MX ; pour la variante B, je compte les recherches DNS du SPF.
+
+### Corrigé attendu
+
+#### Lire les en-têtes
+
+Dans « Afficher l'original », Gmail résume les trois contrôles en haut de la page, puis montre les en-têtes complets. Les lignes utiles :
+
+``` { .text .ex-illus title="Illustration · en-têtes de la facture reçue par le client (forme réelle des en-têtes Gmail, valeurs inventées)" }
+Return-Path: <bounces+8812@mail.billing-saas.example>
+From: Acme Facturation <factures@acme.example>
+DKIM-Signature: v=1; a=rsa-sha256; d=billing-saas.example; s=s1; ...
+Authentication-Results: mx.google.com;
+       dkim=pass header.i=@billing-saas.example header.s=s1;
+       spf=pass (google.com: domain of bounces+8812@mail.billing-saas.example designates 198.51.100.24 as permitted sender) smtp.mailfrom=bounces+8812@mail.billing-saas.example;
+       dmarc=fail (p=QUARANTINE sp=QUARANTINE dis=QUARANTINE) header.from=acme.example
+```
+
+Je lis trois domaines :
+
+| Contrôle | Résultat | Domaine vérifié | Aligné avec `From: acme.example` ? |
+|---|---|---|---|
+| SPF | pass | `mail.billing-saas.example` (adresse d'enveloppe) | non |
+| DKIM | pass | `billing-saas.example` (champ `d=`) | non |
+| DMARC | fail | `acme.example` | il faut au moins un des deux contrôles aligné |
+
+L'outil de facturation envoie correctement, mais en son propre nom technique. Tant que DMARC était en `p=none`, l'échec ne changeait rien. Depuis jeudi, `acme.example` demande lui-même de mettre en indésirables les mails qui échouent : Gmail obéit, `dis=QUARANTINE` le confirme.
+
+#### Vérifier le DNS du domaine
+
+``` { .bash .ex-ref title="Référence · lire les enregistrements du domaine avec dig" }
+# Exemple : la règle DMARC du domaine
+dig +short TXT _dmarc.acme.example
+# Exemple : la liste SPF des serveurs autorisés
+dig +short TXT acme.example
+# Exemple : la clé DKIM d'un sélecteur, ici celui que l'outil de facturation devrait utiliser
+dig +short TXT bill1._domainkey.acme.example
+# Exemple : où arrivent les mails destinés au domaine
+dig +short MX acme.example
+```
+
+``` { .text .ex-illus title="Illustration · réponses obtenues (valeurs inventées)" }
+"v=DMARC1; p=quarantine; rua=mailto:dmarc-reports@acme.example"
+"v=spf1 include:_spf.google.com include:mail.billing-saas.example ~all"
+(aucune réponse pour bill1._domainkey.acme.example)
+1 smtp.google.com.
+```
+
+Rien n'est faux dans ces enregistrements : ce qui manque, c'est la signature DKIM de l'outil de facturation au nom d'`acme.example`. Inscrire l'outil dans SPF ne suffit pas, puisque SPF est vérifié sur l'adresse d'enveloppe, qui reste chez l'outil. Les outils d'envoi proposent presque tous un réglage de « domaine authentifié » (le nom varie selon l'outil, à vérifier) : ils donnent deux ou trois enregistrements à publier, et signent ensuite avec `d=acme.example`.
+
+#### Réparer sans affaiblir le domaine
+
+``` { .text .ex-bad title="À éviter · zone DNS de acme.example" }
+; À éviter : ouvrir SPF à n'importe quel serveur de la planète
+acme.example.  TXT  "v=spf1 +all"
+```
+
+Ce qui se passe : DMARC échoue toujours, puisque le problème est l'alignement et pas la liste ; en prime, n'importe qui peut maintenant envoyer un mail qui passe SPF pour `acme.example`. Supprimer l'enregistrement DMARC serait aussi une mauvaise idée : je perds les rapports et la protection contre l'usurpation, pour tous les mails du domaine.
+
+``` { .text .ex-good title="Recommandé · zone DNS de acme.example (noms fournis par l'outil, à vérifier dans sa console)" }
+; Bien : l'outil de facturation signe avec d=acme.example, grâce à sa clé publiée chez nous
+bill1._domainkey.acme.example.  CNAME  bill1.dkim.billing-saas.example.
+bill2._domainkey.acme.example.  CNAME  bill2.dkim.billing-saas.example.
+; Bien : l'adresse d'enveloppe passe sous notre domaine, donc SPF s'aligne aussi
+bounces.acme.example.           CNAME  bounces.billing-saas.example.
+```
+
+Après publication, l'outil vérifie les enregistrements, j'envoie une facture de test à une boîte Gmail, et je relis `Authentication-Results` : `dkim=pass header.i=@acme.example`, `dmarc=pass`. Je garde `p=quarantine`.
+
+Et si la correction prend plusieurs jours (l'outil de facturation doit ouvrir un ticket chez son éditeur, par exemple) ? Je peux repasser DMARC en `p=none` **pour une durée écrite**, avec la comptabilité et la sécurité d'accord, plutôt que de laisser des factures en indésirables. C'est un <span class="term" data-term="accepted-risk">risque accepté</span>, daté, avec une date de retour à `p=quarantine` notée dans le ticket.
+
+Pour les factures déjà parties : la comptabilité sort la liste des factures envoyées depuis jeudi à des adresses Gmail, et les renvoie une fois la signature corrigée, avec un mot pour les clients qui ont un paiement en retard.
+
+#### Variante A : un client ne peut pas répondre
+
+Le message d'erreur reçu par le client dit `550 5.1.1 The email account that you tried to reach does not exist`. L'enregistrement <span class="term" data-term="mx-record">MX</span> pointe bien vers Google (`smtp.google.com`) : le mail arrive chez Google Workspace, qui ne trouve aucune boîte ni aucun groupe `factures@acme.example`. L'outil de facturation envoie avec cette adresse, mais personne ne l'a jamais créée côté Google. La correction : un groupe Google `factures@acme.example`, en boîte collaborative, avec la comptabilité dedans, et la réception des mails venant de l'extérieur autorisée. Le point à retenir : **MX dit où arrivent les mails, SPF, DKIM et DMARC disent qui peut envoyer**.
+
+#### Variante B : le SPF casse après l'ajout d'un outil
+
+Les en-têtes d'une réponse de l'outil de support disent `spf=permerror`. La norme SPF limite à 10 le nombre de recherches DNS faites pour évaluer la liste (RFC 7208) ; chaque `include:` en compte au moins une, et les `include:` des fournisseurs en contiennent d'autres. Avec le nouvel outil du marketing, la liste dépasse la limite : SPF échoue pour **tous** les mails du domaine. Les mails envoyés par Google ou par l'outil de facturation passent quand même DMARC grâce à leur DKIM aligné ; l'outil de support, qui ne compte que sur SPF, tombe en indésirables. La correction : retirer les `include:` d'outils qui n'envoient plus, configurer le DKIM aligné de l'outil de support, et vérifier le compte de recherches avant chaque ajout.
+
+| Symptôme | Ligne à lire | Cause probable |
+|---|---|---|
+| `spf=pass`, `dkim=pass`, `dmarc=fail` | domaines de `smtp.mailfrom`, `header.d`, `header.from` | outil tiers qui signe avec son propre domaine |
+| `spf=permerror` | `Authentication-Results`, compte des `include:` | plus de 10 recherches DNS dans SPF |
+| `dkim=fail (body hash did not verify)` | `DKIM-Signature` | message modifié après signature (pied de page ajouté par une passerelle) |
+| erreur `550 5.1.1` sur une réponse | MX, puis la console d'administration | adresse jamais créée côté réception |
+
+#### Ce qu'un Workplace Engineer ajoute
+
+- **Les rapports DMARC lus** chaque semaine, par un outil qui les agrège : ils auraient montré l'outil de facturation non aligné **avant** le passage en `p=quarantine`. C'est le critère qui manquait au plan.
+- **Un inventaire des expéditeurs** (outil, adresse utilisée, SPF ou DKIM aligné, propriétaire), mis à jour à chaque nouvel outil ; le marketing ne publie plus d'`include:` sans relecture.
+- **Google Postmaster Tools** pour suivre la réputation du domaine et le taux de plaintes pour spam, que Google demande de garder sous 0,3 % (consignes aux expéditeurs, à vérifier).
+
+#### Réponse orale possible
+
+> « Je demande l'original d'une facture et je lis Authentication-Results. SPF et DKIM réussissent, mais pour le domaine de l'outil de facturation, pas pour acme.example : DMARC échoue faute d'alignement. Tant qu'on était en p=none, ça ne se voyait pas ; depuis jeudi, on demande nous-mêmes à Gmail de mettre ces mails en indésirables. Je fais signer l'outil avec notre domaine, en publiant ses enregistrements DKIM, et j'aligne l'adresse d'enveloppe. Je n'ouvre pas SPF et je ne supprime pas DMARC. Si la correction traîne, je repasse en p=none pour une durée écrite. Je fais renvoyer les factures parties depuis jeudi, et je mets en place la lecture des rapports DMARC avant tout durcissement. »
+
+:material-book-open-variant: Doc de référence : [RFC 7489, DMARC](https://datatracker.ietf.org/doc/html/rfc7489) (2015) ; [RFC 7208, SPF](https://datatracker.ietf.org/doc/html/rfc7208) (2014) ; [RFC 6376, DKIM](https://datatracker.ietf.org/doc/html/rfc6376) (2011) ; [Gmail, « Trace an email with its full header »](https://support.google.com/mail/answer/29436?hl=en) (consultée en décembre 2026) ; [Google, « Email sender guidelines »](https://support.google.com/a/answer/81126?hl=en) (consultée en décembre 2026)
+{ .doc-ref }
+
+**Je me note** (sur 20, juste après ma réponse orale) :
+
+| Critère | Ce qui vaut 5/5 | Ma note |
+|---|---|---|
+| Compréhension du problème | je relie l'apparition du problème au passage en `p=quarantine`, et je distingue réception (MX) et envoi (SPF, DKIM, DMARC) | /5 |
+| Raisonnement technique | je lis `Authentication-Results`, j'explique l'alignement avec les trois domaines, et je trouve la limite des 10 recherches SPF dans la variante B | /5 |
+| Sécurité et gestion des risques | je refuse `+all` et la suppression de DMARC, et un éventuel retour en `p=none` est daté, validé et suivi | /5 |
+| Communication et priorisation | je traite d'abord les factures (signature, renvoi, mot aux clients), puis l'inventaire des expéditeurs et la lecture des rapports | /5 |
+| **Total** | | **/20** |
+
+**À relire** : [Gmail : authentifier le domaine et bloquer l'hameçonnage](../../knowledge/workplace.md#gmail-authentifier-le-domaine-et-bloquer-lhameconnage), [Durcir un tenant : la liste de contrôle](../../knowledge/workplace.md#durcir-un-tenant-la-liste-de-controle), [Console d'administration, unités organisationnelles et groupes](../../knowledge/workplace.md#console-dadministration-unites-organisationnelles-et-groupes), [Exercice 10](#exercice-10-durcir-un-tenant-google-workspace-herite)
+
+## Exercice 13. Un Mac ne s'inscrit plus dans le MDM
+
+**Niveau** : intermédiaire (diagnostiquer et proposer une solution)
+
+### En clair
+
+**La situation.** ada arrive lundi. Le support lui a préparé l'ancien MacBook de grace, partie le mois dernier : il l'a effacé, comme d'habitude. Mais au premier démarrage, le Mac ne propose pas l'écran de gestion de l'entreprise : il s'installe comme un Mac personnel, sans chiffrement imposé ni applications. Je dois trouver pourquoi, puis le recruteur me donne trois autres versions de la panne, dont une qui touche tout le parc.
+
+**Les mots à connaître.**
+
+- **MDM** : l'outil qui gère les Mac de l'entreprise à distance (réglages, applications, chiffrement, verrouillage).
+- **Apple Business Manager** (ABM) : le registre d'Apple qui dit « ce numéro de série appartient à acme.example, et il doit aller chez tel serveur MDM ».
+- **Assistant réglages** : les écrans du premier démarrage. Un Mac rattaché à l'entreprise y affiche un écran « Gestion à distance » et s'inscrit au MDM sans qu'on puisse refuser.
+- **APNs** (*Apple Push Notification service*) : le service d'Apple qui réveille un Mac pour lui dire « ton MDM a une commande pour toi ». Le MDM y accède avec un **certificat push**, valable un an.
+- **Libérer un appareil** : dans ABM, retirer définitivement un numéro de série du compte de l'entreprise. C'est fait pour une revente, et ça ne s'annule pas.
+- **Inspection HTTPS** : un pare-feu ou un proxy qui déchiffre le trafic chiffré pour l'analyser, en se faisant passer pour le site visité.
+
+!!! noob "As noob"
+    Le Mac neuf est un nouvel employé qui arrive à l'accueil d'un grand immeuble. Il demande au registre central (ABM) : « pour quelle entreprise je travaille, et à quel étage je dois aller ? ». Si le registre l'envoie à l'ancien étage, s'il ne le connaît plus, si l'interphone de l'étage est en panne (APNs), ou si le vigile de l'entrée fouille son courrier scellé (l'inspection HTTPS), il ne trouve jamais son bureau. **Je vérifie dans l'ordre : le registre, l'adresse donnée, l'interphone, la route.**
+
+**Ce que le recruteur regarde.** Que je sépare un problème d'un seul Mac d'un problème de tout le parc, que je sache où lire l'état d'inscription sur le Mac et dans ABM, que je connaisse les échéances annuelles qui cassent tout, et que je n'inscrive pas le Mac « à la main » pour aller vite.
+
+### Énoncé
+
+`acme.example` a 420 Mac, achetés chez un revendeur qui les rattache au compte ABM de l'entreprise. L'an dernier, l'entreprise a changé de MDM : l'ancien serveur, `legacy-mdm`, existe encore dans ABM, à côté du nouveau, `mdm-acme`. Lundi, le MacBook de grace, effacé pour ada, s'installe comme un Mac personnel. Je dispose de la console ABM, de la console du MDM, et d'un terminal sur le Mac. Quand je regarde quelque chose, le recruteur me dit ce que j'y vois.
+
+Ensuite, trois variantes, à traiter chacune comme un nouvel incident :
+
+- **Variante A** : un mardi matin, plus aucune commande n'arrive aux Mac (verrouillage, installation d'application), et les Mac neufs échouent à l'inscription. La console du MDM affiche une bannière rouge.
+- **Variante B** : un autre Mac, effacé pour une nouvelle recrue, est introuvable dans ABM quand je cherche son numéro de série.
+- **Variante C** : les Mac neufs s'inscrivent sans souci chez les salariés en télétravail, mais restent bloqués à l'écran « Gestion à distance » quand on les installe au bureau, depuis le changement de pare-feu.
+
+**Ce qu'on me demande**, en 30 minutes :
+
+1. Ma démarche : comment je sais si le problème touche un Mac ou tout le parc, et où je regarde.
+2. La cause et la correction du cas de départ et de chaque variante.
+3. Ce que je mets en place pour que ces pannes ne reviennent pas.
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Un seul Mac est-il touché, ou aussi les Mac neufs livrés cette semaine ? » (Seulement ce Mac. Deux Mac neufs se sont inscrits normalement vendredi.)
+- « Ce Mac a-t-il déjà été géré par le MDM actuel ? » (Non : grace l'a reçu il y a deux ans, avant la migration, et il a été passé sur le nouveau MDM par un profil installé à la main.)
+- « Qui gère le compte ABM et le certificat push, et avec quel compte Apple ? » (L'équipe IT gère ABM. Le certificat push a été créé par un ancien administrateur, avec son compte Apple à lui.)
+- « Le Mac est-il installé au bureau ou ailleurs ? » (Au bureau, sur le Wi-Fi des salariés.)
+
+??? tip "Indices progressifs (à ouvrir un par un si je bloque)"
+    1. Deux Mac neufs se sont inscrits vendredi : le MDM, APNs et le réseau marchent. Le problème est propre à ce Mac, donc à sa fiche dans ABM.
+    2. Sur le Mac, `sudo profiles show -type enrollment` affiche ce que l'Assistant réglages a reçu d'Apple, dont l'adresse du serveur MDM. Je la compare avec celle du MDM actuel.
+    3. Pour la variante A, je cherche ce qui expire chaque année ; pour la variante B, je regarde le journal d'activité d'ABM ; pour la variante C, je regarde qui a signé le certificat présenté par les serveurs d'Apple depuis le bureau.
+
+### Corrigé attendu
+
+#### La démarche : un Mac ou tout le parc ?
+
+| Question | Si oui | Où je regarde |
+|---|---|---|
+| tous les Mac, y compris ceux déjà inscrits, ne reçoivent plus rien ? | panne commune : certificat push, jeton ABM, MDM | bannières de la console du MDM, dates d'expiration |
+| seulement les Mac installés à un endroit donné ? | réseau : filtrage, proxy, inspection HTTPS | même Mac sur un autre réseau, certificat présenté |
+| un seul Mac ? | sa fiche ABM : absent, libéré, attribué au mauvais serveur | ABM, puis `profiles` sur le Mac |
+
+Ici, deux Mac neufs se sont inscrits vendredi au même bureau : je regarde la fiche de ce Mac.
+
+#### Le cas de l'énoncé : attribué à l'ancien serveur MDM
+
+``` { .bash .ex-ref title="Référence · état d'inscription vu par le Mac (macOS, à lancer en administrateur)" }
+# Exemple : le Mac est-il inscrit, et par l'inscription automatique ?
+sudo profiles status -type enrollment
+# Exemple : ce qu'Apple a répondu au premier démarrage, dont l'adresse du serveur MDM
+sudo profiles show -type enrollment
+```
+
+``` { .text .ex-illus title="Illustration · sortie sur le Mac de grace (forme approximative, valeurs inventées, à vérifier)" }
+Enrolled via DEP: No
+MDM enrollment: No
+
+Device Enrollment configuration:
+{
+    ConfigurationURL = "https://legacy-mdm.acme.example/enroll";
+    IsMDMUnremovable = 1;
+    IsSupervised = 1;
+    OrganizationName = "acme.example";
+}
+```
+
+L'adresse est celle de l'ancien MDM, arrêté depuis la migration : le Mac l'appelle, n'obtient rien, et l'Assistant réglages continue comme pour un Mac personnel. Dans ABM, la fiche du numéro de série le confirme : « Serveur MDM : legacy-mdm ». Lors de la migration, l'équipe a changé la règle par défaut pour les Mac **neufs**, mais pas les Mac déjà en service, passés sur le nouveau MDM par un profil manuel. Chaque Mac de cette époque effacé et réattribué tombera dans le même piège.
+
+``` { .bash .ex-bad title="À éviter" }
+# À éviter : inscrire le Mac à la main avec le profil téléchargé, pour qu'ada ait son poste à 9 h
+open ~/Downloads/acme-enroll.mobileconfig
+```
+
+Ce qui se passe : le Mac est inscrit, mais pas supervisé, et ada peut retirer le profil de gestion dans les Réglages. Certains réglages réservés aux Mac supervisés ne s'appliquent pas, et si le Mac est volé puis effacé, il ne se réinscrit pas : l'entreprise ne peut plus le verrouiller.
+
+``` { .text .ex-good title="Recommandé" }
+1. ABM : fiche du numéro de série, « Modifier la gestion des appareils », serveur mdm-acme
+2. ABM : liste de tous les Mac encore attribués à legacy-mdm, réattribués en une fois
+3. MDM : synchronisation avec ABM, le Mac apparaît dans les appareils en attente
+4. Mac : effacement, puis Assistant réglages ; l'écran « Gestion à distance » apparaît
+5. Vérification : sudo profiles status -type enrollment répond « Enrolled via DEP: Yes »
+```
+
+Si la réattribution ne peut pas être faite avant 9 h, ada reçoit un Mac de prêt du stock, déjà inscrit, et je lui rends le sien dans la journée : elle ne commence pas sur un poste non géré.
+
+Sur un Mac déjà installé, `sudo profiles renew -type enrollment` relance la demande à Apple sans effacer (à vérifier selon la version de macOS) ; pour un Mac réattribué à une recrue, j'efface quand même, pour lui remettre un poste propre. Enfin, je supprime `legacy-mdm` d'ABM une fois qu'il n'a plus aucun appareil : un serveur fantôme attire toujours une erreur d'attribution.
+
+#### Variante A : plus rien ne passe, sur tout le parc
+
+La bannière dit que le certificat push a expiré hier. Le <span class="term" data-term="apns">certificat APNs</span> se renouvelle chaque année sur le portail des certificats push d'Apple. Sans lui, le MDM ne peut plus réveiller les Mac : aucune commande ne part, aucune inscription n'aboutit.
+
+Le piège est dans la façon de le renouveler. Il faut **renouveler** le certificat existant, avec le même compte Apple que celui qui l'a créé. Si je crée un **nouveau** certificat à la place, les Mac ne reconnaissent plus leur MDM, et chacun des 420 doit être réinscrit (à vérifier dans la documentation du MDM). Or le certificat a été créé avec le compte Apple personnel d'un ancien administrateur : la première étape est de retrouver ce compte, avec la RH et la personne si besoin, pas de cliquer sur « créer ».
+
+La prévention : un compte Apple géré, appartenant à l'équipe et pas à une personne, avec deux administrateurs ; une alerte 30 jours avant l'échéance du certificat push, et une autre pour le jeton du serveur MDM dans ABM, qui expire lui aussi chaque année (à vérifier).
+
+#### Variante B : le Mac a disparu d'ABM
+
+Le journal d'activité d'ABM montre que le numéro de série a été **libéré** au départ de son ancien utilisateur, par un technicien qui pensait « libérer la place » avant de réattribuer le Mac. Une libération est définitive : le Mac n'appartient plus à l'entreprise aux yeux d'Apple, et il ne se réinscrit plus jamais seul.
+
+La correction : rajouter le Mac au compte ABM avec Apple Configurator sur iPhone, qui sait ajouter un Mac déjà acheté. Pendant une période provisoire (30 jours, à vérifier), l'utilisateur peut encore retirer la gestion. Puis je corrige la procédure de départ : on **réattribue** un Mac dans le MDM, on ne le **libère** dans ABM qu'à la revente ou au recyclage, et cette étape est réservée à deux personnes.
+
+#### Variante C : ça marche à la maison, pas au bureau
+
+Depuis le bureau, je regarde qui a signé le certificat présenté par le serveur d'inscription d'Apple :
+
+``` { .bash .ex-ref title="Référence · qui signe le certificat présenté par un serveur d'Apple ?" }
+# Exemple : émetteur du certificat reçu pour le service d'inscription
+openssl s_client -connect mdmenrollment.apple.com:443 -servername mdmenrollment.apple.com </dev/null 2>/dev/null | openssl x509 -noout -issuer
+# Exemple : le port des notifications push est-il ouvert ?
+nc -vz -w 5 1-courier.push.apple.com 5223
+```
+
+``` { .text .ex-illus title="Illustration · réponses au bureau, puis à la maison (valeurs inventées)" }
+issuer=CN=acme-office-firewall-ca
+nc: connectx to 1-courier.push.apple.com port 5223 (tcp) failed: Operation timed out
+
+issuer=C=US, O=Apple Inc., CN=Apple Public Server RSA CA 12 - G1
+Connection to 1-courier.push.apple.com port 5223 [tcp] succeeded!
+```
+
+Au bureau, le certificat est signé par l'autorité du pare-feu : le nouveau pare-feu fait de l'inspection HTTPS. Apple l'écrit dans sa page sur les réseaux d'entreprise : ses services coupent toute connexion dont le trafic HTTPS est intercepté. En plus, le port 5223 des notifications push est fermé. La correction, sur le pare-feu : pas d'inspection vers les noms d'Apple listés dans cette page, et sortie autorisée vers `*.push.apple.com` sur les ports 443, 80, 5223 et 2197, ainsi que vers `deviceenrollment.apple.com`, `mdmenrollment.apple.com` et `iprofiles.apple.com` sur le port 443. Si le pare-feu ne filtre que par adresse IP, Apple indique la plage `17.0.0.0/8`.
+
+**Risques.** Une exception d'inspection trop large (« tout ce qui finit par .com ») ouvre un trou bien plus grand que nécessaire : je m'en tiens aux noms de la page d'Apple, et je relis cette page à chaque mise à jour, puisqu'elle change (dernière modification signalée en juillet 2026 lors de ma lecture).
+
+#### Ce qu'un Workplace Engineer ajoute
+
+- **Une alerte calendrier et une alerte du MDM** pour les deux échéances annuelles (certificat push, jeton ABM), avec un propriétaire nommé et la procédure de renouvellement écrite.
+- **Une vérification mensuelle** : aucun Mac attribué à un serveur MDM inexistant, aucun Mac du parc absent d'ABM, en comparant l'inventaire du MDM et la liste d'ABM.
+- **Le cycle de vie complet** dans la procédure : réattribution avec effacement, libération seulement à la sortie du parc.
+- **Un Mac de test** inscrit depuis le bureau après chaque changement de pare-feu.
+
+#### Réponse orale possible
+
+> « Je sépare d'abord un Mac de tout le parc : deux Mac neufs se sont inscrits vendredi, donc le MDM, le certificat push et le réseau marchent, et je regarde la fiche de ce Mac. profiles show me donne l'adresse du serveur reçue d'Apple : c'est l'ancien MDM. Dans ABM, le Mac est encore attribué à legacy-mdm ; je le réattribue, avec tous ceux de son époque, je synchronise et j'efface. Je ne l'inscris pas à la main, il ne serait pas supervisé. Si tout le parc tombe, je pense au certificat push expiré, que je renouvelle avec le même compte Apple, sans en créer un nouveau. Si le Mac a disparu d'ABM, il a été libéré : je le rajoute avec Apple Configurator. Si ça ne marche qu'au bureau, je cherche l'inspection HTTPS et le port 5223. »
+
+:material-book-open-variant: Doc de référence : [Apple, « Use Apple products on enterprise networks »](https://support.apple.com/en-us/101555) (consultée en décembre 2026) ; [Apple, « Apple Business Manager User Guide »](https://support.apple.com/guide/apple-business-manager/welcome/web) (consultée en décembre 2026) ; [Apple, « Automated Device Enrollment and device management »](https://support.apple.com/guide/deployment/automated-device-enrollment-management-dep73069dd57/web) (consultée en décembre 2026)
+{ .doc-ref }
+
+**Je me note** (sur 20, juste après ma réponse orale) :
+
+| Critère | Ce qui vaut 5/5 | Ma note |
+|---|---|---|
+| Compréhension du problème | je sépare tout de suite « un Mac », « un lieu » et « tout le parc », et je relie le cas de départ à la migration de MDM | /5 |
+| Raisonnement technique | je lis l'état d'inscription avec `profiles`, je sais où agir dans ABM, et j'explique le certificat push, la libération et l'inspection HTTPS | /5 |
+| Sécurité et gestion des risques | je refuse l'inscription manuelle non supervisée, je ne crée pas de nouveau certificat push, et je limite l'exception d'inspection aux noms d'Apple | /5 |
+| Communication et priorisation | je traite d'abord la panne de tout le parc quand elle arrive, je donne une solution d'attente à ada, et je mets les échéances dans un calendrier avec propriétaire | /5 |
+| **Total** | | **/20** |
+
+**À relire** : [Enrôlement zero-touch](../../knowledge/workplace.md#enrolement-zero-touch), [MDM et profils de configuration](../../knowledge/workplace.md#mdm-et-profils-de-configuration), [Parc matériel et cycle de vie](../../knowledge/workplace.md#parc-materiel-et-cycle-de-vie), [Réseau du bureau](../../knowledge/workplace.md#reseau-du-bureau), [Exercice 4](#exercice-4-concevoir-larrivee-zero-touch-dune-recrue-a-distance)
+
+## Exercice 14. Un salarié a trop de droits dans Google Drive
+
+**Niveau** : intermédiaire (diagnostiquer et proposer une solution)
+
+### En clair
+
+**La situation.** ada travaillait à la finance. Il y a quatre mois, elle est passée dans l'équipe de développement `team-core`. Pendant la revue d'accès du trimestre, on découvre qu'elle peut encore modifier les documents du drive partagé de la finance, et ouvrir le fichier des salaires. Je dois trouver **par quels chemins** elle a encore accès, fermer chacun à la source, et faire en sorte que le prochain changement d'équipe ne laisse pas la même trace.
+
+**Les mots à connaître.**
+
+- **Drive partagé** : un espace de Google Drive qui appartient à l'organisation, pas à une personne. Ses membres ont un rôle sur **tout** son contenu.
+- **Rôles d'un drive partagé** : du plus fort au plus faible, Gestionnaire, Gestionnaire de contenu, Contributeur, Commentateur, Lecteur.
+- **Accès hérité** : un droit qui ne vient pas du fichier lui-même, mais du drive partagé ou du dossier qui le contient.
+- **Groupe** : une liste de personnes ; donner un accès à un groupe le donne à tous ses membres, et un groupe peut contenir d'autres groupes.
+- **Partage par lien** : « toute personne de acme.example disposant du lien » ou « toute personne disposant du lien » ; celui qui a le lien entre, sans être nommé nulle part.
+- **Partage externe** : un accès donné à une adresse hors de l'entreprise.
+
+!!! noob "As noob"
+    ada a déménagé de bureau, mais elle a encore trois façons d'entrer dans l'ancien : une clé à son nom, le badge de l'équipe finance qu'on ne lui a jamais repris, et le code de la porte, affiché sur un post-it que tout le monde connaît. Lui reprendre la clé ne suffit pas. **Je liste toutes les façons d'entrer avant d'en fermer une, et je ferme chacune là où elle est donnée.**
+
+**Ce que le recruteur regarde.** Que je cherche tous les chemins d'accès (personne, groupe, héritage, lien, extérieur) avant de couper, que je corrige la cause (le changement d'équipe mal traité) et pas seulement le cas d'ada, et que je traite le sujet sans accuser ada.
+
+### Énoncé
+
+`acme.example` est sur Google Workspace. Le drive partagé « Finance - Clôtures » contient, dans un sous-dossier « Paie », le fichier « Salaires 2027 ». ada est passée de la finance à `team-core` il y a quatre mois. La revue d'accès montre qu'elle a encore le rôle Gestionnaire de contenu sur le drive partagé, et qu'elle peut ouvrir « Salaires 2027 ». La même revue signale qu'un dossier « Échanges cabinet » de ce drive est partagé avec `contact@ancien-cabinet.example`, un cabinet comptable qui ne travaille plus avec l'entreprise depuis juin. Je dispose de la console d'administration, de l'outil d'enquête de sécurité et de l'API Drive. Quand je regarde quelque chose, le recruteur me dit ce que j'y vois.
+
+**Ce qu'on me demande**, en 30 minutes :
+
+1. Comment je trouve tous les chemins par lesquels ada a accès, et ce que je lis.
+2. Ce que je corrige, dans quel ordre, et avec qui.
+3. Ce que je change pour que le prochain changement d'équipe ne laisse pas d'accès derrière lui.
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « ada a-t-elle encore besoin d'un accès à la finance, même en lecture ? » (Non, d'après son manager actuel et la responsable financière.)
+- « Comment les membres du drive partagé sont-ils ajoutés : par groupe, ou personne par personne ? » (Les deux : le groupe `finance@acme.example`, plus quelques personnes ajoutées à la main par la responsable financière.)
+- « Le groupe `finance@` est-il rempli depuis le SIRH, ou à la main ? » (À la main, par la responsable financière.)
+- « Ai-je le droit de regarder ce qu'ada a ouvert depuis son changement d'équipe ? » (Seulement avec la sécurité et la RH, selon la charte informatique.)
+
+??? tip "Indices progressifs (à ouvrir un par un si je bloque)"
+    1. Un accès à un fichier Drive peut venir de cinq endroits : la personne nommée, un groupe, le drive partagé ou un dossier parent, un lien partagé, ou un partage externe. Je les vérifie tous avant de couper quoi que ce soit.
+    2. L'API Drive renvoie, pour chaque autorisation d'un fichier, son type (`user`, `group`, `domain`, `anyone`), son rôle, et si elle est héritée (`permissionDetails`, `inherited`, `inheritedFrom`).
+    3. Le cas d'ada n'est que le symptôme : la vraie question est pourquoi un changement d'équipe ne retire rien. Je regarde comment le groupe `finance@` est rempli.
+
+### Corrigé attendu
+
+#### Lister tous les chemins avant de couper
+
+``` { .text .ex-bad title="À éviter" }
+1. je retire ada des membres du drive partagé « Finance - Clôtures »
+2. je ferme le ticket de la revue d'accès
+```
+
+Ce qui se passe : ada garde l'accès par le groupe `finance@`, qui est aussi membre du drive, et quiconque a le lien de « Salaires 2027 » l'ouvre encore. La revue suivante trouvera exactement la même chose.
+
+Je demande donc les autorisations du fichier sensible à l'API Drive :
+
+``` { .http .ex-ref title="Référence · lister les autorisations d'un fichier (API Drive v3)" }
+GET https://www.googleapis.com/drive/v3/files/1AbCsalaires2027/permissions?supportsAllDrives=true&fields=permissions(id,type,role,emailAddress,domain,allowFileDiscovery,permissionDetails)
+```
+
+``` { .json .ex-ref title="Référence · réponse de permissions.list (forme de la doc, valeurs inventées)" }
+{
+  "permissions": [
+    {
+      "type": "group",
+      "role": "writer",
+      "emailAddress": "finance@acme.example",
+      "permissionDetails": [
+        {"permissionType": "member", "role": "writer", "inherited": true, "inheritedFrom": "0AFinanceClotures"}
+      ]
+    },
+    {
+      "type": "user",
+      "role": "fileOrganizer",
+      "emailAddress": "ada@acme.example",
+      "permissionDetails": [
+        {"permissionType": "member", "role": "fileOrganizer", "inherited": true, "inheritedFrom": "0AFinanceClotures"}
+      ]
+    },
+    {
+      "type": "domain",
+      "role": "reader",
+      "domain": "acme.example",
+      "allowFileDiscovery": false,
+      "permissionDetails": [
+        {"permissionType": "file", "role": "reader", "inherited": false}
+      ]
+    }
+  ]
+}
+```
+
+Je lis trois chemins pour ce fichier, plus un quatrième sur le dossier voisin :
+
+| Chemin | Ce que je lis | D'où il vient |
+|---|---|---|
+| ada nommée sur le drive | `type: user`, `fileOrganizer` (Gestionnaire de contenu), `inherited: true` | ajoutée à la main il y a deux ans |
+| groupe `finance@` | `type: group`, `writer` (Contributeur), hérité du drive | ada est restée dans le groupe, rempli à la main |
+| lien interne | `type: domain`, `reader`, `inherited: false`, `allowFileDiscovery: false` | partagé sur le fichier lui-même : toute personne de l'entreprise qui a le lien peut lire les salaires |
+| partage externe | `type: user`, `contact@ancien-cabinet.example` sur « Échanges cabinet » | partenaire terminé, accès jamais retiré |
+
+`fileOrganizer` correspond au rôle Gestionnaire de contenu ; `organizer` serait Gestionnaire. La correspondance entre les noms de l'API et ceux de l'interface est à vérifier dans la doc de l'API.
+
+#### Corriger chaque chemin à la source
+
+1. **Avec la responsable financière**, propriétaire métier du drive : je lui montre le tableau, et elle valide chaque retrait. Ce n'est pas à moi de décider seul qui doit voir la paie.
+2. **ada nommée** : retirée des membres du drive.
+3. **Groupe `finance@`** : ada retirée du groupe, et le groupe passe en règle calculée depuis l'attribut d'équipe du SIRH (voir l'[exercice 9](#exercice-9-gerer-les-groupes-du-fournisseur-didentite-en-terraform)). Le prochain changement d'équipe le mettra à jour seul.
+4. **Lien interne sur « Salaires 2027 »** : passé en « Accès restreint ». Je cherche les autres fichiers du drive partagés par lien avec l'outil d'enquête de sécurité.
+5. **Paie dans un drive à part** : dans un <span class="term" data-term="shared-drive">drive partagé</span>, chaque membre a son rôle sur tout le contenu. Un sous-dossier « Paie » au milieu de « Finance - Clôtures » est donc lisible par toute la finance. Je déplace la paie dans un drive « Finance - Paie » avec trois membres. Google permet aussi désormais de restreindre un dossier à certains membres d'un drive partagé (à vérifier selon l'édition) ; un drive séparé reste plus simple à comprendre et à revoir.
+6. **Partage externe** : `contact@ancien-cabinet.example` retiré. Pour l'unité organisationnelle de la finance, le partage externe passe en « domaines de confiance seulement », avec le cabinet actuel dans la liste.
+
+Est-ce qu'ada a ouvert « Salaires 2027 » depuis son changement d'équipe ? Le journal d'audit de Drive le dit. Mais regarder l'activité d'une personne précise se fait avec la sécurité et la RH, comme le prévoit la charte, et ada n'a rien demandé : l'accès lui a été laissé par le processus. Je ne lance pas d'enquête sur elle de ma propre initiative, et je ne la mets pas en cause dans le compte rendu.
+
+**Risques.** Couper vite, sans le tableau, peut retirer un accès dont quelqu'un a vraiment besoin la veille d'une clôture : je fais valider la liste par la propriétaire du drive. À l'inverse, ne fermer que l'accès d'ada laisse le lien interne ouvert à 300 personnes : je corrige d'abord ce qui expose le plus de monde.
+
+#### Empêcher que ça revienne
+
+| Cause | Correction durable |
+|---|---|
+| groupe d'équipe rempli à la main | groupe calculé depuis le SIRH ; le changement d'équipe le met à jour |
+| personnes ajoutées une par une sur le drive | membres du drive seulement par groupe ; alerte si une personne est ajoutée en direct |
+| fichiers sensibles dans un grand drive | un drive partagé par niveau de sensibilité, peu de membres |
+| liens de partage ouverts sur la paie | partage par lien interdit pour la finance, ou étiquette de sensibilité et règle de prévention des fuites |
+| partage externe jamais revu | domaines de confiance, et revue des partages externes chaque trimestre |
+| changement d'équipe non traité | étape « mover » du processus : retrait des groupes de l'ancienne équipe, revue d'accès par le manager à J+30 |
+
+#### Ce qu'un Workplace Engineer ajoute
+
+- **Une revue d'accès trimestrielle** envoyée aux gestionnaires de chaque drive sensible, avec la liste des membres, des groupes et des partages externes, et une réponse obligatoire « garder ou retirer ».
+- **Un rapport automatique** des fichiers partagés par lien ou vers l'extérieur dans les drives de la finance et de la RH, tiré de l'outil d'enquête ou d'un script sur l'API Drive.
+- **Une mesure** : nombre de personnes ayant accès à un drive sensible sans être dans l'équipe propriétaire, à zéro, et délai entre un changement d'équipe et le retrait des anciens accès.
+
+#### Réponse orale possible
+
+> « Avant de couper, je liste tous les chemins : ada nommée sur le drive, le groupe finance dont elle n'est jamais sortie, un lien interne sur le fichier des salaires, et un partage externe oublié sur un dossier voisin. L'API Drive me dit pour chaque autorisation son type, son rôle et si elle est héritée du drive. Je fais valider la liste par la responsable financière, puis je ferme chaque chemin à la source, en commençant par le lien ouvert à toute l'entreprise. Je sors la paie dans un drive à part, parce qu'un membre d'un drive partagé voit tout son contenu. Et je corrige la cause : le groupe finance devient calculé depuis le SIRH, et le changement d'équipe retire les anciens groupes. Je ne mets pas ada en cause : c'est le processus qui lui a laissé l'accès. »
+
+:material-book-open-variant: Doc de référence : [Google Workspace, « How file access works in shared drives »](https://support.google.com/a/users/answer/12380484?hl=en) (consultée en décembre 2026) ; [API Google Drive v3, ressource « permissions »](https://developers.google.com/workspace/drive/api/reference/rest/v3/permissions) (consultée en décembre 2026) ; [Google Workspace, « Investigate file sharing »](https://support.google.com/a/answer/7584076?hl=en) (consultée en décembre 2026)
+{ .doc-ref }
+
+**Je me note** (sur 20, juste après ma réponse orale) :
+
+| Critère | Ce qui vaut 5/5 | Ma note |
+|---|---|---|
+| Compréhension du problème | je vois que le cas d'ada est le symptôme d'un changement d'équipe mal traité, et je fais préciser qui possède le drive et qui a encore besoin d'accès | /5 |
+| Raisonnement technique | je trouve les quatre chemins (personne, groupe, lien, extérieur), je lis `permissionDetails` et l'héritage, et j'explique pourquoi un sous-dossier sensible dans un grand drive est un problème | /5 |
+| Sécurité et gestion des risques | je ferme d'abord le lien ouvert à toute l'entreprise, je fais valider par la propriétaire, et je respecte la charte avant de regarder l'activité d'ada | /5 |
+| Communication et priorisation | je présente un tableau clair à la responsable financière, je ne mets pas ada en cause, et je propose les corrections durables avec un indicateur | /5 |
+| **Total** | | **/20** |
+
+**À relire** : [Drive : drives partagés et partage externe](../../knowledge/workplace.md#drive-drives-partages-et-partage-externe), [Groupes, rôles et revues d'accès](../../knowledge/workplace.md#groupes-roles-et-revues-dacces), [Joiner, mover, leaver](../../knowledge/workplace.md#joiner-mover-leaver-le-cycle-de-vie-pilote-par-le-sirh), [Prévention des fuites de données (DLP)](../../knowledge/workplace.md#prevention-des-fuites-de-donnees-dlp)
+
+## Exercice 15. Une panne de Google Workspace touche 300 salariés
+
+**Niveau** : avancé (concevoir, gérer les risques et les cas limites)
+
+### En clair
+
+**La situation.** Mercredi matin, Gmail ne charge plus, les visios Meet coupent, et Drive rame pour les 300 salariés de l'entreprise. Le canal de support est dans Google Chat : il est en panne aussi. Je dois savoir vite si la panne vient de Google ou de chez nous, prévenir tout le monde sans les outils habituels, permettre au travail important de continuer, puis tirer les leçons. Le recruteur me donne ensuite une variante où la panne vient de chez nous.
+
+**Les mots à connaître.**
+
+- **Tableau de bord d'état de Google Workspace** (*Status Dashboard*) : la page publique où Google affiche les incidents en cours sur Gmail, Drive, Meet et les autres services.
+- **Panne locale ou globale** : une panne globale touche les clients de Google partout ; une panne locale ne touche que nous (notre réseau, notre fournisseur d'identité, un réglage changé chez nous).
+- **Canal de secours** : un moyen de prévenir les salariés qui ne dépend pas de l'outil en panne : SMS, page de statut hébergée ailleurs, appel aux managers.
+- **Continuité d'activité** : ce qui permet au travail important de continuer pendant la panne, préparé avant (mode hors connexion, outil de visio de secours, liste de contacts imprimée).
+- **Responsable de coordination** : la personne qui pilote l'incident, distribue les rôles et décide ; elle ne cherche pas la cause elle-même.
+- **Postmortem** : le compte rendu écrit après l'incident, sans recherche de coupable, qui se termine par des actions avec un responsable et une date.
+
+!!! noob "As noob"
+    L'électricité est coupée dans l'immeuble. Avant d'appeler l'électricien, je regarde par la fenêtre : si toute la rue est dans le noir, c'est le fournisseur, et je ne peux qu'attendre et m'organiser. Si seul mon immeuble est éteint, c'est peut-être notre disjoncteur. Dans les deux cas, je préviens les voisins en frappant aux portes, puisque l'interphone ne marche plus, et je sors les lampes de poche rangées pour ça. **Je situe la panne, je préviens par un autre chemin, je fais tourner l'essentiel, et j'apprends pour la prochaine fois.**
+
+**Ce que le recruteur regarde.** Que je sépare vite « Google » de « nous », que j'aie un canal de communication qui ne dépend pas de Google, que je pense aux activités critiques du jour, et que je ne promette pas une heure de retour que je ne maîtrise pas.
+
+### Énoncé
+
+Mercredi 10 h 05, `acme.example`, 300 salariés, tout sur Google Workspace : mail, agenda, Drive, Meet et Google Chat, où se trouve aussi le canal de support. Le fournisseur d'identité est Okta, qui ouvre la session Google par SAML. Le support reçoit des appels sur la ligne fixe : Gmail affiche « Erreur temporaire (502) », les visios coupent, Drive met une minute à ouvrir un fichier. Aujourd'hui, la finance doit envoyer les virements de paie avant 15 h, et le support client répond aux clients par mail. Je suis de permanence.
+
+Ensuite, une variante :
+
+- **Variante** : mêmes symptômes un autre jour, mais le tableau de bord de Google reste vert, et un salarié dit que sa boîte Gmail personnelle marche très bien sur son téléphone.
+
+**Ce qu'on me demande**, en 45 minutes, à l'oral :
+
+1. Comment je sais, en dix minutes, si la panne vient de Google ou de chez nous.
+2. Comment je préviens les 300 salariés et la direction, et ce que je leur dis.
+3. Ce qui permet au travail critique de continuer aujourd'hui.
+4. Le postmortem : ce que je regarde, et les actions que j'en tire.
+
+### Questions que je pose d'abord
+
+Les réponses du recruteur sont entre parenthèses : le corrigé s'appuie dessus.
+
+- « Quels moyens de communication avons-nous en dehors de Google ? » (Les numéros de mobile professionnels des salariés, dans le SIRH, qui sait envoyer des SMS. Une page de statut hébergée chez un autre fournisseur existe, mais personne ne l'a mise à jour depuis un an.)
+- « Qu'est-ce qui est critique aujourd'hui ? » (Les virements de paie avant 15 h, faits dans l'outil bancaire, qui ne dépend pas de Google ; mais les validations se font par mail. Et le support client.)
+- « Un changement a-t-il été fait chez nous ce matin ? » (Rien d'annoncé.)
+- « Avons-nous un outil de visio en dehors de Google ? » (Quelques licences d'un autre outil de visio, au support client.)
+
+??? tip "Indices progressifs (à ouvrir un par un si je bloque)"
+    1. Je compare trois points de vue : le tableau de bord de Google, un compte Google qui n'est pas le nôtre sur un réseau qui n'est pas le nôtre (un téléphone en 4G), et un compte acme sur ce même téléphone.
+    2. Pour prévenir, je n'utilise rien qui passe par Google, et je donne une heure de prochain point plutôt qu'une heure de retour.
+    3. Dans la variante, si les comptes personnels marchent et pas les nôtres, la panne est entre nos salariés et Google : le fournisseur d'identité, ou un réglage d'accès changé chez nous ce matin.
+
+### Corrigé attendu
+
+#### Les dix premières minutes : Google ou nous ?
+
+```mermaid
+flowchart TD
+    A["Symptômes sur plusieurs services Google"] --> B{"Le tableau de bord de Google signale-t-il un incident ?"}
+    B -->|"oui"| G["Panne chez Google : je communique et j'organise la continuité"]
+    B -->|"non, ou pas encore"| C{"Un compte Google personnel marche-t-il en 4G ?"}
+    C -->|"non"| G
+    C -->|"oui"| D{"Un compte acme marche-t-il en 4G ?"}
+    D -->|"non"| E["Chez nous, côté compte : SSO, accès contextuel, réglage du matin"]
+    D -->|"oui"| F["Chez nous, côté bureau : réseau, DNS, proxy"]
+```
+
+Le tableau de bord n'est pas instantané : il signale souvent un incident plusieurs minutes après les premiers symptômes. Un tableau vert à 10 h 10 ne prouve donc rien. Je ne m'arrête pas là, et je fais les deux tests en 4G.
+
+À 10 h 15, ici : un compte personnel ne charge pas Gmail non plus, en 4G ; à 10 h 25, le tableau de bord passe à l'orange pour Gmail, Meet et Drive. La panne est chez Google. Je ne peux pas la réparer : mon travail devient la communication et la continuité.
+
+#### Les rôles et la chronologie
+
+``` { .text .ex-illus title="Illustration · chronologie de la matinée" }
+10:05  premiers appels sur la ligne fixe du support
+10:08  j'ouvre l'incident ; je prends la coordination, une collègue du support prend la communication, une autre note tout avec l'heure
+10:15  test en 4G : un compte personnel échoue aussi ; Okta répond normalement
+10:20  SMS aux 300 salariés, depuis le SIRH ; page de statut externe mise à jour
+10:25  le tableau de bord de Google confirme l'incident sur Gmail, Meet et Drive
+10:30  appel à la direction financière : plan pour les virements de paie
+10:45  point avec le support client : réponses par téléphone, visio de secours pour les rendez-vous
+11:20  deuxième SMS : toujours en panne, prochain point à 12 h
+12:05  Gmail revient ; Google indique un retour progressif
+12:30  dernier message : retour à la normale, ce qu'il faut vérifier
+```
+
+Sur la manière de piloter, je reprends celle de [Les rôles pendant l'incident](../../knowledge/incidents.md#les-roles-pendant-lincident) : une personne coordonne, une communique, une note ; personne ne fait les trois.
+
+#### Prévenir sans Google
+
+``` { .text .ex-bad title="À éviter" }
+Message dans Google Chat, espace « Tout le monde » :
+« Google est en panne, on ne sait pas quand ça revient. »
+```
+
+Ce qui se passe : le message ne part pas, puisque Chat est en panne. Et même s'il partait, il ne dit ni quoi faire ni quand viendra la suite : chacun rappelle le support pour savoir, et la ligne sature.
+
+``` { .text .ex-good title="Recommandé · SMS envoyé à 10 h 20" }
+[IT acme] Gmail, Meet, Drive et Chat sont en panne chez Google depuis 10 h 05, pour tout le monde.
+Ce n'est pas votre poste : inutile de redémarrer.
+En attendant : Docs et Gmail restent lisibles sur les ordinateurs où le mode hors connexion est activé ;
+réunions urgentes par téléphone ; questions au support au 04 00 00 00 00.
+Prochain point par SMS à 11 h 20, ou plus tôt si ça revient.
+```
+
+Le message dit ce qui marche et ce qui ne marche pas, rassure sur le poste, donne un geste à faire et une heure de prochain point. Il ne promet **aucune** heure de retour : je ne la connais pas, Google non plus au début. La même information va sur la <span class="term" data-term="status-page">page de statut</span> externe, et la direction reçoit un appel avec, en plus, l'impact sur les activités critiques.
+
+#### Faire tourner l'essentiel
+
+| Activité critique | Ce qui casse | Ce que je mets en place |
+|---|---|---|
+| virements de paie avant 15 h | les validations se font par mail | validation par téléphone entre la responsable financière et le directeur financier, notée avec l'heure dans le journal de l'incident ; l'outil bancaire, lui, marche |
+| support client | les clients écrivent par mail, l'équipe ne peut pas répondre | réponses par téléphone aux clients urgents ; les mails entrants ne sont pas perdus : les serveurs d'envoi réessaient pendant plusieurs jours (à vérifier selon la panne et l'expéditeur) |
+| rendez-vous clients en visio | Meet coupe | l'outil de visio de secours du support client, liens envoyés par SMS ou par téléphone |
+| documents nécessaires aujourd'hui | Drive inaccessible | copies hors connexion pour ceux qui l'avaient activé ; sinon, attendre |
+
+Je n'improvise pas un contournement risqué pendant la panne : faire envoyer des documents de paie depuis des messageries personnelles, par exemple, crée une fuite de données pour gagner une heure. Si une activité ne peut pas attendre et n'a pas de solution prévue, c'est la direction qui décide, et je note la décision.
+
+#### Variante : le tableau de bord est vert, et Gmail personnel marche
+
+Les deux tests en 4G disent : compte personnel correct, compte acme en échec, avec la page « Vous n'avez pas accès à cette application » au lieu d'une erreur 502. La panne est chez nous, côté compte. Je regarde ce qui a changé ce matin : le journal d'audit de la console d'administration montre qu'à 9 h 55, une règle d'<span class="term" data-term="context-aware-access">accès contextuel</span> a été appliquée à toute l'organisation au lieu de l'unité pilote. Elle exige un niveau d'appareil que les postes ne déclarent pas encore. Je la remets sur l'unité pilote (retour arrière), je vérifie avec un compte de test, puis je préviens par SMS. Si le journal ne montre rien, mon suspect suivant est le fournisseur d'identité : un certificat SAML renouvelé d'un seul côté donne aussi « tout le monde, depuis une heure précise » (voir l'[exercice 2](#exercice-2-deboguer-une-connexion-saml-qui-echoue)).
+
+#### Le postmortem
+
+Dans les deux jours, un <span class="term" data-term="postmortem">postmortem</span> sans recherche de coupable, avec la chronologie notée pendant l'incident. Si Google est la cause, je ne peux pas corriger la panne, mais je contrôle tout le reste :
+
+| Question | Constat d'exemple | Action, responsable, date |
+|---|---|---|
+| combien de temps pour prévenir ? | 15 minutes, page de statut vieille d'un an | page de statut tenue à jour, modèle de SMS prêt, test chaque trimestre ; équipe IT, fin du mois |
+| qui savait quoi faire ? | personne n'avait de liste des activités critiques | liste des activités critiques avec leur solution de secours, validée par chaque direction ; avec la direction, sous deux mois |
+| quels outils de secours existent ? | visio de secours seulement au support | mode hors connexion de Gmail et Docs activé sur les postes gérés, visio de secours pour la direction et la finance ; à chiffrer |
+| la panne était-elle couverte par le contrat ? | engagement de Google de 99,9 % de disponibilité mensuelle | lecture du rapport d'incident publié par Google, demande de crédit si le seuil n'est pas tenu (à vérifier selon les conditions du contrat) |
+
+Dans la variante, le postmortem regarde le changement : pourquoi la règle a-t-elle pu toucher toute l'organisation d'un coup ? L'action vise le processus (passage obligatoire par l'unité pilote, relecture à deux), pas la personne qui a cliqué.
+
+**Risques.** Tout miser sur un seul fournisseur rend la panne totale ; doubler chaque outil coûte cher et complique le quotidien. Je ne double que les activités critiques identifiées avec les directions, et j'accepte par écrit d'attendre pour le reste.
+
+#### Ce qu'un Workplace Engineer ajoute
+
+- **Un exercice de panne deux fois par an** : « Google est indisponible pendant deux heures, que fait-on ? ». On découvre en une heure ce qui manque, au lieu de le découvrir un jour de paie.
+- **Un canal de secours qui ne dépend de rien d'interne** : SMS depuis un outil hors Google, page de statut chez un autre fournisseur, et une liste de numéros des managers imprimée à l'accueil.
+- **Les mesures** : délai entre les premiers symptômes et le premier message aux salariés, nombre d'appels au support pendant la panne, part des activités critiques qui ont tenu.
+
+#### Réponse orale possible
+
+> « Je situe la panne en dix minutes : le tableau de bord de Google, mais il est souvent en retard, donc aussi un compte personnel et un compte acme sur un téléphone en 4G. Si le compte personnel échoue aussi, c'est Google : je ne répare rien, je coordonne. Je prends le rôle de coordination, une collègue communique, une autre note. Je préviens par SMS et par la page de statut externe, jamais par Chat : ce qui marche, ce qui ne marche pas, quoi faire, et l'heure du prochain point, sans promettre d'heure de retour. Je protège les activités du jour : validations de paie par téléphone, support client par téléphone, visio de secours. Si seul notre compte échoue, je cherche un changement du matin, comme une règle d'accès appliquée à tout le monde, et je reviens en arrière. Le postmortem vise ce que je contrôle : canal de secours, mode hors connexion, liste des activités critiques, et un exercice de panne deux fois par an. »
+
+:material-book-open-variant: Doc de référence : [Google Workspace Status Dashboard](https://www.google.com/appsstatus/dashboard/) (consultée en décembre 2026) ; [Google Workspace, accord de niveau de service](https://workspace.google.com/terms/sla.html) (consultée en décembre 2026) ; [Google SRE Book, « Postmortem Culture: Learning from Failure »](https://sre.google/sre-book/postmortem-culture/) (2016) ; [ISO 22301:2019, Business continuity management systems](https://www.iso.org/standard/75106.html) (2019)
+{ .doc-ref }
+
+**Je me note** (sur 20, juste après ma réponse orale) :
+
+| Critère | Ce qui vaut 5/5 | Ma note |
+|---|---|---|
+| Compréhension du problème | je fais préciser les activités critiques du jour et les canaux hors Google avant de parler technique | /5 |
+| Raisonnement technique | je sépare Google et nous avec trois tests (tableau de bord, compte personnel en 4G, compte acme en 4G), je sais que le tableau de bord est en retard, et je trouve le changement du matin dans la variante | /5 |
+| Sécurité et gestion des risques | je refuse les contournements qui font fuir des données, je garde une trace des validations par téléphone, et je reviens en arrière sur la règle fautive | /5 |
+| Communication et priorisation | rôles séparés, message hors Google avec geste à faire et heure du prochain point, aucune promesse d'heure de retour, postmortem avec responsables et dates | /5 |
+| **Total** | | **/20** |
+
+**À relire** : [Continuité d'activité](../../knowledge/workplace.md#continuite-dactivite), [Communiquer](../../knowledge/incidents.md#communiquer), [Les rôles pendant l'incident](../../knowledge/incidents.md#les-roles-pendant-lincident), [Le postmortem sans recherche de coupable](../../knowledge/incidents.md#le-postmortem-sans-recherche-de-coupable), [Applications tierces, accès contextuel et centre d'alertes](../../knowledge/workplace.md#applications-tierces-acces-contextuel-et-centre-dalertes)
 
 ## Grille de préparation pour un exercice en direct
 
@@ -1220,6 +2236,8 @@ C'est préférable à une réponse précipitée. Pour un workplace engineer, l'o
 7. Groupes en Terraform ([exercice 9](#exercice-9-gerer-les-groupes-du-fournisseur-didentite-en-terraform)).
 8. Export de tickets et départ côté SaaS ([exercices 7](#exercice-7-choisir-quoi-automatiser-a-partir-dun-export-de-tickets) et [8](#exercice-8-concevoir-le-depart-cote-saas-avec-transfert-des-donnees)).
 9. Durcir un tenant Google Workspace ([exercice 10](#exercice-10-durcir-un-tenant-google-workspace-herite)) : à remonter en tête si le poste est centré sur Google Workspace.
+10. Réflexes réseau et panne de la suite ([exercices 11](#exercice-11-diagnostiquer-un-probleme-de-dns-de-wi-fi-ou-de-vpn) et [15](#exercice-15-une-panne-de-google-workspace-touche-300-salaries)) : à remonter si le poste est de niveau 3.
+11. Délivrabilité Gmail, Mac qui ne s'inscrit plus, droits Drive ([exercices 12](#exercice-12-comprendre-pourquoi-nos-mails-arrivent-en-indesirables-chez-gmail), [13](#exercice-13-un-mac-ne-sinscrit-plus-dans-le-mdm) et [14](#exercice-14-un-salarie-a-trop-de-droits-dans-google-drive)).
 
 Je ne récite pas ces réponses mot pour mot. Je les utilise comme structures, puis je les relie à mes propres expériences : un départ que j'ai automatisé, un incident de compte que j'ai traité, une mise à jour que j'ai déployée, avec mes chiffres.
 

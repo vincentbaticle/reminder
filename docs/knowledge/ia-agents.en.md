@@ -1201,6 +1201,155 @@ Forgotten worktrees keep branches, containers and ports in use.
 
     **I measure**: the number of agent diffs waiting for review and their age, read in the MR tool; the number of worktrees open with no activity for a week, read with `git worktree list`.
 
+## Two methods to frame an agent: Elephant-Goldfish and Ponytail
+
+A coding agent has two classic flaws. After a long conversation it shares my blind spots: what we said without writing it down looks obvious to it, as it does to me. And it writes too much code: a 300-line calendar library where the browser already ships one. Two open source plugins released in 2026 each tackle one of these flaws. They do not compete: one works before the code (design), the other while it is written.
+
+!!! info "Written in December 2026"
+    Both projects move fast (Ponytail is at version 5). The commands and figures below come from their README in December 2026: check again before relying on them.
+
+### Elephant-Goldfish Model (EGM): design with memory, review without
+<span class="pill pill-status pill-status-ok" title="Method and plugin active, README checked in December 2026">Current · 12/2026</span>
+
+*Elephant-Goldfish Model: complements Ponytail, plan mode, human code review*
+{ .tool-rel }
+
+**The problem.** I spend an hour with the agent discussing a new feature, for example sending webhooks. We agree on many things, but part of it is never written down: what happens if the same event arrives twice? If I then ask the same session to review the <span class="term" data-term="design-doc">design document</span>, it does not see the gap, because it "knows" the answer from the conversation. A developer who reads the document six months later will not.
+
+**The idea.** The model splits two roles, from an essay by Dave Rensin, engineer at Google ("Elephants, Goldfish, and the New Golden Age of Software Engineering", April 2026), then a plugin published by Google under the Apache 2.0 license ("not an officially supported Google product"):
+
+| Role | What it knows | What it does |
+|---|---|---|
+| **Elephant** (forgets nothing) | my project, my requirements, the decisions of the conversation | explores the problem and drafts the specification, without writing code |
+| **Goldfish** (forgets everything) | only the written document and the files it cites, without the conversation | looks for unwritten assumptions, unclear requirements, implementation risks |
+| **Me** | the goals and constraints that matter | resolves the trade-offs, approves the specification, decides what to build |
+
+The goldfish are fresh <span class="term" data-term="sub-agent">sub-agents</span>: they only have the document, so whatever is not written in it is missing for them, exactly as for the future reader.
+
+!!! noob "As noob"
+    This is the outside proofreader principle. After weeks on a report, I no longer see my mistakes, because I read what I meant to write. I hand it to a colleague who attended none of the meetings: they stumble at once on the sentence that assumes context they do not have. Limit: they do not see what nobody thought to write or code either, hence the tests. **The writer keeps the memory, the reviewer only has the page.**
+
+**How, with the plugin.** It ships <span class="term" data-term="agent-skill">skills</span> to chain or use on their own. In Claude Code they take the `/egm:` prefix:
+
+``` { .text .ex-ref title="Reference · install and steps in Claude Code (README, December 2026)" }
+$ claude plugin marketplace add google/elephant-goldfish-model
+$ claude plugin install egm@egm
+
+/egm:egm-brainstorm Add webhook delivery to this project.   (concepts_brief.md)
+/egm:egm-draft                                              (design_draft.md, section by section)
+/egm:egm-review design_draft.md                             (one report per stage, e.g. zoom_out_report.md)
+/egm:egm-resolve                                            (I sort the findings with the agent)
+```
+
+```mermaid
+sequenceDiagram
+    actor Me
+    participant E as Elephant (long session)
+    participant G as Goldfish (fresh sub-agents)
+    Me->>E: idea: send webhooks
+    E->>Me: questions, then concepts_brief.md
+    E->>Me: design_draft.md, one section at a time
+    Me->>E: ok or fix after each section
+    E->>G: the document alone, without the conversation
+    G->>E: review report per stage
+    E->>Me: findings to sort (resolve)
+    Me->>E: design approved, implement it
+```
+
+The review runs in five stages, each with its report, and waits for my go between two: a zoom out (needless complexity), comprehension (a naive reader flags unexplained words), a critique of the architecture and risks, a second zoom out, then implementation readiness (can the plan be built in this code?). Two other skills work on existing code: `egm-bootstrap` writes the documentation of a repo that has none, `egm-drift-report` compares the documents with the current code and lists the gaps. `egm-lite` is for small iterations.
+
+The README example shows what the method catches: a dashboard design reviewed by its author and by the agent, judged ready, got 11 findings. One: the plan checked the change with `npm run build`, which does not build the Cloudflare Worker being changed. Another: the document did not say which sample to keep when a day holds two. [Take with caution: example picked by the plugin's authors to present it]
+
+**When to use it.** A feature that needs real decisions: a new flow, an exchange format, a migration, something several people will read. Not for a clear bug or a small obvious change, where the README itself says the cost does not pay off (`egm-lite` exists for that). I do not need the plugin to apply the idea: write the plan in a file, then have it reviewed by a sub-agent that only has that file.
+
+**Why.** The gain: the gaps of the plan show up before the code, where they cost a sentence to fix instead of a 400-line diff. The cost: discussion time and many <span class="term" data-term="token-llm">tokens</span>, since each goldfish reads the document and the code from scratch.
+
+**Risks.** One review launches five or six reviewers: on a small plan, two or three review rounds can use up the day's limit, so I keep it for designs that deserve it. Reviewers produce many findings by design: if I apply them all, the document grows without getting better, so I sort them with `egm-resolve`. If my agent cannot launch fresh sub-agents, EGM stops the review rather than simulating it. Finally, a document review replaces neither code review nor tests: in the README example, a regression was still found later by code review.
+
+:material-book-open-variant: Reference docs: [google/elephant-goldfish-model](https://github.com/google/elephant-goldfish-model) (accessed December 2026)
+{ .doc-ref }
+
+### Ponytail: the lazy senior developer inside the agent
+<span class="pill pill-status pill-status-ok" title="Active project (version 5), README checked in December 2026">Current · 12/2026</span>
+
+*Ponytail: complements the Elephant-Goldfish Model, linters, human code review*
+{ .tool-rel }
+
+**The problem.** I ask the agent "add a date picker to the form". It installs a library or codes a full calendar: 335 lines, per the README example. Yet the repo already has an `Input` component, and every browser can show a calendar with `<input type="date">`. Every extra line will be reviewed, tested and maintained.
+
+**The idea.** Ponytail (by Dietrich Gebert, MIT license) is a single prompt, a skill of about a hundred lines, that puts inside the agent the ponytailed senior developer who replaces fifty lines with one. Before writing code, the agent goes down a ladder and stops at the first rung that holds. It applies it after reading the code involved: "lazy about the solution, never about reading".
+
+``` { .text .ex-ref title="Reference · the Ponytail ladder (README, version 5)" }
+1. Does this need to exist?               speculative need: I do not write it (YAGNI)
+2. Already in this codebase?              I reuse the existing helper
+3. Does the standard library do it?       pathlib, functools, crypto before anything else
+4. A native platform feature?             <input type="date"> over an npm package
+5. An already installed dependency?       I do not add another one
+6. Can it be one line?                    one line
+7. Only then: the minimum that works, plus one small test if it has logic
+```
+
+The rungs rest on known ideas: <span class="term" data-term="yagni">YAGNI</span> for the first, the <span class="term" data-term="standard-library">standard library</span> and the <span class="term" data-term="dependency-software">dependencies</span> already there for the next ones. What Ponytail never cuts: validation at trust boundaries, data-loss handling, security and accessibility. Code with a branch, a loop, a parser, money or security leaves a small test behind, and each reply ends with what was skipped or not checked.
+
+!!! noob "As noob"
+    It is the experienced handyman I ask for a shelf: before buying planks, he checks whether some are left in the garage, then whether a shelf already sits in the cupboard, and saws only last. Limit: he does not save on the screws that hold the weight, and Ponytail does not save on security either. **The best code is the code I did not need to write.**
+
+**How.** It installs as a <span class="term" data-term="agent-plugin">plugin</span> and stays active in every session:
+
+``` { .text .ex-ref title="Reference · install and commands in Claude Code (README, December 2026)" }
+/plugin marketplace add DietrichGebert/ponytail
+/plugin install ponytail@ponytail
+
+/ponytail [lite | full | ultra | off]   level: lite flags the simpler option, full applies the ladder, ultra even questions the need
+/ponytail-review                        reviews the diff and the code it touches: bugs, security, missing tests, code to cut
+/ponytail-audit                         the same on the whole repo, most important first
+/ponytail-debt                          gathers the shortcut: comments (accepted shortcuts) into a ledger
+```
+
+For an agent without plugins (Cursor, Windsurf, Copilot), I copy the project's `AGENTS.md` into my repo: I get the rules, without the commands.
+
+**The announced figures.** The authors measure version 5 in Claude Code, with and without the skill, on 39 tasks (including a real FastAPI and React repo), 5 runs each:
+
+| Measure (compared with the agent without the skill) | Announced result | Source reliability |
+|---|---|---|
+| lines of code written | -53 % | the author's benchmark, not rerun by a third party |
+| time | -41 % | same |
+| cost | -26 % | same |
+| tokens | -45 % | same |
+| risky logic shipped with a test | 98 % vs 68 % | same |
+
+[Take with caution: the author's own figures. An earlier version of the benchmark was criticized (too chatty baseline, security not measured), then rebuilt; no independent reproduction found. On that earlier benchmark, per a June 2026 article, the gains came mostly from front-end tasks, were close to zero on a simple back-end CRUD, and a small local model gave noise.]
+
+**When to use it.** When the agent tends to over-build: added dependencies, abstractions "for later", components coded again. Most useful on front-end and scripts. Less useful if my project instructions already frame this, or on a back-end where every line is already dictated by the business.
+
+**Why.** The gain: shorter diffs, so faster to review, fewer dependencies to watch, and fewer tokens. The cost: one more layer of rules in every session, and an agent that sometimes asks a question instead of delivering.
+
+**Risks.** Ponytail stays an instruction layer: the model can ignore it, and nothing guarantees it reads `package.json` before picking a rung. In a project with a <span class="term" data-term="design-system">design system</span>, rung 4 (the browser's native element) can win over rung 5 (the in-house component already installed) and break the visual consistency: I write it in my `AGENTS.md` ("use the design system components"). In `ultra` mode, the agent can refuse a real need: I keep `full` as the default. Finally, I install it only from `DietrichGebert/ponytail` or `@dietrichgebert/ponytail` on npm, as the author asks, because a plugin with hooks runs code on my machine.
+
+:material-book-open-variant: Reference docs: [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) (accessed December 2026)
+{ .doc-ref }
+
+### The two together
+
+| Situation | I use |
+|---|---|
+| I start a feature that needs choices (like sending webhooks with retries and duplicates) and I want to find the gaps of the plan before the code | EGM: brainstorm, draft, review |
+| I already have a design document or an MR plan and I want to know whether it still matches the code | `egm-review` or `egm-drift-report` |
+| the agent adds libraries and abstractions nobody needs, like a 300-line calendar coded again | Ponytail in `full` mode |
+| I fix a clear one-line bug | neither: a precise prompt and a test |
+
+The two combine: EGM decides **what** to build and has it reviewed by fresh eyes, Ponytail decides **how much code** it takes to build it.
+
+!!! maturity "Measuring maturity"
+    | Level | What I see in the team |
+    |---|---|
+    | N1 | someone sometimes writes a plan before coding with the agent, or asks it "make it simpler" by hand |
+    | N2 | important features go through a design document reviewed by a fresh sub-agent, and the restraint rules (Ponytail's ladder or equivalent) are in the repo's `AGENTS.md` |
+    | N3 | without anyone stepping in: no development of a feature marked "needs design" starts without a review of its document, a drift report runs every week, and a new dependency in an agent diff triggers a question in review |
+    | N4 | the team compares diff size, findings caught before the code and bugs after merge, with and without the method, and keeps only what lowers rework |
+
+    **I measure**: the number of design review findings fixed before the first commit, read in the review reports; the median size of agent diffs and the number of dependencies added per month, read in the MR tool and the dependency file.
+
 ## Measuring success
 
 I know these practices work when the agent's work is accepted more often, with fewer rewrites, not when the agent writes more code. Before a change (new CLAUDE.md, new skill, new hook, new MCP server), I record a baseline over two to four weeks: for example the share of MRs produced with the agent merged without a rewrite, and average tokens per task. I take the same measure over the same duration after the change. The guard metric is the rate of bugs reported on those MRs after merge: if the agent goes faster but that rate rises, the gain is fake.
@@ -1212,6 +1361,8 @@ I know these practices work when the agent's work is accepted more often, with f
 | verification loop (tests and lint run by the agent) | share of agent diffs that pass CI the first time | 90% of diffs green in CI on the first run, since the agent has already run the same checks | n/a: no external contract |
 | RAG on internal docs | share of answers citing the right passage, on a sample reviewed by hand | 8 answers out of 10 with the right source, and "not found" rather than an invention for the rest | n/a: no external contract |
 | orchestrator and agents in parallel | median age of agent diffs waiting for review | under one working day; beyond that, I run fewer agents | n/a: no external contract |
+| design review by fresh sub-agents (Elephant-Goldfish) | share of designed features whose first diff did not have to revisit a decision of the document | 8 out of 10, since the gaps were found before the code | n/a: no external contract |
+| restraint rules (Ponytail or equivalent) | median size of agent diffs and dependencies added per month, with the bug rate after merge as a guard | diffs 30 % shorter than the baseline, with no rise in bugs | n/a: no external contract |
 
 [Take with caution: example orders of magnitude, to set with the business]
 
@@ -1225,6 +1376,7 @@ I know these practices work when the agent's work is accepted more often, with f
 | **A ticket taken as an order**: I let an agent that reads tickets written by strangers access secrets and publish without confirmation. | A hidden instruction can make it paste the content of `.env` into a public comment. | I remove at least one of the three conditions: no readable secret, least privilege, human confirmation for anything that goes out ([Context security](#context-security)). |
 | **No verification loop**: I let the agent conclude "it should work" without giving it a test command. | I discover the failures myself and copy the errors into the chat. | I put a fast, targeted test command with short output in the instructions ([Closing the loop](#closing-the-loop-giving-a-way-to-verify)). |
 | **Compacting without instructions**: I let the session compact on its own when the window is full. | The summary loses a decision already made and the agent redoes it differently. | I compact myself, saying what to keep, or I write a session note ([Compact, clear, start again](#compact-clear-start-again)). |
+| **Reviewing with memory**: I ask the session that wrote the plan to review it itself. | It fills the gaps with the conversation and declares the plan ready, then the developer who reads it stumbles on what is written nowhere. | I have it reviewed by a fresh sub-agent that only has the document ([Elephant-Goldfish Model](#elephant-goldfish-model-egm-design-with-memory-review-without)). |
 | **More agents than I can review**: I launch 5 agents in parallel when I can only review 2 diffs seriously. | Poorly reviewed diffs end up merged and the subscription limits hit earlier. | I launch as many as I can review ([Possible practices with an orchestrator](#possible-practices-with-an-orchestrator)). |
 
 ## What interviews ask
@@ -1236,6 +1388,7 @@ The typical questions:
 - "How do you use AI day to day, and how do you check what it produces?" How I answer: I give the agent a precise task and the test, lint or build command so it loops until green, a hook for what must never be forgotten, then I review the result like any MR, with the same review and the same CI ([Writing a good task prompt](#writing-a-good-task-prompt), [Closing the loop: giving a way to verify](#closing-the-loop-giving-a-way-to-verify), [Hook](ia-capacites.md#hook)).
 - "What are the security risks of an agent that reads tickets or web pages?" How I answer: I describe prompt injection and the three conditions that make it dangerous ([Context security](#context-security)).
 - "What is a RAG, and when do you use it rather than a plain search?" How I answer: I describe indexing then the question, and I recall that a RAG is only as good as its retrieval ([RAG](#rag-retrieval-augmented-generation)).
+- "How do you stop an agent from over-building, or from approving its own plan?" How I answer: I separate the one who writes the plan (with the whole conversation) from the one who reviews it (a sub-agent that only has the document), and I give the agent a ladder to go down before writing code: reuse, standard library, native, existing dependency, and only then the minimum ([Two methods to frame an agent](#two-methods-to-frame-an-agent-elephant-goldfish-and-ponytail)).
 - "How do you know your use of agents really works?" How I answer: I give an indicator (share of agent MRs merged without a rewrite, tokens per task), a baseline before, the same measure after each change, and the bug rate after merge as a guard metric ([Measuring success](#measuring-success)).
 
 What makes a good answer: name the mechanism, give a concrete example, then say **what the model does not guarantee and which deterministic mechanism covers it** (test, hook, permission). That is what separates an enthusiastic user's answer from an engineer's.

@@ -2186,6 +2186,7 @@ flowchart LR
 | Vault, cloud secret managers | <span class="pill pill-rel pill-rel-compete">competing</span> | a central secrets vault, or the one of the cloud in use |
 | Jira + Confluence + Slack + Backstage | <span class="pill pill-rel pill-rel-complement">complementary</span> | tickets, documentation, chat, service portal: each has its own role |
 | Claude Code, Cursor, GitHub Copilot | <span class="pill pill-rel pill-rel-compete">competing</span> | AI coding assistants; some teams use two (one in the editor, one in the terminal) |
+| Elephant-Goldfish Model + Ponytail | <span class="pill pill-rel pill-rel-complement">complementary</span> | EGM has the plan reviewed by fresh sub-agents before the code, Ponytail limits the code written next ([Two methods to frame an agent](ia-agents.md#two-methods-to-frame-an-agent-elephant-goldfish-and-ponytail)) |
 | AI assistant + MCP servers | <span class="pill pill-rel pill-rel-complement">complementary</span> | MCP is a protocol: it plugs tools into any compatible assistant |
 | Thoughtworks Technology Radar + company radar | <span class="pill pill-rel pill-rel-complement">complementary</span> | the public radar gives the industry's opinion, the company's says what is supported where I work |
 | BYOR, Zalando tech-radar, AOE Technology Radar, Backstage plugin | <span class="pill pill-rel pill-rel-compete">competing</span> | four ways to draw the same company radar; pick one |

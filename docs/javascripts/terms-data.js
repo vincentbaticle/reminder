@@ -3,6 +3,18 @@
  */
 window.REMINDER_TERMS = {
  "fr": {
+  "design-doc": {
+   "term": "Document de conception",
+   "definition": "Texte écrit avant le code qui décrit ce qu'on va construire, les choix faits et pourquoi, pour que d'autres puissent le relire et le contester.",
+   "example": "Avant d'ajouter l'envoi de webhooks, Ada écrit deux pages : format des messages, nombre de relances, et ce qui se passe si le même événement arrive deux fois.",
+   "example_is_code": false
+  },
+  "standard-library": {
+   "term": "Bibliothèque standard",
+   "definition": "Ensemble de modules livrés avec le langage lui-même, disponibles sans rien installer.",
+   "example": "from pathlib import Path\nsize = Path(\"report.csv\").stat().st_size",
+   "example_is_code": true
+  },
   "prototype": {
    "term": "Prototype",
    "definition": "Version rapide et simplifiée d’une solution, construite pour tester une idée avant de s’engager. On accepte de la jeter ensuite.",
@@ -8297,6 +8309,18 @@ window.REMINDER_TERMS = {
   }
  },
  "en": {
+  "design-doc": {
+   "term": "Design document",
+   "definition": "Text written before the code that describes what will be built, the choices made and why, so that others can review and challenge it.",
+   "example": "Before adding webhook delivery, Ada writes two pages: message format, number of retries, and what happens if the same event arrives twice.",
+   "example_is_code": false
+  },
+  "standard-library": {
+   "term": "Standard library",
+   "definition": "Set of modules shipped with the language itself, available without installing anything.",
+   "example": "from pathlib import Path\nsize = Path(\"report.csv\").stat().st_size",
+   "example_is_code": true
+  },
   "prototype": {
    "term": "Prototype",
    "definition": "A quick, simplified version of a solution, built to test an idea before committing to it. It is fine to throw it away afterwards.",

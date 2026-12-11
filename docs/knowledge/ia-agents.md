@@ -1201,6 +1201,155 @@ Des worktrees oubliés gardent des branches, des conteneurs et des ports occupé
 
     **Je mesure** : le nombre de diffs d'agent en attente de relecture et leur âge, lus dans l'outil de MR ; le nombre de worktrees ouverts sans activité depuis une semaine, lu avec `git worktree list`.
 
+## Deux méthodes pour cadrer un agent : Elephant-Goldfish et Ponytail
+
+Un agent de code a deux défauts classiques. Il partage mes angles morts après une longue conversation : ce que nous avons dit sans l'écrire lui paraît évident, comme à moi. Et il écrit trop de code : une bibliothèque de calendrier de 300 lignes là où le navigateur en fournit déjà un. Deux plugins open source, sortis en 2026, s'attaquent chacun à un de ces défauts. Ils ne se concurrencent pas : l'un travaille avant le code (la conception), l'autre pendant (l'écriture).
+
+!!! info "Écrit en décembre 2026"
+    Ces deux projets évoluent vite (Ponytail en est à sa version 5). Les commandes et les chiffres ci-dessous viennent de leur README en décembre 2026 : à revérifier avant de s'y fier.
+
+### Elephant-Goldfish Model (EGM) : concevoir avec la mémoire, relire sans
+<span class="pill pill-status pill-status-ok" title="Méthode et plugin actifs, README vérifié en décembre 2026">Valable · 12/2026</span>
+
+*Elephant-Goldfish Model : complémentaire de Ponytail, du plan mode, de la revue de code humaine*
+{ .tool-rel }
+
+**Le problème.** Je discute une heure avec l'agent d'une nouvelle fonction, par exemple l'envoi de webhooks. Nous tombons d'accord sur beaucoup de choses, mais une partie n'est jamais écrite : que faire si le même événement arrive deux fois ? Si je demande ensuite à la même session de relire le <span class="term" data-term="design-doc">document de conception</span>, elle ne voit pas le trou, car elle « sait » la réponse depuis la conversation. Un développeur qui lira le document dans six mois, lui, ne la saura pas.
+
+**L'idée.** Le modèle sépare deux rôles, d'après un essai de Dave Rensin, ingénieur chez Google (« Elephants, Goldfish, and the New Golden Age of Software Engineering », avril 2026), puis un plugin publié par Google sous licence Apache 2.0 (« not an officially supported Google product ») :
+
+| Rôle | Ce qu'il connaît | Ce qu'il fait |
+|---|---|---|
+| **Éléphant** (il n'oublie rien) | mon projet, mes besoins, les décisions de la conversation | explore le problème et rédige la spécification, sans écrire de code |
+| **Poisson rouge** (il oublie tout) | seulement le document écrit et les fichiers qu'il cite, sans la conversation | cherche les hypothèses non écrites, les exigences floues, les risques de mise en oeuvre |
+| **Moi** | les objectifs et les contraintes qui comptent | tranche les compromis, approuve la spécification, décide quoi construire |
+
+Les poissons rouges sont des <span class="term" data-term="sub-agent">sub-agents</span> lancés à neuf : ils n'ont que le document, donc tout ce qui n'y est pas écrit leur manque, exactement comme au futur lecteur.
+
+!!! noob "As noob"
+    C'est le principe du relecteur extérieur. Après des semaines sur un rapport, je ne vois plus mes fautes, parce que je lis ce que je voulais écrire. Je le fais lire à un collègue qui n'a assisté à aucune réunion : il bute tout de suite sur la phrase qui suppose un contexte qu'il n'a pas. Limite : il ne voit pas non plus ce que personne n'a pensé à écrire ni à coder, d'où les tests. **Celui qui écrit garde la mémoire, celui qui relit n'a que la page.**
+
+**Comment, avec le plugin.** Il fournit des <span class="term" data-term="agent-skill">skills</span> à enchaîner ou à utiliser séparément. Dans Claude Code elles prennent le préfixe `/egm:` :
+
+``` { .text .ex-ref title="Référence · installation et étapes dans Claude Code (README, décembre 2026)" }
+$ claude plugin marketplace add google/elephant-goldfish-model
+$ claude plugin install egm@egm
+
+/egm:egm-brainstorm Add webhook delivery to this project.   (concepts_brief.md)
+/egm:egm-draft                                              (design_draft.md, section par section)
+/egm:egm-review design_draft.md                             (un rapport par étape, ex. zoom_out_report.md)
+/egm:egm-resolve                                            (je trie les remarques avec l'agent)
+```
+
+```mermaid
+sequenceDiagram
+    actor Moi
+    participant E as Éléphant (session longue)
+    participant G as Poissons rouges (sub-agents neufs)
+    Moi->>E: idée : envoyer des webhooks
+    E->>Moi: questions, puis concepts_brief.md
+    E->>Moi: design_draft.md, une section à la fois
+    Moi->>E: ok ou correction après chaque section
+    E->>G: le document seul, sans la conversation
+    G->>E: rapport de revue par étape
+    E->>Moi: remarques à trier (resolve)
+    Moi->>E: design approuvé, implémente
+```
+
+La revue passe en cinq étapes, chacune avec son rapport, et attend mon feu vert entre deux : une vue d'ensemble (complexité inutile), la compréhension (un lecteur naïf signale les mots non expliqués), une critique de l'architecture et des risques, une deuxième vue d'ensemble, puis la préparation à l'implémentation (le plan est-il réalisable dans ce code ?). Deux autres skills servent sur un code existant : `egm-bootstrap` écrit la documentation d'un dépôt qui n'en a pas, `egm-drift-report` compare les documents au code actuel et liste les écarts. `egm-lite` sert aux petites itérations.
+
+L'exemple du README montre ce que la méthode attrape : un design de tableau de bord relu par son auteur et par l'agent, jugé prêt, a reçu 11 remarques. L'une : le plan vérifiait le changement avec `npm run build`, qui ne construit pas le Cloudflare Worker modifié. Une autre : le document ne disait pas quelle mesure garder quand un jour en contient deux. [À prendre avec précaution : exemple choisi par les auteurs du plugin pour le présenter]
+
+**Quand l'utiliser.** Une fonction qui demande de vraies décisions : un nouveau flux, un format d'échange, une migration, quelque chose que plusieurs personnes reliront. Pas pour un bug clair ou un petit changement évident, où le README lui-même dit que le coût ne se justifie pas (`egm-lite` existe pour ça). Je n'ai pas besoin du plugin pour appliquer l'idée : écrire le plan dans un fichier, puis le faire relire par un sub-agent qui n'a que ce fichier.
+
+**Pourquoi.** Le gain : les trous du plan apparaissent avant le code, où ils coûtent une phrase à corriger au lieu d'un diff de 400 lignes. Le coût : du temps de discussion et beaucoup de <span class="term" data-term="token-llm">tokens</span>, car chaque poisson rouge relit le document et le code depuis zéro.
+
+**Risques.** Une revue lance cinq ou six relecteurs : sur un petit abonnement, deux ou trois tours de revue peuvent épuiser la limite de la journée, donc je la réserve aux designs qui le méritent. Les relecteurs produisent beaucoup de remarques par construction : si je les applique toutes, le document grossit sans s'améliorer, donc je trie avec `egm-resolve`. Si mon agent ne sait pas lancer de sub-agents neufs, EGM arrête la revue plutôt que de la simuler. Enfin, une revue de document ne remplace ni la revue de code ni les tests : dans l'exemple du README, une régression a quand même été trouvée plus tard par la revue de code.
+
+:material-book-open-variant: Doc de référence : [google/elephant-goldfish-model](https://github.com/google/elephant-goldfish-model) (consultée en décembre 2026)
+{ .doc-ref }
+
+### Ponytail : le développeur senior paresseux dans l'agent
+<span class="pill pill-status pill-status-ok" title="Projet actif (version 5), README vérifié en décembre 2026">Valable · 12/2026</span>
+
+*Ponytail : complémentaire de l'Elephant-Goldfish Model, des linters, de la revue de code humaine*
+{ .tool-rel }
+
+**Le problème.** Je demande à l'agent « ajoute un sélecteur de date au formulaire ». Il installe une bibliothèque ou code un calendrier complet : 335 lignes, d'après l'exemple du README. Or le dépôt a déjà un composant `Input`, et tous les navigateurs savent afficher un calendrier avec `<input type="date">`. Chaque ligne en trop sera relue, testée et maintenue.
+
+**L'idée.** Ponytail (de Dietrich Gebert, licence MIT) est un seul prompt, une skill d'une centaine de lignes, qui met dans l'agent le développeur senior à queue de cheval qui remplace cinquante lignes par une. Avant d'écrire du code, l'agent descend une échelle et s'arrête au premier barreau qui suffit. Il l'applique après avoir lu le code concerné : « paresseux sur la solution, jamais sur la lecture ».
+
+``` { .text .ex-ref title="Référence · l'échelle de Ponytail (README, version 5)" }
+1. Est-ce que ça doit exister ?          besoin hypothétique : je ne l'écris pas (YAGNI)
+2. Est-ce déjà dans ce code ?            je réutilise l'utilitaire existant
+3. La bibliothèque standard le fait ?    pathlib, functools, crypto avant tout le reste
+4. Une fonction native de la plateforme ? <input type="date"> plutôt qu'un paquet npm
+5. Une dépendance déjà installée ?       je n'en ajoute pas une autre
+6. Une seule ligne suffit ?              une ligne
+7. Seulement alors : le minimum qui marche, plus un petit test s'il y a de la logique
+```
+
+Les barreaux s'appuient sur des idées connues : <span class="term" data-term="yagni">YAGNI</span> pour le premier, la <span class="term" data-term="standard-library">bibliothèque standard</span> et les <span class="term" data-term="dependency-software">dépendances</span> déjà présentes pour les suivants. Ce que Ponytail ne coupe jamais : la validation aux frontières, la gestion des pertes de données, la sécurité et l'accessibilité. Un code avec une condition, une boucle, un parseur, de l'argent ou de la sécurité laisse un petit test derrière lui, et chaque réponse finit par ce qui a été sauté ou non vérifié.
+
+!!! noob "As noob"
+    C'est le bricoleur expérimenté à qui je demande une étagère : avant d'acheter des planches, il regarde s'il en reste au garage, puis si une étagère existe déjà dans le placard, et ne scie qu'en dernier. Limite : il ne fait pas d'économie sur les vis qui tiennent le poids, et Ponytail non plus sur la sécurité. **Le meilleur code est celui que je n'ai pas eu besoin d'écrire.**
+
+**Comment.** Il s'installe comme <span class="term" data-term="agent-plugin">plugin</span> et reste actif à chaque session :
+
+``` { .text .ex-ref title="Référence · installation et commandes dans Claude Code (README, décembre 2026)" }
+/plugin marketplace add DietrichGebert/ponytail
+/plugin install ponytail@ponytail
+
+/ponytail [lite | full | ultra | off]   niveau : lite signale l'option plus simple, full applique l'échelle, ultra conteste même le besoin
+/ponytail-review                        relit le diff et le code qu'il touche : bugs, sécurité, tests manquants, code à couper
+/ponytail-audit                         la même chose sur tout le dépôt, le plus important d'abord
+/ponytail-debt                          rassemble les commentaires shortcut: (raccourcis assumés) dans un registre
+```
+
+Pour un agent sans plugin (Cursor, Windsurf, Copilot), je copie le fichier `AGENTS.md` du projet dans mon dépôt : j'ai les règles, sans les commandes.
+
+**Les chiffres annoncés.** Les auteurs mesurent la version 5 dans Claude Code, avec et sans la skill, sur 39 tâches (dont un vrai dépôt FastAPI et React), 5 passages chacune :
+
+| Mesure (par rapport à l'agent sans skill) | Résultat annoncé | Fiabilité de la source |
+|---|---|---|
+| lignes de code écrites | -53 % | benchmark de l'auteur, non refait par un tiers |
+| temps | -41 % | idem |
+| coût | -26 % | idem |
+| tokens | -45 % | idem |
+| logique risquée livrée avec un test | 98 % contre 68 % | idem |
+
+[À prendre avec précaution : chiffres de l'auteur lui-même. Une version précédente du benchmark avait été critiquée (base de comparaison trop bavarde, sécurité non mesurée), puis refaite ; aucune reproduction indépendante trouvée. Sur ce benchmark précédent, selon un article de juin 2026, les gains venaient surtout du front-end, étaient proches de zéro sur un CRUD back-end simple, et un petit modèle local donnait du bruit.]
+
+**Quand l'utiliser.** Quand l'agent a tendance à sur-construire : ajout de dépendances, abstractions « pour plus tard », composants recodés. Surtout utile sur le front-end et les scripts. Moins utile si mes instructions de projet cadrent déjà ce point, ou sur un back-end où chaque ligne est déjà dictée par le métier.
+
+**Pourquoi.** Le gain : des diffs plus courts, donc plus rapides à relire, moins de dépendances à surveiller, et moins de tokens. Le coût : une couche de règles de plus dans chaque session, et un agent qui pose parfois une question au lieu de livrer.
+
+**Risques.** Ponytail reste une couche d'instructions : le modèle peut l'ignorer, et rien ne garantit qu'il lit `package.json` avant de choisir un barreau. Dans un projet avec un <span class="term" data-term="design-system">design system</span>, le barreau 4 (l'élément natif du navigateur) peut passer avant le 5 (le composant maison déjà installé) et casser l'unité visuelle : je l'écris dans mon `AGENTS.md` (« utiliser les composants du design system »). En mode `ultra`, l'agent peut refuser un besoin réel : je reste en `full` par défaut. Enfin, je l'installe seulement depuis `DietrichGebert/ponytail` ou `@dietrichgebert/ponytail` sur npm, comme le demande l'auteur, car un plugin avec des hooks exécute du code sur ma machine.
+
+:material-book-open-variant: Doc de référence : [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) (consultée en décembre 2026)
+{ .doc-ref }
+
+### Les deux ensemble
+
+| Situation | J'utilise |
+|---|---|
+| je démarre une fonction qui demande des choix (comme l'envoi de webhooks avec relances et doublons) et je veux trouver les trous du plan avant le code | EGM : brainstorm, draft, review |
+| j'ai déjà un document de conception ou un plan de MR et je veux savoir s'il colle encore au code | `egm-review` ou `egm-drift-report` |
+| l'agent ajoute des bibliothèques et des abstractions dont personne n'a besoin, comme un calendrier recodé de 300 lignes | Ponytail en mode `full` |
+| je corrige un bug clair sur une ligne | ni l'un ni l'autre : un prompt précis et un test |
+
+Les deux se combinent : EGM décide **quoi** construire et le fait relire par un regard neuf, Ponytail décide **combien de code** il faut pour le construire.
+
+!!! maturity "Mesurer la maturité"
+    | Niveau | Ce que j'observe dans l'équipe |
+    |---|---|
+    | N1 | une personne écrit parfois un plan avant de coder avec l'agent, ou lui demande « fais plus simple » à la main |
+    | N2 | les fonctions importantes passent par un document de conception relu par un sub-agent neuf, et les règles de sobriété (échelle de Ponytail ou équivalent) sont dans l'`AGENTS.md` du dépôt |
+    | N3 | sans intervention : aucun développement d'une fonction marquée « à concevoir » ne démarre sans revue de son document, un drift report tourne chaque semaine, et une nouvelle dépendance dans un diff d'agent déclenche une question en revue |
+    | N4 | l'équipe compare la taille des diffs, les remarques trouvées avant le code et les bugs après fusion, avec et sans la méthode, et garde seulement ce qui fait baisser les reprises |
+
+    **Je mesure** : le nombre de remarques de revue de design corrigées avant le premier commit, lu dans les rapports de revue ; la taille médiane des diffs d'agent et le nombre de dépendances ajoutées par mois, lus dans l'outil de MR et le fichier de dépendances.
+
 ## Mesurer le succès
 
 Je sais que ces pratiques marchent quand le travail de l'agent est accepté plus souvent, avec moins de reprises, et pas quand l'agent écrit plus de code. Avant un changement (nouveau CLAUDE.md, nouvelle skill, nouveau hook, nouveau serveur MCP), je note une base sur deux à quatre semaines : par exemple la part des MR produites avec l'agent fusionnées sans réécriture, et les tokens moyens par tâche. Je reprends la même mesure sur la même durée après le changement. La métrique garde-fou est le taux de bugs remontés sur ces MR après fusion : si l'agent va plus vite mais que ce taux monte, le gain est faux.
@@ -1212,6 +1361,8 @@ Je sais que ces pratiques marchent quand le travail de l'agent est accepté plus
 | boucle de vérification (tests et lint lancés par l'agent) | part des diffs de l'agent qui passent la CI du premier coup | 90 % des diffs verts en CI au premier passage, puisque l'agent a déjà lancé les mêmes vérifications | sans objet : pas de contrat externe |
 | RAG sur la doc interne | part des réponses qui citent le bon passage, sur un échantillon relu à la main | 8 réponses sur 10 avec la bonne source, et « pas trouvé » plutôt qu'une invention pour le reste | sans objet : pas de contrat externe |
 | orchestrateur et agents en parallèle | âge médian des diffs d'agent en attente de relecture | moins d'un jour ouvré ; au-delà, je lance moins d'agents | sans objet : pas de contrat externe |
+| revue de design par des sub-agents neufs (Elephant-Goldfish) | part des fonctions conçues dont le premier diff n'a pas dû revenir sur une décision du document | 8 sur 10, puisque les trous ont été trouvés avant le code | sans objet : pas de contrat externe |
+| règles de sobriété (Ponytail ou équivalent) | taille médiane des diffs d'agent et dépendances ajoutées par mois, avec le taux de bugs après fusion en garde-fou | diffs 30 % plus courts que la base, sans hausse des bugs | sans objet : pas de contrat externe |
 
 [À prendre avec précaution : ordres de grandeur d'exemple, à fixer avec le métier]
 
@@ -1225,6 +1376,7 @@ Je sais que ces pratiques marchent quand le travail de l'agent est accepté plus
 | **Un ticket pris pour un ordre** : je laisse un agent qui lit des tickets écrits par des inconnus accéder aux secrets et publier sans confirmation. | Une consigne cachée peut lui faire coller le contenu de `.env` dans un commentaire public. | Je retire au moins une des trois conditions : pas de secret lisible, moindre privilège, confirmation humaine pour ce qui sort ([Sécurité du contexte](#securite-du-contexte)). |
 | **Pas de boucle de vérification** : je laisse l'agent conclure « ça devrait marcher » sans lui donner de commande de test. | Je découvre les échecs moi-même et je recopie les erreurs dans le chat. | Je mets dans les instructions une commande de test rapide, ciblée et à sortie courte ([Fermer la boucle](#fermer-la-boucle-donner-un-moyen-de-verifier)). |
 | **Compacter sans consigne** : je laisse la session se compacter toute seule quand la fenêtre est pleine. | Le résumé perd une décision prise et l'agent la refait autrement. | Je compacte moi-même en disant quoi garder, ou j'écris une note de session ([Compacter, vider, recommencer](#compacter-vider-recommencer)). |
+| **Relire avec la mémoire** : je demande à la session qui a écrit le plan de le relire elle-même. | Elle comble les trous avec la conversation et déclare le plan prêt, puis le développeur qui le lit bute sur ce qui n'est écrit nulle part. | Je fais relire par un sub-agent neuf qui n'a que le document ([Elephant-Goldfish Model](#elephant-goldfish-model-egm-concevoir-avec-la-memoire-relire-sans)). |
 | **Plus d'agents que je ne peux en relire** : je lance 5 agents en parallèle alors que je ne peux relire sérieusement que 2 diffs. | Des diffs mal relus finissent fusionnés et les limites d'abonnement tombent plus tôt. | J'en lance autant que je peux relire ([Pratiques possibles avec un orchestrateur](#pratiques-possibles-avec-un-orchestrateur)). |
 
 ## Ce qu'on demande en entretien
@@ -1236,6 +1388,7 @@ Les questions typiques :
 - « Comment utilises-tu l'IA au quotidien, et comment vérifies-tu ce qu'elle produit ? » Pour répondre : je donne à l'agent une tâche précise et la commande de tests, de lint ou de build pour qu'il boucle jusqu'au vert, un hook pour ce qui ne doit jamais être oublié, puis je relis le résultat comme n'importe quelle MR, avec la même revue et la même CI ([Écrire un bon prompt de tâche](#ecrire-un-bon-prompt-de-tache), [Fermer la boucle : donner un moyen de vérifier](#fermer-la-boucle-donner-un-moyen-de-verifier), [Hook](ia-capacites.md#hook)).
 - « Quels risques de sécurité avec un agent qui lit des tickets ou des pages web ? » Pour répondre : je décris l'injection de prompt et les trois conditions qui la rendent dangereuse ([Sécurité du contexte](#securite-du-contexte)).
 - « Qu'est-ce qu'un RAG, et quand l'utiliser plutôt qu'une simple recherche ? » Pour répondre : je décris l'indexation puis la question, et je rappelle qu'un RAG ne vaut que ce que vaut sa recherche ([RAG](#rag-retrieval-augmented-generation)).
+- « Comment évites-tu qu'un agent sur-construise, ou qu'il valide son propre plan ? » Pour répondre : je sépare celui qui écrit le plan (avec toute la conversation) de celui qui le relit (un sub-agent qui n'a que le document), et je donne à l'agent une échelle à descendre avant d'écrire du code : réutiliser, bibliothèque standard, natif, dépendance existante, puis seulement le minimum ([Deux méthodes pour cadrer un agent](#deux-methodes-pour-cadrer-un-agent-elephant-goldfish-et-ponytail)).
 - « Comment sais-tu que ton usage des agents marche vraiment ? » Pour répondre : je donne un indicateur (part des MR de l'agent fusionnées sans réécriture, tokens par tâche), une base avant, la même mesure après chaque changement, et le taux de bugs après fusion comme garde-fou ([Mesurer le succès](#mesurer-le-succes)).
 
 Ce qui fait une bonne réponse : nommer le mécanisme, donner un exemple concret, puis dire **ce que le modèle ne garantit pas et quel mécanisme déterministe le couvre** (test, hook, permission). C'est ce qui distingue une réponse d'utilisateur enthousiaste d'une réponse d'ingénieur.

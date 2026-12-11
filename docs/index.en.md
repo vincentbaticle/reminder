@@ -271,7 +271,7 @@ hide:
 
     RabbitMQ, Kafka, Pub/Sub, Redis, PostgreSQL, BigQuery, Kubernetes, Argo CD, CI, observability, Playwright, k6, Checkly: mini benchmarks and why one or the other, and tech radars (Thoughtworks, CNCF, Zalando, BYOR).
 
-    *:material-calendar-check: Updated on 2026-11-26*
+    *:material-calendar-check: Updated on 2026-12-11*
 
     [:octicons-arrow-right-24: Open](knowledge/outils.md)
 
@@ -325,9 +325,9 @@ hide:
 
     ---
 
-    Building relevant context (context engineering), LLM, agent, sub-agent and skill, CLAUDE.md, memory, code search, current tools, with concrete examples.
+    Building relevant context (context engineering), LLM, agent, sub-agent and skill, CLAUDE.md, memory, code search, current tools, Elephant-Goldfish and Ponytail, with concrete examples.
 
-    *:material-calendar-check: Updated on 2026-11-17*
+    *:material-calendar-check: Updated on 2026-12-11*
 
     [:octicons-arrow-right-24: Open](knowledge/ia-agents.md)
 
